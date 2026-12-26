@@ -71,10 +71,10 @@ test('确认前发现服务端口变化，不会把停止指令发到新的会�
 
 test('计算环境展示实时排队和脱敏耗时，默认不定时查询', async ({ page }) => {
   const row = { id: 'gpu', at: 1766577310000, device: 'cpu', ms: 2010, waitMs: 31, state: 'done' }
-  let calls = 0
+  const checks = []
   await page.addInitScript({ content: axe.source })
   await page.route('**/accelerator/status', (route) => {
-    calls++
+    checks.push(route.request().headers()['x-desk-recheck'])
     return route.fulfill({
       json: {
         cpu: { threads: 8, free: 2 ** 33, total: 2 ** 34 },
@@ -103,7 +103,7 @@ test('计算环境展示实时排队和脱敏耗时，默认不定时查询', as
   await button(environment, '导出耗时').click()
   const json = JSON.parse(await readFile(await (await download).path(), 'utf8'))
   expect(json).toEqual({ format: 'modesk-timings-1', tasks: [row] })
-  expect(calls).toBe(1)
+  expect(checks).toEqual(['1'])
   await page.setViewportSize({ width: 320, height: 770 })
   await button(page, '切换主题').click()
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320)
@@ -114,6 +114,9 @@ test('计算环境展示实时排队和脱敏耗时，默认不定时查询', as
   )
   expect(problems).toEqual([])
   await environment.getByRole('checkbox').check()
-  await expect.poll(() => calls).toBeGreaterThan(1)
+  await expect.poll(() => checks.length).toBeGreaterThan(1)
   await environment.getByRole('checkbox').uncheck()
+  expect(checks[1]).toBeUndefined()
+  await button(environment, '重新检测').click()
+  await expect.poll(() => checks.at(-1)).toBe('1')
 })

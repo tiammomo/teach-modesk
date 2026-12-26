@@ -24,9 +24,11 @@ func serve(h http.Handler, r *http.Request) *httptest.ResponseRecorder {
 func listener(t *testing.T, handle Handle, upgrade func(http.ResponseWriter, *http.Request, string)) http.Handler {
 	t.Helper()
 	files := fstest.MapFS{
-		"index.html":   {Data: []byte("__SUITE__ __DESK_TOKEN__")},
-		"assets/ui.js": {Data: []byte("OK")},
-		"private.txt":  {Data: []byte("private")},
+		"index.html":               {Data: []byte("__SUITE__ __DESK_TOKEN__")},
+		"assets/ui-a1234567.js":    {Data: []byte("OK")},
+		"assets/ui-a1234567.js.gz": {Data: []byte("Z")},
+		"assets/raw.js":            {Data: []byte("raw")},
+		"private.txt":              {Data: []byte("private")},
 	}
 	h, err := New(App{Name: "TestDesk", Assets: files, Handle: handle, Upgrade: upgrade}, host, true)
 	if err != nil {
@@ -124,7 +126,7 @@ func TestServiceContext(t *testing.T) {
 			t.Fatal(p)
 		}
 	}
-	w = serve(h, httptest.NewRequest("GET", "/assets/ui.js", nil))
+	w = serve(h, httptest.NewRequest("GET", "/assets/ui-a1234567.js", nil))
 	if w.Code != 200 || w.Body.String() != "OK" || !strings.Contains(w.Header().Get("Cache-Control"), "immutable") {
 		t.Fatal("asset response")
 	}
@@ -156,5 +158,32 @@ func TestSocketHandshake(t *testing.T) {
 	}
 	if calls != 1 {
 		t.Fatal("invalid upgrade count")
+	}
+}
+
+func TestAssetRepresentations(t *testing.T) {
+	h := listener(t, nil, nil)
+	const script = "/assets/ui-a1234567.js"
+	for _, tt := range []struct{ method, enc, body, encoding, length string }{
+		{"GET", "GZip, deflate", "Z", "gzip", "1"},
+		{"GET", "br, gzip;q=0.3", "Z", "gzip", "1"},
+		{"GET", "gzip;q=0.0, *", "OK", "", "2"},
+		{"GET", "br", "OK", "", "2"},
+		{"HEAD", "gzip", "", "gzip", "1"},
+	} {
+		r := httptest.NewRequest(tt.method, script, nil)
+		r.Header.Set("Accept-Encoding", tt.enc)
+		w := serve(h, r)
+		if w.Code != 200 || w.Body.String() != tt.body || w.Header().Get("Content-Encoding") != tt.encoding ||
+			w.Header().Get("Content-Length") != tt.length || w.Header().Get("Vary") != "Accept-Encoding" ||
+			w.Header().Get("Content-Type") != "text/javascript" {
+			t.Fatalf("bad representation for %v: %v", tt, w.Header())
+		}
+	}
+	for path, code := range map[string]int{script + ".gz": 404, "/assets/raw.js": 200, "/assets/missing-12345678.js": 404} {
+		w := serve(h, httptest.NewRequest("GET", path, nil))
+		if w.Code != code || w.Header().Get("Cache-Control") != "no-store" {
+			t.Fatal(path, w.Header())
+		}
 	}
 }

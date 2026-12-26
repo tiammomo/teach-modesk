@@ -26,7 +26,7 @@
 
 ## 联查面板
 
-[联查入口](../classroom/Bench.tsx)读取 `/bench/?tools=api,data,log`。参数只接受 2 至 4 个不同的课堂 ID。页面用 [bench.mjs](../classroom/bench.mjs) 分离面板的挂载顺序、显示位置和焦点。拖动、换栏和切换标签时保留已挂载的面板，按需加载尚未使用的工具。删除面板会销毁对应页面。
+[联查入口](../classroom/Bench.tsx)读取 `/bench/?tools=api,data,log`。参数只接受 2 至 4 个不同的课堂 ID。页面用 [bench.mjs](../classroom/bench.mjs) 分离面板的挂载顺序、显示位置和焦点。拖动、换栏和切换标签时保留已挂载的面板，按需加载尚未使用的工具。窄屏和专注模式只加载当前工具。手动释放后台面板需先确认，保留工具入口，销毁对应页面。
 
 只有白名单内的 `/panel/<id>/` 子页面和静态 LanDesk 演示允许同源嵌入。主页、独立课堂页与联查入口均禁止嵌入。跨端口工具仍由课堂页校验来源与就绪消息，联查不启动开发服务。页面间共享学习记录、主题和最近使用。敏感输入和连接信息不写入联查链接。
 
@@ -55,7 +55,7 @@ go test -race ./...
 ```
 
 - 仅改课堂入口时可用 `npm run build:hub`。普通课堂构建和回归用 `npm run review`。
-- 完整回归包含 TypeScript、两种 Web 构建、Go 测试与 vet、Node 单测、浏览器回归、服务启停和三工具联查。单独运行联查用 `npm run tour`。仅检查一个工作区可以运行 `npm test -w teach-apidesk` 或 `npm run test:ui -w teach-apidesk`。
+- 完整回归包含[性能检查](performance.md)、TypeScript、两种 Web 构建、Go 测试与 vet、Node 单测、浏览器回归、服务启停和三工具联查。单独运行联查用 `npm run tour`。仅检查一个工作区可以运行 `npm test -w teach-apidesk` 或 `npm run test:ui -w teach-apidesk`。
 - 可设置 `CHROMIUM_EXECUTABLE_PATH` 指定浏览器。用 `DESK_CPU_ONLY=1` 固定 CPU，兼容的 NVIDIA 机器可用 `DESK_TEST_CUDA=1 npm run test:compute` 要求执行 CUDA 测试。
 - 浏览器验收使用示例和临时本机服务。真实数据库和第三方环境按各工作台的说明单独验收，不要将生产凭据写进测试文件。
 
@@ -66,9 +66,9 @@ go test -race ./...
 ```sh
 python3 scripts/prepare-runtimes.py linux-amd64
 npm run packaging:full -- --target linux-amd64 --runtime bin/runtimes/linux-amd64
-python3 scripts/package-full.py --verify release/MoDesk-3.1.0-linux-amd64.zip
+python3 scripts/package-full.py --verify release/MoDesk-3.2.0-linux-amd64.zip
 ```
 
 - 便携包在 `release/`。分发 ZIP 与同名 SHA-256 文件。内置依赖的来源与校验见[便携运行时](runtimes.md)。省略 `--runtime` 时依赖目标机器上的 Node 和 Python，适合已有统一环境的教室。可用 `--output` 选择文件名。
 - 解压后用 `MODESK_ROOT=/path/to/MoDesk node scripts/check-live.mjs` 在同平台执行真实启停测试。增加 `MODESK_TEST_FALLBACK=1` 验证默认工具端口已被占用的情况。浏览器测试依赖由源码工作区提供。
-- `npm run packaging` 输出带源码和预构建课堂页面的 `releases/teach-projects-3.1.0.zip`，保留原交付目录与命名，包含课程源码但无已编译的开发服务。打包使用 Git 索引内的文件。仅在授权渠道发放。发布和课程网站版本切换单独处理。
+- `npm run packaging` 输出带源码和预构建课堂页面的 `releases/teach-projects-3.2.0.zip`，保留原交付目录与命名，包含课程源码但无已编译的开发服务。打包使用 Git 索引内的文件。仅在授权渠道发放。发布和课程网站版本切换单独处理。

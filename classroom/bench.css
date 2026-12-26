@@ -238,3 +238,18 @@
     padding: 6px 0;
   }
 }
+.bench-controls .bench-release {
+  gap: 4px;
+  padding: 6px 8px;
+  font-size: 12px;
+  background: var(--wash);
+  color: var(--jade);
+}
+@media (max-width: 410px) {
+  .bench-controls {
+    gap: 3px;
+  }
+  .bench-home span {
+    display: none;
+  }
+}

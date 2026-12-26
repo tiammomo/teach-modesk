@@ -113,3 +113,9 @@ test('十进制文本范围保留精度和原文，不改变频次排序及混�
   assert.equal(stats.choices[0].value,'-0.002500')
   for (const value of [true,3,'','ABC','1e2']) assert.equal(columnSummary([...rows,[value]],0).min,null)
 })
+
+test('十进制范围保留等值字符串的稳定排序首尾', () => {
+  const stats = columnSummary(['-0.0', '1.000', '0', '01.0'].map(value => [value]), 0)
+  assert.equal(stats.min, '-0.0')
+  assert.equal(stats.max, '01.0')
+})

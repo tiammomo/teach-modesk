@@ -14,19 +14,24 @@
 
 ## 打开工作台
 
-1. 完整解压对应平台的 MoDesk 3.1.0 便携包。Windows x64 双击 `start.cmd`，macOS Apple 芯片运行 `start.command`，Linux x64 运行 `./start.sh`。内含 Node.js、Python 和 NumPy。保留终端窗口，按 **Ctrl+C** 关闭服务。
+1. 完整解压对应平台的 MoDesk 3.2.0 便携包。Windows x64 双击 `start.cmd`，macOS Apple 芯片运行 `start.command`，Linux x64 运行 `./start.sh`。内含 Node.js、Python 和 NumPy。保留终端窗口，按 **Ctrl+C** 关闭服务。
 2. 访问[本机工作台](http://127.0.0.1:4310/)。端口冲突时按终端显示的地址打开。初次使用可点 ApiDesk 的「练习」，选择查询订单并检查业务断言，再去 DataDesk 查同一笔订单。用 **Ctrl / ⌘ + K** 搜索所有工具。原来的五条路线、练习记录和收藏保留在[课程与进度](http://127.0.0.1:4310/courses/)。
 3. 在[自定义组合](docs/suite-editor.png)里勾选工具、调整顺序、命名保存。比如把 ApiDesk、DataDesk、LogDesk 组成「订单排查」。导出的 JSON 只含格式标识、组合名和有序的工具 ID，可以发给同组同学导入。学习记录需另行导出。
 4. 需要访问自己的资源时切换「开发连接」，选择工具，确认后在独立页面操作。关闭标签页不会停止服务，可从首页停止。服务退出前请保存工作。请只连接获准使用的系统。Docker、Git、数据库、SSH 服务器和外部模型等按实际任务准备。
 5. 进入「计算实验」可查看本机环境，先用 CPU 体验。CUDA 需要兼容的 NVIDIA 显卡与驱动。部分任务需自行运行本地模型或转写服务，详见[计算实验指南](docs/compute.md)。
 
-**仅需课堂演示**时，在便携包运行同平台的 `classroom` 脚本，或解压 `teach-projects-3.1.0.zip`，使用 Node.js 22.18+ 运行 `node classroom.mjs`。课堂包也支持 Windows 的 `start.bat` 和 macOS / Linux 的 `sh start.command`。课堂不启用本机开发连接。课堂包使用系统 Python，按需安装计算依赖。两种入口共用同一默认端口，请选择其中一种启动。
+**仅需课堂演示**时，在便携包运行同平台的 `classroom` 脚本，或解压 `teach-projects-3.2.0.zip`，使用 Node.js 22.18+ 运行 `node classroom.mjs`。课堂包也支持 Windows 的 `start.bat` 和 macOS / Linux 的 `sh start.command`。课堂不启用本机开发连接。课堂包使用系统 Python，按需安装计算依赖。两种入口共用同一默认端口，请选择其中一种启动。
 
 [旧班级 v1.1.0 学员包](https://github.com/moyuan-teach/teach-modesk/releases/download/v1.1.0/teach-projects-1.1.0.zip) · [原 SHA-256](https://github.com/moyuan-teach/teach-modesk/releases/download/v1.1.0/teach-projects-1.1.0.zip.sha256)。历史附件保持原文件名。GitHub 的 Source code 压缩包需先构建。
 
-## 3.1 工作流
+## 3.2 工作流
 
-**从首页点击「并排联查」**，按顺序选 2 至 4 个课堂或计算工具。比如把 ApiDesk、DataDesk 和 LogDesk 放在一起，用订单号 `MO20261208108` 对照接口结果、查询行与日志。前两个工具同屏打开。点击顶部工具名选择当前栏，再点击另一个工具名替换当前栏。切回已打开的工具时，原来的查询、请求和面板仍在。
+- **按需打开和释放面板**。手机首次只打开当前工具。切换后会保留已打开面板的草稿。需要回收内存时点击工具栏的「释放后台面板」，核对名称并确认。已释放面板的未保存内容会丢失，工具入口保留。
+- **浏览大型响应**。ApiDesk 允许输入页码跳转，按 Ctrl / ⌘ + F 查找全文，Enter 和 Shift + Enter 在匹配项之间跨页移动。
+- **浏览宽表**。DataDesk 的方向键支持跨页，PageUp / PageDown 翻页，Ctrl / ⌘ 加 Home 或 End 跳到首尾。
+- **运行连续实验**。计算服务在同一次启动内复用 Python 模块字节码，每个任务仍在独立进程中执行。可手动重新检测环境，详见[计算指南](docs/compute.md)和[性能复测](docs/performance.md)。
+
+**从首页点击「并排联查」**，按顺序选 2 至 4 个课堂或计算工具。比如把 ApiDesk、DataDesk 和 LogDesk 放在一起，用订单号 `MO20261208108` 对照接口结果、查询行与日志。桌面端前两个工具同屏打开。点击顶部工具名选择当前栏，再点击另一个工具名替换当前栏。切回已打开的工具时，原来的查询、请求和面板仍在。
 
 ![联查中的请求和 SQL 查询结果](docs/bench.png)
 
@@ -36,7 +41,7 @@
 - 「开发连接」支持查看运行中的服务。批量停止前逐项勾选并确认。终端和其他标签页也会断开，请先保存工作。服务端口或工作台会话发生变更时，关闭窗口后重新核对。
 - 「计算实验」可按需检测设备、查看排队情况、导出最近 20 项任务的耗时。监视期间可启用每 3 秒刷新。
 
-| 工具 | 本轮新增操作 |
+| 工具 | 常用操作 |
 | --- | --- |
 | [ApiDesk](teach-apidesk/docs/guide.md) | 在集合运行计划里从已通过的响应取值，传给后续同源 GET 查询参数。参数可能写入目标服务日志，避免传入敏感内容。 |
 | [DataDesk](teach-datadesk/docs/guide.md) | 在结果表添加最多 8 条组合条件，按全部或任一匹配筛选，并导出命中行。 |

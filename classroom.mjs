@@ -1,8 +1,9 @@
+import { serveFile } from './runtime/assets.mjs'
 import {offsets} from './runtime/ports.mjs'
 import {takeControl,createDeskRouter} from './runtime/modesk.mjs'
 import { createServer } from 'node:http'
 import { once } from 'node:events'
-import { readFile, access } from 'node:fs/promises'
+import { access } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { createCompute } from './runtime/compute.mjs'
@@ -37,7 +38,7 @@ export async function startClassroom(port=4310, control=null) {
     server.closeAllConnections()
     await Promise.all(Object.values(frames).map(f=>f.close()))
   }
-  let origin,host
+  let origin,host,origins,listingBody
   async function route(req,res) {
     const fail=status=>{res.writeHead(status);res.end()}
     if (!ready) return fail(503)
@@ -47,7 +48,6 @@ export async function startClassroom(port=4310, control=null) {
     if (!['GET','HEAD'].includes(req.method)) return fail(405)
     if (!/^\/(?!\/)/.test(req.url)||req.url.includes('\\')) return fail(400)
     const path=new URL(req.url,origin).pathname
-    const origins=Object.fromEntries(ids.map(id=>[id,frames[id].origin]))
     const listing=path==='/classroom.json'
     const isLan=path.startsWith('/lan-demo/')
     const file=pages.has(path)?'index.html':isLan?path.slice(10):path.slice(1)
@@ -67,11 +67,10 @@ export async function startClassroom(port=4310, control=null) {
     ].join('; '))
     if (listing) {
       res.setHeader('Content-Type','application/json')
-      return res.end(JSON.stringify(origins))
+      return res.end(listingBody)
     }
-    const bytes=await readFile(new URL(file,isLan?lan:classroom))
-    res.setHeader('Content-Type',types[ext]+(['html','js','css'].includes(ext)?'; charset=utf-8':''))
-    res.end(bytes)
+    const mime=types[ext]+(['html','js','css'].includes(ext)?'; charset=utf-8':'')
+    return serveFile(req,res,new URL(file,isLan?lan:classroom),mime)
   }
   server.on('request',(req,res)=>route(req,res).catch(e=>{
     if(!res.headersSent) res.writeHead(e.code==='ENOENT'?404:500)
@@ -89,6 +88,8 @@ export async function startClassroom(port=4310, control=null) {
       frames[id]=await startFrame({app:tools[id],tool:classroomTool(id),parent:origin,
         dist:frameDir(id),port:port===0 ? 0 : firstPort+index})
     }
+    origins=Object.fromEntries(ids.map(id=>[id,frames[id].origin]))
+    listingBody=JSON.stringify(origins)
     ready=true
     return {origin,close}
   } catch (error) { await close(); throw error }

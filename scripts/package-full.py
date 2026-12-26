@@ -16,7 +16,7 @@ from distribution import apps, package, web_files, put, licenses, npm_notices, f
 TARGETS = ('linux-amd64', 'windows-amd64', 'darwin-arm64', 'linux-arm64', 'darwin-amd64')
 REQUIRED = (
     'classroom.mjs', 'runtime/modesk.mjs', 'runtime/ports.mjs', 'runtime/bridge.js', 'runtime/compute.mjs',
-    'runtime/frame.mjs', 'runtime/tools.mjs', 'accelerator/worker.py', 'accelerator/accelerator.py',
+    'runtime/assets.mjs', 'runtime/frame.mjs', 'runtime/tools.mjs', 'accelerator/worker.py', 'accelerator/accelerator.py',
     'accelerator/matmul.py', 'teach-apidesk/server/tool.mjs', 'teach-apidesk/server/response.mjs',
     'teach-datadesk/server/tool.mjs', 'teach-datadesk/server/db-worker.mjs',
     'teach-datadesk/server/db-demo.mjs', 'teach-datadesk/server/db-schema.mjs',

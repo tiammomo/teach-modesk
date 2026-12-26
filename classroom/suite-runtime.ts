@@ -111,11 +111,11 @@ export async function operate(status: Status, id: LocalId, action: Operation) {
   return target + '/'
 }
 
-export async function checkCompute(signal: AbortSignal) {
+export async function checkCompute(signal: AbortSignal, recheck = false) {
   const response = await fetch('/accelerator/status', {
     ...options,
     signal: AbortSignal.any([signal, AbortSignal.timeout(15000)]),
-    headers: { 'X-Desk-Lab': '1' },
+    headers: { 'X-Desk-Lab': '1', ...(recheck ? { 'X-Desk-Recheck': '1' } : {}) },
   })
   if (!response.ok) throw Error()
   const data = await response.json()

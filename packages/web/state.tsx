@@ -1,7 +1,5 @@
 import React, {
   createContext,
-  lazy,
-  Suspense,
   useContext,
   useImperativeHandle,
   useLayoutEffect,
@@ -200,14 +198,35 @@ export function view(label: string, setup: Model, defaults: () => Input = () => 
   View.displayName = label
   return View
 }
+// These panels have no placeholder to keep visible. Render when the import
+// resolves so nested tools don't wait through a series of empty fallbacks.
 export function lazyView(load: () => Promise<any>) {
-  const Component = lazy(load)
+  type Content = { default: React.ComponentType<Input> }
+  let request: Promise<Content> | undefined
+  let loaded: Content | undefined
   return function AsyncPanel(props: Input) {
-    return (
-      <Suspense fallback={null}>
-        <Component {...props} />
-      </Suspense>
-    )
+    const [content, show] = useState(() => loaded)
+    const [failure, fail] = useState<Error>()
+    useLayoutEffect(() => {
+      if (content) return
+      let active = true
+      request ??= load()
+      request.then(
+        (module) => {
+          loaded = module
+          if (active) show(module)
+        },
+        (error) => {
+          if (active) fail(error instanceof Error ? error : new Error('无法加载工具'))
+        },
+      )
+      return () => {
+        active = false
+      }
+    }, [content])
+    if (failure) throw failure
+    const Component = content?.default
+    return Component ? <Component {...props} /> : null
   }
 }
 export function CachedTabs({ children }: { children: React.ReactElement }) {

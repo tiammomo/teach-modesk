@@ -102,7 +102,7 @@ export default deskUI.view(
                 <button
                   className={'lab-button'}
                   onClick={($event: any) => {
-                    $input.lab.refresh()
+                    $input.lab.refresh(true)
                   }}
                 >
                   <RefreshCw size={14} />

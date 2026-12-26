@@ -30,6 +30,7 @@ import { notify } from '../../packages/shared/client'
 import { orders } from './db'
 import { ruleRows, describeRules } from './dbConditions'
 import ColumnFilter from './dbColumnFilter.tsx'
+import ResultRows from './dbRows.tsx'
 import { columnLabels, matchRows, searchRows, sortRows, valueLabel } from './dbResults'
 import { visibleIndices, toggleColumn, boundedWidth, fitWidth, exportData, downloadFile } from './dbLayout'
 import Summary from './dbSummary.tsx'
@@ -49,7 +50,6 @@ export default deskUI.view('dbGrid', ($input, $send) => {
   const statistics = deskUI.cell()
   const settings = deskUI.cell()
   const available = deskUI.cell(0)
-  const focused = deskUI.cell([0, 0])
   const labels = deskUI.derive(() => columnLabels(columns.value))
   const openColumn = deskUI.cell(null)
   const filters = deskUI.derive(() => layout.value.filters)
@@ -102,11 +102,7 @@ export default deskUI.view('dbGrid', ($input, $send) => {
     firstRow()
   })
   deskUI.track(() => layout.value.page, firstRow)
-  deskUI.track(visible, () => {
-    focused.value = [0, 0]
-  })
   function firstRow() {
-    focused.value = [0, 0]
     layout.value.scrollTop = 0
     if (grid.value) grid.value.scrollTop = 0
   }
@@ -148,7 +144,7 @@ export default deskUI.view('dbGrid', ($input, $send) => {
     downloadFile('DataDesk-' + Date.now() + '.' + format, data, type)
   }
   const naturalWidths = deskUI.derive(() =>
-    columns.value.map((name, i) => Math.min(272, fitWidth(name, result.value.rows, i))),
+    columns.value.map((name, i) => fitWidth(name, result.value.rows, i, 272)),
   )
   const widths = deskUI.derive(() => {
     const chosen = layout.value.widths
@@ -186,7 +182,11 @@ export default deskUI.view('dbGrid', ($input, $send) => {
     event.preventDefault()
     layout.value.widths[i] = boundedWidth(widths.value[idx] + (event.key === 'ArrowRight' ? 12 : -12))
   }
+  function inspectRow(index, column?) {
+    inspect.value.inspect(index, column)
+  }
   async function keyCell(event, rowIndex, colIndex) {
+    if (event.altKey || event.defaultPrevented) return
     const i = visible.value[colIndex]
     if (event.key === 'Enter') return inspect.value.inspect(offset.value + rowIndex, i)
     if ((event.metaKey || event.ctrlKey) && event.key.toLowerCase() === 'c') {
@@ -200,19 +200,37 @@ export default deskUI.view('dbGrid', ($input, $send) => {
       }
       return
     }
-    if (!['ArrowDown', 'ArrowUp', 'ArrowRight', 'ArrowLeft'].includes(event.key)) return
+    const mod = event.metaKey || event.ctrlKey
+    const size = layout.value.pageSize
+    let row = offset.value + rowIndex
+    let column = colIndex
+    switch (event.key) {
+      case 'ArrowUp': row--; break
+      case 'ArrowDown': row++; break
+      case 'ArrowLeft': column--; break
+      case 'ArrowRight': column++; break
+      case 'Home':
+        column = 0
+        if (mod) row = 0
+        break
+      case 'End':
+        column = visible.value.length - 1
+        if (mod) row = total.value - 1
+        break
+      case 'PageUp': row = Math.max(0, row - size); break
+      case 'PageDown': row = Math.min(total.value - 1, row + size); break
+      default: return
+    }
     event.preventDefault()
-    const n = rowIndex + Number(event.key === 'ArrowDown') - Number(event.key === 'ArrowUp')
-    const m = colIndex + Number(event.key === 'ArrowRight') - Number(event.key === 'ArrowLeft')
-    if (m < 0 || m >= visible.value.length || n < 0 || n >= rows.value.length) return
-    await deskUI.afterPaint()
-    grid.value?.querySelectorAll('tbody tr')[n]?.cells[m + 1]?.focus()
-  }
-  const statusColor = {
-    已完成: 'green',
-    运输中: 'blue',
-    待发货: 'orange',
-    已退款: 'red',
+    if (column < 0 || column >= visible.value.length || row < 0 || row >= total.value) return
+    const page = Math.floor(row / size) + 1
+    if (layout.value.page !== page) {
+      layout.value.page = page
+      await deskUI.afterPaint()
+    }
+    const cell = grid.value?.querySelector('tbody')?.rows[row % size]?.cells[column + 1]
+    if (cell === document.activeElement) cell.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    else cell?.focus()
   }
   return () => (
     <>
@@ -489,6 +507,7 @@ export default deskUI.view('dbGrid', ($input, $send) => {
             }}
           >
             <table
+              aria-label="查询结果，方向键移动，PageUp 和 PageDown 翻页，Ctrl 或 ⌘ 加 Home 或 End 定位首尾"
               style={deskUI.styles({
                 width: tableWidth.value + 'px',
               })}
@@ -564,61 +583,14 @@ export default deskUI.view('dbGrid', ($input, $send) => {
                   ))}
                 </tr>
               </thead>
-              <tbody>
-                {deskUI.entries(rows.value).map(([row, n], $index4) => (
-                  <tr key={n}>
-                    <td>
-                      <button
-                        title={'查看第 ' + (offset.value + n + 1) + ' 行详情'}
-                        onClick={() => {
-                          inspect.value.inspect(offset.value + n)
-                        }}
-                      >
-                        {deskUI.text(offset.value + n + 1)}
-                      </button>
-                    </td>
-                    {deskUI.entries(visible.value).map(([i, j], $index5) => (
-                      <td
-                        key={i}
-                        title="双击查看和复制值"
-                        tabIndex={focused.value[0] === n && focused.value[1] === j ? 0 : -1}
-                        onDoubleClick={() => {
-                          inspect.value.inspect(offset.value + n, i)
-                        }}
-                        onFocus={() => {
-                          focused.value = [n, j]
-                        }}
-                        onKeyDown={($event) => {
-                          keyCell($event, n, j)
-                        }}
-                      >
-                        {row[i] === null ? (
-                          <em>{'NULL'}</em>
-                        ) : row[i] === '' ? (
-                          <em>{'空字符串'}</em>
-                        ) : orderSample.value &&
-                          columns.value[i] === 'status' &&
-                          Object.hasOwn(statusColor, row[i]) ? (
-                          <span
-                            className="db-badge"
-                            style={deskUI.styles({
-                              color: 'var(--' + statusColor[row[i]] + ')',
-                            })}
-                          >
-                            {deskUI.text(row[i])}
-                          </span>
-                        ) : orderSample.value &&
-                          columns.value[i] === 'amount' &&
-                          typeof row[i] === 'number' ? (
-                          <span className="db-money">{deskUI.text(row[i].toFixed(2))}</span>
-                        ) : (
-                          <React.Fragment>{deskUI.text(String(row[i]).slice(0, 500))}</React.Fragment>
-                        )}
-                      </td>
-                    ))}
-                  </tr>
-                ))}
-              </tbody>
+              <ResultRows
+                rows={rows.value}
+                visible={visible.value}
+                offset={offset.value}
+                orderColumns={orderSample.value ? columns.value : undefined}
+                inspect={inspectRow}
+                keyCell={keyCell}
+              />
             </table>
             {!total.value ? (
               <div className="db-empty muted">
@@ -663,7 +635,7 @@ export default deskUI.view('dbGrid', ($input, $send) => {
               aria-label="每页行数"
               className="input"
               onChange={($event) => {
-                layout.value.pageSize = $event.target.value
+                layout.value.pageSize = Number($event.target.value)
               }}
             >
               {deskUI.entries([10, 25, 50, 100]).map(([n], $index6) => (

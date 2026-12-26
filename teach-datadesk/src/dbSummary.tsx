@@ -16,7 +16,12 @@ export default deskUI.view('dbSummary', ($input, $send) => {
       column.value = props.visible[0]
       let fewest = Math.min(13, props.rows.length)
       for (const i of props.visible) {
-        const size = new Set(props.rows.map((row) => row[i])).size
+        const unique = new Set()
+        for (const row of props.rows) {
+          unique.add(row[i])
+          if (unique.size >= fewest) break
+        }
+        const size = unique.size
         if (size > 1 && size < fewest) {
           column.value = i
           fewest = size

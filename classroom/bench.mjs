@@ -26,17 +26,22 @@ export function benchLink(tools) {
 
 // Keep existing iframes in their original DOM order. Moving a live iframe,
 // even between adjacent grid cells, can reload it and discard the draft.
-export function arrange(previous, tools, left, right, active) {
+export function arrange(previous, tools, left, right, active, single = false) {
   const first = tools.includes(left) ? left : tools.find((key) => key !== right)
   const second = tools.includes(right) ? right : tools.find((key) => key !== first)
   const focus = [first, second].includes(active) ? active : first
-  const mounted = [...new Set([...previous.filter((id) => tools.includes(id)), first, second])]
+  const required = single ? [focus] : [first, second]
+  const mounted = [...new Set([...previous.filter((id) => tools.includes(id)), ...required])]
   return { tools, mounted, left: first, right: second, active: focus }
 }
 
-export function switchTab(layout, key) {
+export function switchTab(layout, key, single = false) {
   const { tools, mounted, left, right, active } = layout
   if (!tools.includes(key)) return layout
-  if (key === left || key === right) return { ...layout, active: key }
-  return arrange(mounted, tools, active === left ? key : left, active === right ? key : right, key)
+  if (key === left || key === right) return arrange(mounted, tools, left, right, key, single)
+  return arrange(mounted, tools, active === left ? key : left, active === right ? key : right, key, single)
+}
+
+export function backgroundTabs({ mounted, left, right, active }, single) {
+  return mounted.filter((id) => (single ? id !== active : id !== left && id !== right))
 }

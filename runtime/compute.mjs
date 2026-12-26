@@ -2,8 +2,9 @@
 // disposable process, with one compute slot shared by the six Python desks.
 import {execFile} from 'node:child_process'
 import {createInterface} from 'node:readline'
-import {existsSync} from 'node:fs'
-import {cpus, freemem, totalmem} from 'node:os'
+import {existsSync, mkdtempSync, rm, statSync} from 'node:fs'
+import {join} from 'node:path'
+import {availableParallelism, cpus, freemem, tmpdir, totalmem} from 'node:os'
 import {fileURLToPath} from 'node:url'
 import {promisify} from 'node:util'
 
@@ -13,7 +14,12 @@ const windows = process.platform === 'win32'
 const local = fileURLToPath(new URL(windows ? '../.venv/Scripts/python.exe' : '../.venv/bin/python',import.meta.url))
 const bundled = fileURLToPath(new URL(windows ? './python/python.exe' : './python/bin/python3',import.meta.url))
 export const interpreter = () => process.env.DESK_PYTHON || (existsSync(bundled) ? bundled : existsSync(local) ? local : windows ? 'python' : 'python3')
-const env = () => ({...process.env, OPENBLAS_NUM_THREADS:'4', MKL_NUM_THREADS:'4', OMP_NUM_THREADS:'4'})
+// Neither a probe nor GPUDesk's elementwise CPU baseline uses a BLAS thread pool.
+const parallelism=String(Math.min(4,availableParallelism()))
+function env(id) {
+  const threads=id && id!=='gpu' && id!=='video' ? parallelism : '1'
+  return {...process.env, OPENBLAS_NUM_THREADS:threads, MKL_NUM_THREADS:threads, OMP_NUM_THREADS:threads}
+}
 const engines = new Set(['gpu','vector','train','llm','orbit','video'])
 const bodyLimit = 8 * 1024 ** 2
 const setup = '请在项目目录执行 npm run setup:compute，完成后重新检测环境。'
@@ -35,19 +41,68 @@ async function metrics() {
     return parseMetrics(stdout)
   } catch { return null }
 }
-async function environment() {
+// The portable Python distribution ships without bytecode. Share only imported
+// modules' bytecode between disposable workers, never data or interpreter state.
+function pythonSession() {
+  let cache, args, closing=false
+  const children=new Set()
+  function cleanup() {
+    if (!closing || !cache || children.size) return
+    rm(cache,{recursive:true,force:true,maxRetries:3},err=>{
+      if (err && process.env.DESK_DEBUG==='1') console.error('清理计算缓存失败',err.code)
+    })
+    cache=null
+  }
+  function launch(extra,options,callback) {
+    if (!args) {
+      try {
+        // Windows inherits the parent ACL: use the profile's own Temp even
+        // when TEMP points at a common drive. POSIX mkdtemp creates mode 0700.
+        const parent=windows ? join(process.env.LOCALAPPDATA,'Temp') : tmpdir()
+        if (!windows) {
+          const {mode,uid}=statSync(parent)
+          if ((uid!==0 && uid!==process.getuid()) || ((mode & 0o022) && !(mode & 0o1000)))
+            throw Error('不使用共享的可改名目录')
+        }
+        cache=mkdtempSync(join(parent,'modesk-python-'))
+        args=['-I','-X','pycache_prefix='+cache,worker]
+      } catch { args=['-I','-B',worker] }
+    }
+    const child=execFile(interpreter(),[...args,...extra],
+      {windowsHide:true,killSignal:'SIGKILL',...options},callback)
+    children.add(child)
+    child.once('close',()=>{
+      children.delete(child)
+      cleanup()
+    })
+    return child
+  }
+  function close() {
+    closing=true
+    for (const child of children) child.kill('SIGKILL')
+    cleanup()
+  }
+  return {launch,close}
+}
+
+async function environment(launch) {
   try {
-    const {stdout}=await exec(interpreter(),['-I','-B',worker,'--status'],
-      {env:env(),windowsHide:true,timeout:10000,maxBuffer:4096})
+    const stdout=await promisify(launch)(['--status'],{env:env(),timeout:10000,maxBuffer:4096})
     return JSON.parse(stdout)
   } catch { return {python:null,numpy:null,cuda:false} }
 }
-function cached(fn,ms) {
+function cached(fn,ttl) {
   let pending, expires=0
-  return () => {
-    if (!pending || Date.now()>expires) {
+  return (refresh=false) => {
+    if (!pending || Date.now()>=expires || (refresh && expires!==Infinity)) {
       expires=Infinity
-      pending=fn().finally(()=>{expires=Date.now()+ms})
+      pending=fn().then(value=>{
+        expires=Date.now()+ttl(value)
+        return value
+      },err=>{
+        expires=0
+        throw err
+      })
     }
     return pending
   }
@@ -61,9 +116,9 @@ function send(res, status, data) {
   res.end(JSON.stringify(data))
 }
 
-function execute(job, callback) {
-  const child=execFile(interpreter(),['-I','-B',worker],
-    {windowsHide:true,env:{...env(),DESK_REPORT_PROGRESS:job.id==='train'?'1':'0'},timeout:90000,killSignal:'SIGKILL',maxBuffer:16*1024**2},
+function execute(launch, job, callback) {
+  const child=launch([],
+    {env:{...env(job.id),DESK_REPORT_PROGRESS:job.id==='train'?'1':'0'},timeout:90000,maxBuffer:16*1024**2},
     (err,stdout,stderr)=>{
       if (process.env.DESK_DEBUG==='1' && stderr) console.error(stderr.slice(-1500))
       if (err) return callback(err.code==='ENOENT' ? 503 : err.killed ? 504 : 500, {
@@ -88,12 +143,17 @@ function execute(job, callback) {
   }
   child.stdin.on('error',()=>{}) // execFile reports process startup/exit failure.
   child.stdin.end(job.body)
+  job.body=null
   return child
 }
 
 export function createCompute() {
-  const readGPU=cached(metrics,500)
-  const readEnv=cached(environment,5000)
+  const python=pythonSession()
+  const readGPU=cached(metrics,()=>500)
+  // Package versions change infrequently. CPU/RAM, queue, progress and device
+  // metrics keep their own update cadence. Retry failed checks promptly.
+  const readEnv=cached(()=>environment(python.launch),info=>info.numpy?30000:1000)
+  const receiving=new Set()
   let running=null, closed=false
   const queue=[], history=[]
   function record(job,state) {
@@ -111,7 +171,7 @@ export function createCompute() {
     running=job
     job.start=Date.now()
     const waitMs=job.start-job.created
-    job.child=execute(job,(status,out)=>{
+    job.child=execute(python.launch,job,(status,out)=>{
       const ms=Date.now()-job.start
       record(job,job.cancelled?'cancelled':status===200?'done':'error')
       running=null
@@ -127,7 +187,9 @@ export function createCompute() {
         req.headers['x-desk-lab']!=='1') return fail(403,'请从本机实训室进入。')
     if (req.url==='/accelerator/status') {
       if (req.method!=='GET') return fail(405,'只支持读取设备信息。')
-      const [info,gpu]=await Promise.all([readEnv(),readGPU()])
+      const refresh=req.headers['x-desk-recheck']==='1'
+      const [info,gpu]=await Promise.all([readEnv(refresh),readGPU()])
+      if (closed) return fail(503,'计算服务已停止。')
       const active=running && {id:running.id,device:running.device,ms:Date.now()-running.start}
       const token=req.headers['x-desk-job']
       const position=token ? queue.findIndex(job=>job.token===token) : -1
@@ -142,28 +204,46 @@ export function createCompute() {
     if (req.headers.origin!==origin) return fail(403,'只允许本机页面提交实验。')
     if (req.headers['content-type']?.split(';')[0]!=='application/json') return fail(415,'需要 JSON 参数。')
     if (Number(req.headers['content-length'])>bodyLimit) return fail(413,'请求超过 8 MiB。')
-    const chunks=[]
-    let bytes=0
-    for await (const chunk of req.iterator({destroyOnReturn:false})) {
-      bytes+=chunk.length
-      if (bytes>bodyLimit) return fail(413,'请求超过 8 MiB。')
-      chunks.push(chunk)
-    }
-    const body=Buffer.concat(chunks)
-    let input
-    try { input=JSON.parse(body) } catch { return fail(400,'JSON 格式有误。') }
-    if (!engines.has(input?.id) || !['cpu','cuda'].includes(input.device) ||
-        !input.params || typeof input.params!=='object' || Array.isArray(input.params))
-      return fail(400,'请检查工作台和设备选择。')
-    const info=await readEnv()
-    if (!info.numpy) return fail(503,setup)
-    if (input.device==='cuda' && !info.cuda) return fail(400,'当前无法使用 CUDA，请选择 CPU。')
-    if (res.destroyed || closed) return
-    if (queue.length>=3) return fail(429,'实验队列已满，请稍后重试。')
+    // Count in-flight uploads and environment checks before buffering up to
+    // 8 MiB each. A burst of duplicate submissions must not fill the queue.
     const token=req.headers['x-desk-job']
-    if(token && (running?.token===token || queue.some(job=>job.token===token)))
+    if (token && (running?.token===token || queue.some(job=>job.token===token) ||
+        [...receiving].some(ticket=>ticket.token===token)))
       return fail(409,'任务编号已在使用，请勿重复提交。')
-    const job={res,body,token,id:input.id,device:input.device,created:Date.now()}
+    if (receiving.size+queue.length+Number(!!running)>=4)
+      return fail(429,'实验队列已满，请稍后重试。')
+    const ticket={res,token}
+    receiving.add(ticket)
+    let job
+    try {
+      const chunks=[]
+      let bytes=0
+      for await (const chunk of req.iterator({destroyOnReturn:false})) {
+        bytes+=chunk.length
+        if (bytes>bodyLimit) return fail(413,'请求超过 8 MiB。')
+        chunks.push(chunk)
+      }
+      if (res.destroyed || closed) return
+      const body=chunks.length===1 ? chunks[0] : Buffer.concat(chunks,bytes)
+      chunks.length=0
+      let input
+      try { input=JSON.parse(body) } catch { return fail(400,'JSON 格式有误。') }
+      if (!engines.has(input?.id) || !['cpu','cuda'].includes(input.device) ||
+          !input.params || typeof input.params!=='object' || Array.isArray(input.params))
+        return fail(400,'请检查工作台和设备选择。')
+      const {id,device}=input
+      input=null
+      const info=await readEnv()
+      if (res.destroyed || closed) return
+      if (!info.numpy) return fail(503,setup)
+      if (device==='cuda' && !info.cuda) return fail(400,'当前无法使用 CUDA，请选择 CPU。')
+      job={res,body,token,id,device,created:Date.now()}
+    } catch (error) {
+      if (!req.aborted && !res.destroyed) throw error
+      return
+    } finally {
+      receiving.delete(ticket)
+    }
     res.once('close',()=>{
       if (res.writableEnded) return
       if (running===job) {
@@ -182,12 +262,13 @@ export function createCompute() {
   }
   function close() {
     closed=true
+    for(const ticket of receiving) send(ticket.res,503,{error:'计算服务已停止。'})
     for(const job of queue.splice(0)) send(job.res,503,{error:'计算服务已停止。'})
     if(running) {
       running.cancelled=true
       send(running.res,503,{error:'计算已停止。'})
-      running.child.kill('SIGKILL')
     }
+    python.close()
   }
   return {handle,close}
 }

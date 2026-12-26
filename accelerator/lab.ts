@@ -56,19 +56,18 @@ export function useLab(id: Experiment) {
     cancel() {
       controller?.abort()
     },
-    refresh() {
+    refresh(recheck = false) {
       if (loading) return loading
       if (disposed) return Promise.resolve(null)
       const current = token
       statusController = new AbortController()
       loading = fetch('/accelerator/status', {
         ...options,
-        headers: current
-          ? {
-              ...headers,
-              'X-Desk-Job': current,
-            }
-          : headers,
+        headers: {
+          ...headers,
+          ...(current ? { 'X-Desk-Job': current } : {}),
+          ...(recheck ? { 'X-Desk-Recheck': '1' } : {}),
+        },
         signal: AbortSignal.any([statusController.signal, AbortSignal.timeout(14000)]),
       })
         .then(async (response) => {

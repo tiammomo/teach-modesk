@@ -1,5 +1,5 @@
 :root{
-  color-scheme:light;--surface:#fff;--panel:#f7f8fc;--soft:#eef1f7;--text:#20263c;--muted:#5d6880;--line:#e1e5ee;--brand:#544ad4;--accent:var(--brand);--tint:color-mix(in srgb,var(--accent) 10%,var(--surface));--green:#08775d;--orange:#9d5306;--red:#c1354c;--mono:"JetBrains Mono Variable","Noto Sans SC Variable",monospace;--sans:"Inter Variable","PingFang SC","Microsoft YaHei","Noto Sans SC Variable",sans-serif;
+  color-scheme:light;--surface:#fff;--panel:#f7f8fc;--soft:#eef1f7;--text:#20263c;--muted:#5d6880;--line:#e1e5ee;--brand:#544ad4;--accent:var(--brand);--tint:color-mix(in srgb,var(--accent) 10%,var(--surface));--green:#08775d;--orange:#9d5306;--red:#c1354c;--mono:"JetBrains Mono Variable","MoDesk Han", "Noto Sans SC Variable",monospace;--sans:"Inter Variable","PingFang SC","Microsoft YaHei","MoDesk Han", "Noto Sans SC Variable",sans-serif;
   font:400 14px/1.55 var(--sans);color:var(--text);background:var(--panel);font-synthesis:none;-webkit-font-smoothing:antialiased;
 }
 html[data-theme=dark]{

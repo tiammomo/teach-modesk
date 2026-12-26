@@ -91,3 +91,39 @@ test('允许同源联查面板，主工作台和单独课堂页仍禁止嵌入',
   for(const path of ['/panel/api','/panel/modesk/','/panel/bench/','/panel/api/extra','/panel/api/secret.js'])
     assert.equal((await fetch(app.origin+path)).status,404)
 })
+
+test('预压缩脚本与原文一致，只有构建指纹资源长期缓存', async () => {
+  for (const origin of [app.origin, ...Object.values(frames)]) {
+    const page = await fetch(origin)
+    assert.equal(page.headers.get('cache-control'), 'no-store')
+    const html = await page.text()
+    const path = html.match(/src="(\/assets\/[^"]+\.js)"/)?.[1]
+    assert.ok(path, origin)
+    const request = (encoding, method = 'GET') => fetch(origin + path, {
+      headers: { 'accept-encoding': encoding }, method,
+    })
+    const plain = await request('identity')
+    assert.equal(plain.status, 200)
+    assert.equal(plain.headers.get('content-encoding'), null)
+    assert.equal(plain.headers.get('vary'), 'Accept-Encoding')
+    assert.match(plain.headers.get('cache-control'), /private,.*immutable/)
+    const compressed = await request('br, gzip;q=0.8')
+    assert.equal(compressed.headers.get('content-encoding'), 'gzip')
+    assert.equal(compressed.headers.get('content-type'), plain.headers.get('content-type'))
+    assert.ok(+compressed.headers.get('content-length') < +plain.headers.get('content-length'))
+    assert.equal(await compressed.text(), await plain.text())
+    const head = await request('gzip', 'HEAD')
+    assert.equal(head.headers.get('content-length'), compressed.headers.get('content-length'))
+    assert.equal(await head.text(), '')
+    for (const encoding of ['gzip;q=0.000', 'br, gzip;q=0', 'xgzip']) {
+      assert.equal((await request(encoding, 'HEAD')).headers.get('content-encoding'), null)
+    }
+    for (const url of [path + '.gz', '/assets/missing-z1234567.js']) {
+      const absent = await fetch(origin + url)
+      assert.equal(absent.status, 404)
+      assert.notEqual(absent.headers.get('cache-control')?.includes('immutable'), true)
+    }
+  }
+  const listing = await fetch(app.origin + '/classroom.json')
+  assert.equal(listing.headers.get('cache-control'), 'no-store')
+})

@@ -1,3 +1,4 @@
+import { serveFile } from './assets.mjs'
 import { createServer } from 'node:http'
 import { randomBytes, createHmac, timingSafeEqual } from 'node:crypto'
 import { once } from 'node:events'
@@ -122,14 +123,9 @@ export async function startFrame({ app, tool, parent, dist, port = 0 }) {
     }
     const ext = path.split('.').pop()
     if (['/mark.svg', '/app.webmanifest', '/icon-192.png', '/icon-512.png'].includes(path) || (/^\/assets\/[\w.-]+$/.test(path) && Object.hasOwn(mime, ext))) {
-      const asset = await readFile(new URL(path.slice(1), dist)).catch(error => {
-        // The student archive stores identical content-hashed fonts only once.
-        if (error.code!=='ENOENT' || ext!=='woff2') throw error
-        return readFile(new URL('../dist'+path, import.meta.url))
-      })
-      if (path.startsWith('/assets/')) res.setHeader('Cache-Control', 'private, max-age=31536000, immutable')
-      res.setHeader('Content-Type', mime[ext])
-      return res.end(asset)
+      // The archive only includes one copy of identical fonts.
+      const shared = ext === 'woff2' ? new URL('../dist' + path, import.meta.url) : null
+      return serveFile(req, res, new URL(path.slice(1), dist), mime[ext], shared)
     }
     throw problem(404, '页面不存在。')
   }

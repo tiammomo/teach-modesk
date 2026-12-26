@@ -228,3 +228,11 @@
 }
 .api-docs-trigger { flex: none; display: flex; align-items: center; gap: 4px; padding: 0 12px 8px; }
 .api-docs-trigger .btn { color: var(--accent); background: var(--tint); border: 0; box-shadow: none; flex: 1; height: 30px; }
+
+.api-pages { display: flex; align-items: center; gap: 4px; padding: 2px var(--gutter); border-bottom: 1px solid var(--line); background: var(--panel); color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.api-pages > span { flex: 1; min-width: 0; white-space: nowrap; text-overflow: ellipsis; overflow: hidden; }
+.api-pages input { width: 6ch; margin-right: 4px; color: var(--text); text-align: center; border: 1px solid var(--input-border); border-radius: 5px; background: var(--surface); padding: 2px; }
+.api-pages + .api-code .code-no { width: 9ch; }
+.api-pages [aria-pressed=true] { color: var(--accent); background: var(--tint); }
+.api-code.api-wrap .code-line { white-space: pre-wrap; min-width: 0; overflow-wrap: anywhere; padding-left: calc(9ch + 16px); text-indent: calc(-9ch - 16px); }
+.api-code.api-wrap .code-no { text-indent: 0; }

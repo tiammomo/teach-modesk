@@ -1,4 +1,5 @@
 import * as React from 'react'
+import { observable } from 'mobx'
 import * as deskUI from '../../packages/web/state'
 import {
   Database,
@@ -658,7 +659,9 @@ WHERE o.order_no = 'MO20261208108';`
       item.layout = layoutForRun(item.lastColumns, data.columns, item.layout, item.lastSQL === sql)
       item.lastSQL = sql
       item.lastColumns = data.columns
-      item.result = data
+      // Query results are replaced as a whole. Keep up to 500 × 128
+      // read-only values out of the per-cell observable graph.
+      item.result = observable.object(data, {}, { deep: false })
       source.history.unshift({
         title: item.title,
         sql,

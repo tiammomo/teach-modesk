@@ -53,13 +53,13 @@ export function decimalParts(value) {
 
 // Database drivers often send DECIMAL and BIGINT values as strings. Compare
 // their digit groups without rounding long identifiers through Number().
-export function compareCells(a, b) {
+export function compareCells(a, b, parts = decimalParts) {
   if (a === b) return 0
   if (a === null) return 1
   if (b === null) return -1
   if (typeof a === 'number' && typeof b === 'number') return a - b
-  const x = decimalParts(a)
-  const y = decimalParts(b)
+  const x = parts(a)
+  const y = parts(b)
   return x && y ? compareDecimal(x,y) : collator.compare(String(a),String(b))
 }
 
@@ -86,13 +86,20 @@ export function boundedWidth(width) {
   return Math.max(88, Math.min(720, Math.round(width)))
 }
 
-export function fitWidth(label, rows, index) {
+export function fitWidth(label, rows, index, limit = 720) {
   // Approximate text widths in the local grid font without layout reads.
   function measure(value) {
     const text = String(value ?? 'NULL').slice(0, 100)
     return text.length * 7.6 + (text.match(/[^\x00-\x7f]/g)?.length || 0) * 6
   }
-  return boundedWidth(Math.max(measure(label) + 78, ...rows.map(row => measure(row[index]) + 40)))
+  // Initial layout caps widths at 272px. A single long value is enough
+  // to establish that cap. Explicit auto-fit still measures up to 720px.
+  let width = measure(label) + 78
+  for (const row of rows) {
+    if (width >= limit) break
+    width = Math.max(width, measure(row[index]) + 40)
+  }
+  return boundedWidth(Math.min(limit, width))
 }
 
 export function downloadFile(name, content, type) {

@@ -28,12 +28,13 @@ export default function ComputeStatus() {
   const [watch, monitor] = useState(false)
   const [error, fail] = useState(false)
   const refresh = useCallback(async (manual = true) => {
-    if (previous.current) return
+    if (previous.current && !manual) return
+    previous.current?.abort()
     const request = new AbortController()
     previous.current = request
     if (manual) wait(true)
     try {
-      const snapshot = await checkCompute(request.signal)
+      const snapshot = await checkCompute(request.signal, manual)
       if (!request.signal.aborted) {
         show(snapshot)
         fail(false)
@@ -46,7 +47,7 @@ export default function ComputeStatus() {
       }
     } finally {
       if (!request.signal.aborted) wait(false)
-      previous.current = null
+      if (previous.current === request) previous.current = null
     }
   }, [])
   useEffect(() => () => previous.current?.abort(), [])

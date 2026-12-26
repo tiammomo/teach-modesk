@@ -1,4 +1,4 @@
-import React, { useLayoutEffect, useRef, useState } from 'react'
+import React, { useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Filter, ListChecks, Plus, Search, SlidersHorizontal, X } from 'lucide-react'
 import { columnChoices, matchRows } from './dbResults'
 import { isNumeric, maxInput, maxRules, needsValue, operators, ruleError, ruleRows } from './dbConditions'
@@ -41,9 +41,15 @@ export default function ColumnFilter({
   const [any, setAny] = useState(conditions.any)
   const errors = rules.map(ruleError)
   const valid = !errors.some(Boolean)
-  const constrained = valid ? ruleRows(rows, { items: rules, any }) : rows
-  const choices = advanced ? [] : columnChoices(constrained, draft, column)
-  const count = matchRows(constrained, draft).length
+  const constrained = useMemo(
+    () => valid ? ruleRows(rows, { items: rules, any }) : rows,
+    [valid, rows, rules, any],
+  )
+  const choices = useMemo(
+    () => advanced ? [] : columnChoices(constrained, draft, column),
+    [advanced, constrained, draft, column],
+  )
+  const count = useMemo(() => matchRows(constrained, draft).length, [constrained, draft])
   const selected = draft.get(column)
   const term = search.toLowerCase()
   const visible = choices.filter((item) => item.label.toLowerCase().includes(term))

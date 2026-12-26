@@ -1,126 +1,38 @@
 import * as React from 'react'
 import * as deskUI from '../../packages/web/state'
-import { ChevronDown, ChevronUp, CaseSensitive, Search, X } from 'lucide-react'
-import { formatJSON } from './api-model.mjs'
+import { ChevronDown, ChevronUp, ChevronLeft, ChevronRight, WrapText, CaseSensitive, Search, X } from 'lucide-react'
+import { findBody, indexBody, renderPage } from './api-preview.mjs'
 
 export default deskUI.view(
   'api-Code',
   ($input, $send) => {
-    const props = $input
-
-    // Render tokens as React text nodes. Keep raw number literals intact for large IDs.
-    function tokenize(line) {
-      const parts = []
-      const re = /"(?:[^"\\]|\\.)*"(?=:)|"(?:[^"\\]|\\.)*"|true|false|null|-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?/g
-      let pos = 0
-      for (const hit of line.matchAll(re)) {
-        const t = hit[0]
-        const end = hit.index + t.length
-        const kind = t.startsWith('"') ? (line[end] === ':' ? 'key' : 'str') : 'literal'
-        if (hit.index > pos)
-          parts.push({
-            text: line.slice(pos, hit.index),
-          })
-        parts.push({
-          text: t,
-          kind,
-        })
-        pos = end
-      }
-      parts.push({
-        text: line.slice(pos),
-      })
-      return parts
-    }
-    const preview = deskUI.derive(() => {
-      const raw = props.response.body
-      let text = raw.slice(0, 120000)
-      let json = false
-      if (props.pretty && raw.length === text.length && !props.response.binary) {
-        try {
-          text = formatJSON(raw)
-          json = true
-        } catch {
-          /* Display plain text for non-JSON payloads. */
-        }
-      }
-      const lines = text.slice(0, 120000).split('\n', 801)
-      const clipped = lines.length > 800 || raw.length > 120000 || text.length > 120000
-      return {
-        clipped,
-        lines: lines.slice(0, 800).map((line) =>
-          json
-            ? tokenize(line)
-            : [
-                {
-                  text: line,
-                },
-              ],
-        ),
-      }
-    })
+    const preview = deskUI.derive(() =>
+      indexBody($input.response.body, $input.pretty && !$input.response.binary),
+    )
+    const index = deskUI.cell(0)
+    const wrap = deskUI.cell(false)
+    const pageCount = deskUI.derive(() => preview.value.pages.length)
+    const page = deskUI.derive(() => Math.min(index.value, pageCount.value - 1))
     const finding = deskUI.cell(false)
     const term = deskUI.cell('')
     const exact = deskUI.cell(false)
     const selected = deskUI.cell(0)
     const input = deskUI.cell()
     const viewport = deskUI.cell()
-    const maxMatches = 1000
-    const results = deskUI.derive(() => {
-      const { lines } = preview.value
-      if (!finding.value || !term.value)
-        return {
-          count: 0,
-          lines,
-        }
-      const escaped = term.value.replace(/[.*+?^$()|[\]{}\\]/g, '\\$&')
-      const regexp = new RegExp(escaped, exact.value ? 'gu' : 'giu')
-      let count = 0
-      let limited = false
-      const output = lines.map((parts) => {
-        if (limited) return parts
-        const text = parts.map((p) => p.text).join('')
-        const hits = []
-        for (const match of text.matchAll(regexp)) {
-          if (count >= maxMatches) {
-            limited = true
-            break
-          }
-          hits.push({
-            start: match.index,
-            end: match.index + match[0].length,
-            id: count++,
-          })
-        }
-        if (!hits.length) return parts
-        // Split syntax tokens at hit boundaries so a phrase can span JSON keys,
-        // punctuation and values without stripping highlighting or injecting HTML.
-        const spans = []
-        let index = 0
-        let offset = 0
-        for (const part of parts) {
-          const end = offset + part.text.length
-          while (offset < end) {
-            const hit = hits[index]
-            const inside = hit && offset >= hit.start
-            const stop = hit ? Math.min(end, inside ? hit.end : hit.start) : end
-            spans.push({
-              text: text.slice(offset, stop),
-              kind: part.kind,
-              hit: inside ? hit.id : undefined,
-            })
-            offset = stop
-            if (hit && offset === hit.end) index++
-          }
-        }
-        return spans
-      })
-      return {
-        count,
-        limited,
-        lines: output,
-      }
-    })
+    const results = deskUI.derive(() => ({
+      source: preview.value,
+      ...findBody(preview.value, term.value, exact.value),
+    }))
+    const count = deskUI.derive(() => results.value.hits.length)
+    const visible = deskUI.derive(() => renderPage(preview.value, page.value, results.value.hits))
+    const current = deskUI.derive(() => results.value.hits[selected.value]?.page === page.value)
+    function jump(next) {
+      if (!Number.isInteger(next) || next < 0 || next >= pageCount.value) return
+      index.value = next
+      const first = results.value.hits.findIndex(hit => hit.page >= next)
+      selected.value = first < 0 ? count.value : first
+      viewport.value?.scrollTo(0, 0)
+    }
     function openFind() {
       finding.value = true
       deskUI.afterPaint(() => {
@@ -143,16 +55,19 @@ export default deskUI.view(
         }),
       )
     }
-    function step(delta) {
-      const n = results.value.count
-      if (n) {
-        selected.value = (selected.value + n + delta) % n
-        reveal()
-      }
-    }
-    deskUI.track(results, () => {
-      selected.value = 0
+    function selectHit(n) {
+      selected.value = n
+      index.value = results.value.hits[n].page
       reveal()
+    }
+    function step(delta) {
+      const n = count.value
+      // A manual page change may land between adjacent matches.
+      if (n) selectHit((selected.value + n + (delta > 0 && !current.value ? 0 : delta)) % n)
+    }
+    deskUI.track(results, (next, previous) => {
+      if (next.hits.length) selectHit(0)
+      else if (next.source !== previous.source) jump(0)
     })
     deskUI.publish({
       openFind,
@@ -199,14 +114,14 @@ export default deskUI.view(
                 }}
               />
               {term.value ? (
-                <span aria-live={'polite'}>
-                  {deskUI.text(results.value.count ? selected.value + 1 : 0)}
+                <span aria-live="polite" title={results.value.limited ? '仅定位前 1000 个匹配项，可输入更长的关键词' : undefined}>
+                  {deskUI.text(count.value ? (current.value ? selected.value + 1 : '–') : 0)}
                   {' / '}
-                  {deskUI.text(results.value.count)}
+                  {deskUI.text(count.value)}
                   {deskUI.text(results.value.limited ? '+' : '')}
                 </span>
-              ) : preview.value.clipped ? (
-                <span>{'仅预览区'}</span>
+              ) : pageCount.value > 1 ? (
+                <span>全文</span>
               ) : null}
             </label>
             <button
@@ -220,7 +135,7 @@ export default deskUI.view(
               <CaseSensitive size={16} />
             </button>
             <button
-              disabled={!results.value.count}
+              disabled={!count.value}
               title={'上一个匹配项'}
               className={'icon-btn'}
               onClick={($event: any) => {
@@ -230,7 +145,7 @@ export default deskUI.view(
               <ChevronUp size={16} />
             </button>
             <button
-              disabled={!results.value.count}
+              disabled={!count.value}
               title={'下一个匹配项'}
               className={'icon-btn'}
               onClick={($event: any) => {
@@ -244,27 +159,70 @@ export default deskUI.view(
             </button>
           </div>
         ) : null}
+        {pageCount.value > 1 ? (
+          <div className="api-pages" role="group" aria-label="响应分页">
+            <span aria-live="polite">
+              {preview.value.json ? '格式化' : $input.response.binary ? 'Base64' : '原始'}
+              {' · 第 '}{visible.value.line} 行{visible.value.continued ? '（续）' : ''}
+            </span>
+            <button
+              title="响应自动换行"
+              className="icon-btn"
+              aria-pressed={wrap.value}
+              onClick={() => {
+                wrap.value = !wrap.value
+                if (current.value) reveal()
+              }}
+            >
+              <WrapText size={16} />
+            </button>
+            <button title="响应上一页" disabled={!page.value} className="icon-btn" onClick={() => jump(page.value - 1)}>
+              <ChevronLeft size={16} />
+            </button>
+            <label>
+              <input
+                key={page.value}
+                aria-label="响应页码"
+                title="输入页码后按回车跳转"
+                type="text"
+                inputMode="numeric"
+                maxLength={6}
+                defaultValue={page.value + 1}
+                onFocus={e => e.target.select()}
+                onBlur={e => { e.target.value = String(page.value + 1) }}
+                onKeyDown={e => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault()
+                    jump(Number(e.currentTarget.value) - 1)
+                    e.currentTarget.value = String(page.value + 1)
+                  }
+                }}
+              />
+              / {pageCount.value}
+            </label>
+            <button title="响应下一页" disabled={page.value + 1 >= pageCount.value} className="icon-btn" onClick={() => jump(page.value + 1)}>
+              <ChevronRight size={16} />
+            </button>
+          </div>
+        ) : null}
         {$input.response.body ? (
           <div
             {...deskUI.attributeProps($input)}
             ref={deskUI.attach(viewport)}
             tabIndex={0}
-            className={'api-code mono'}
+            className={deskUI.classes('api-code mono', { 'api-wrap': wrap.value && pageCount.value > 1 })}
           >
-            {preview.value.clipped ? (
-              <div className={'api-note'}>{'仅预览部分内容，可下载完整响应。'}</div>
-            ) : null}
-            {deskUI.entries(results.value.lines).map(([line, i], $index0) => (
+            {deskUI.entries(visible.value.lines).map(([line, i], $index0) => (
               <div key={i} className={'code-line'}>
                 <span aria-hidden={'true'} className={'code-no'}>
-                  {deskUI.text(i + 1)}
+                  {deskUI.text(visible.value.line + i)}
                 </span>
                 {deskUI.entries(line).map(([part, k], $index1) => (
                   <React.Fragment key={k}>
                     {part.hit !== undefined ? (
                       <mark
                         className={deskUI.classes({
-                          current: selected.value === part.hit,
+                          current: current.value && selected.value === part.hit,
                         })}
                       >
                         {deskUI.text(part.text)}

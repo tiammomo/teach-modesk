@@ -64,3 +64,12 @@ test('opening UTF-8 SQL is inert, names sanitized, edits reversible, large/binar
   await assert.rejects(readScript(new File(['SELECT\0'],'x.sql')),/二进制/)
   await assert.rejects(readScript(new File(['x'.repeat(256*1024+1)],'x.sql')),/256 KiB/)
 })
+
+test('初始列宽达到上限后停止读取，其后显式适应内容仍可继续扩展', () => {
+  let reads = 0
+  const rows = [['W'.repeat(50)], { get 0() { reads++; return 'W'.repeat(100) } }]
+  assert.equal(fitWidth('col', rows, 0, 272), 272)
+  assert.equal(reads, 0)
+  assert.equal(fitWidth('col', rows, 0), 720)
+  assert.equal(reads, 1)
+})

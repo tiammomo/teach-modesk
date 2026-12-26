@@ -225,15 +225,8 @@ func New(app App, local string, suite bool) (http.Handler, error) {
 			io.WriteString(w, strings.ReplaceAll(index, "__DESK_TOKEN__", sign("page/"+id)))
 			return
 		}
-		hashed := asset.MatchString(p)
-		if hashed || p == "/mark.svg" || p == "/app.webmanifest" || p == "/icon-192.png" || p == "/icon-512.png" {
-			data, err := fs.ReadFile(app.Assets, p[1:])
-			if err == nil {
-				if hashed {
-					head.Set("Cache-Control", "private, max-age=31536000, immutable")
-				}
-				head.Set("Content-Type", types[p[strings.LastIndexByte(p, '.')+1:]])
-				w.Write(data)
+		if asset.MatchString(p) || p == "/mark.svg" || p == "/app.webmanifest" || p == "/icon-192.png" || p == "/icon-512.png" {
+			if serveAsset(w, r, app.Assets, p) {
 				return
 			}
 		}

@@ -1,4 +1,7 @@
-import {createServer} from 'node:http'
+import {createServer,request} from 'node:http'
+import {mkdir,mkdtemp,readdir,rm,stat} from 'node:fs/promises'
+import {join} from 'node:path'
+import {tmpdir} from 'node:os'
 import {once} from 'node:events'
 import {test,before,after} from 'node:test'
 import {setTimeout as delay} from 'node:timers/promises'
@@ -118,4 +121,84 @@ test('任务状态仅关联本页编号，排队任务可取消，取消后位�
     assert.equal((await third).status,200)
     assert.equal((await status('demo-final')).mine,null)
   }finally{controllers.forEach(c=>c.abort())}
+})
+
+test('上传时就限制重复任务和同时在途的正文，断开上传释放名额',async()=>{
+  const uploads=[]
+  const check=token=>submit({},{
+    headers:{...headers,'x-desk-job':token,origin,'content-type':'application/json'},
+    body:'{'
+  }).then(r=>r.status)
+  try {
+    for (let i=0;i<4;i++) {
+      const started=once(server,'request')
+      const req=request(origin+'/accelerator/run',{
+        method:'POST',headers:{...headers,origin,'content-type':'application/json','x-desk-job':'upload-'+i}
+      })
+      req.on('error',()=>{}) // The test closes the client before its request body is complete.
+      req.write('{')
+      const [incoming]=await started
+      uploads.push({req,incoming})
+    }
+    assert.equal(await check('upload-0'),409)
+    assert.equal(await check('extra'),429)
+    const closed=new Promise(resolve=>uploads[0].incoming.once('close',resolve))
+    uploads[0].req.destroy()
+    await closed
+    assert.equal(await check('upload-0'),400)
+    assert.equal(await check('extra'),400)
+  } finally {
+    await Promise.all(uploads.map(({req,incoming})=>new Promise(resolve=>{
+      if (incoming.destroyed) return resolve()
+      incoming.once('close',resolve)
+      req.destroy()
+    })))
+  }
+})
+
+test('课堂关闭时清理独立缓存，手动检查可重新探测环境',async t=>{
+  const profile=await mkdtemp(join(tmpdir(),'desk-lab-test-'))
+  const base=process.platform==='win32' ? join(profile,'Temp') : profile
+  if(base!==profile) await mkdir(base)
+  const key=process.platform==='win32'?'LOCALAPPDATA':'TMPDIR'
+  const saved=process.env[key], savedPython=process.env.DESK_PYTHON
+  compute.close()
+  compute=createCompute()
+  process.env[key]=profile
+  try {
+    assert.deepEqual(await readdir(base),[])
+    const [info]=await Promise.all([read(),read(),read()])
+    const dirs=await readdir(base)
+    assert.equal(dirs.length,1)
+    assert.match(dirs[0],/^modesk-python-/)
+    const dir=join(base,dirs[0])
+    if(process.platform!=='win32') assert.equal((await stat(dir)).mode & 0o077,0)
+    if (!info.ready) return t.skip('本机尚未安装计算依赖')
+    assert.equal((await submit({size:262144,steps:1})).status,200)
+    assert.deepEqual(await readdir(base),dirs)
+    process.env.DESK_PYTHON='missing-teach-desk-python'
+    assert.equal((await read()).ready,true)
+    const result=await fetch(origin+'/accelerator/status',{headers:{...headers,'x-desk-recheck':'1'}})
+    assert.equal((await result.json()).ready,false)
+    if (savedPython===undefined) delete process.env.DESK_PYTHON
+    else process.env.DESK_PYTHON=savedPython
+    compute.close()
+    compute=createCompute()
+    const started=once(server,'request')
+    const checking=fetch(origin+'/accelerator/status',{headers})
+    await started
+    compute.close()
+    assert.equal((await checking).status,503)
+  } finally {
+    if (saved===undefined) delete process.env[key]
+    else process.env[key]=saved
+    if (savedPython===undefined) delete process.env.DESK_PYTHON
+    else process.env.DESK_PYTHON=savedPython
+    compute.close()
+    compute=createCompute()
+    try {
+      for(let i=0;i<100 && (await readdir(base)).length;i++) await delay(30)
+      assert.deepEqual(await readdir(base),[])
+    } finally { await rm(profile,{recursive:true,force:true}) }
+  }
 })

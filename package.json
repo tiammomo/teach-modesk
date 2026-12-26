@@ -1,6 +1,6 @@
 {
   "name": "modesk",
-  "version": "3.1.0",
+  "version": "3.2.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -16,6 +16,8 @@
     "test": "node --test test/*.test.mjs teach-logdesk/test/*.test.mjs teach-queuedesk/test/*.test.mjs teach-cachedesk/test/*.test.mjs teach-traindesk/test/*.test.mjs teach-visiondesk/test/*.test.mjs teach-videodesk/test/*.test.mjs",
     "test:tools": "node scripts/test-tools.mjs",
     "test:ui": "playwright test",
+    "test:performance": "node scripts/check-performance.mjs",
+    "benchmark:compute": "node test/compute-benchmark.mjs",
     "setup": "node scripts/build.mjs --setup",
     "build:hub": "vite build --mode classroom",
     "review": "npm run typecheck && npm run build && npm test && npm run test:tools && npm run test:ui",
@@ -27,7 +29,7 @@
     "doctor": "node scripts/run-full.mjs -doctor",
     "test:go": "go test ./... && go vet ./...",
     "test:live": "npm run test:ui --workspaces && node scripts/check-live.mjs",
-    "review:full": "npm run typecheck && npm run build:full && npm run test:go && npm test && npm run test:tools && npm test -w teach-landesk && npm run test:ui && npm run test:live && npm run tour",
+    "review:full": "npm run typecheck && npm run build:full && npm run test:go && npm test && npm run test:tools && npm test -w teach-landesk && npm run test:ui && npm run test:live && npm run tour && npm run test:performance",
     "packaging:full": "python3 scripts/package-full.py",
     "tour": "node scripts/tour.mjs"
   },
