@@ -1,5 +1,5 @@
-import * as deskUI from "./desk/state"
-import { notify } from './client';
+import * as deskUI from "../../packages/web/state"
+import { notify } from '../../packages/shared/client';
 export async function copyText(text, message) {
   try {
     await navigator.clipboard.writeText(text);

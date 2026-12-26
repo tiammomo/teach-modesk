@@ -1,7 +1,6 @@
 import { test, expect } from '@playwright/test'
 import { startFiles } from '../test/ssh-file-fixture.mjs'
-import { start } from '../server/core.mjs'
-import * as tool from '../server/tool.mjs'
+import { start } from '../../scripts/start-test-desk.mjs'
 
 const title = (scope, text) => scope.getByTitle(text, {exact:true})
 const button = (scope, name) => scope.getByRole('button', {name,exact:true})
@@ -112,7 +111,7 @@ test('晨光和深海主题在窄屏均可搜索、筛选与切换开头末尾',
 })
 
 test('联查深链可打开按需加载的演示日志预览，不自动开始跟随', async ({page})=>{
-  const service=await start({tool,suite:true})
+  const service=await start({suite:true})
   try {
     await page.goto(service.origin+'/#example-order')
     await expect(page.locator('.sf-preview pre')).toContainText('MO20261208108')

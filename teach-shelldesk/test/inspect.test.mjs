@@ -1,6 +1,6 @@
 import {test} from 'node:test'
 import assert from 'node:assert/strict'
-import {checked,readFile,parseSource,table,matches,cellText,cellPath,kind,render,convert,maxBytes} from '../src/inspect.mjs'
+import {checked,readFile,parseSource,table,matches,cellText,cellPath,kind,render,convert,maxBytes} from '../../packages/core/inspect.mjs'
 
 test('嵌套数组转表格，按原文保留大数、空值、缺失、原型名称和特殊路径',()=>{
   const raw='{"res/ult":{"data":[{"name":"A","~id":9007199254740993,"__proto__":null},{"name":"B","~id":1.23e-8,"extra":true}]}}'

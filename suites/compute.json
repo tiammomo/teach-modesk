@@ -1,0 +1,7 @@
+{
+  "id": "compute",
+  "name": "智能计算",
+  "label": "MoDesk Compute",
+  "hint": "从 GPU 性能实测到模型训练与推理，也可以先试图像、视频和物理模拟。",
+  "list": ["gpu", "vector", "train", "llm", "vision", "video", "orbit"]
+}

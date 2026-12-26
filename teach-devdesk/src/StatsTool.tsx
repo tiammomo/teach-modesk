@@ -1,5 +1,5 @@
 import * as React from 'react'
-import * as deskUI from './desk/state'
+import * as deskUI from '../../packages/web/state'
 import { CircleAlert, Copy, Download, RotateCcw } from 'lucide-react'
 import SourcePanel from './SourcePanel.tsx'
 import { copyText, useInspection } from './inspection.js'

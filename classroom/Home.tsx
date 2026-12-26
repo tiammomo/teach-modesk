@@ -1,5 +1,5 @@
 import * as React from 'react'
-import * as deskUI from './desk/state'
+import * as deskUI from '../packages/web/state'
 import {
   LayoutGrid,
   Star,
@@ -228,11 +228,11 @@ export default deskUI.view('Home', ($input, $send) => {
               <X data-ui-70f8bb9a={''} size={17} />
             </button>
           ) : null}
-          <a data-ui-70f8bb9a={''} href={'/'} className={'logo'}>
+          <a data-ui-70f8bb9a={''} href={'/'} className={'logo'} aria-label={'返回 MoDesk 工作台'} title={'返回 MoDesk 工作台'}>
             <img data-ui-70f8bb9a={''} src={'/icon.svg'} alt={''} width={'36'} height={'36'} />
             <div data-ui-70f8bb9a={''}>
               {'墨圆实训室'}
-              <small data-ui-70f8bb9a={''}>{'DESK LAB'}</small>
+              <small data-ui-70f8bb9a={''}>{'← MoDesk 工作台'}</small>
             </div>
           </a>
           <nav data-ui-70f8bb9a={''} aria-label={'工具导航'}>

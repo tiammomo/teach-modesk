@@ -160,12 +160,11 @@ test('教学暂存可撤回，切换分支保留页面状态',async ({page})=>{
 })
 
 test('开启暂存的临时服务中确认、拒绝过期内容并逐文件更新索引',async ({page})=>{
-  const {start}=await import('../server/core.mjs')
-  const tool=await import('../server/tool.mjs')
+  const {start}=await import('../../scripts/start-test-desk.mjs')
   const cwd=await mkdtemp(join(tmpdir(),'gitdesk-ui-write-'))
   const saved=process.env.GITDESK_ALLOW_STAGE
   process.env.GITDESK_ALLOW_STAGE='1'
-  const service=await start({tool})
+  const service=await start()
   try {
     const git=(...args)=>execFileSync('git',args,{cwd,encoding:'utf8',stdio:'pipe'})
     const path=join(cwd,'report.txt')

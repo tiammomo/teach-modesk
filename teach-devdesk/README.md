@@ -1,8 +1,8 @@
 # DevDesk · 开发者工具箱
 
-> 从[实训室](../README.md)进入课堂。使用内置样例练习格式转换、查找和导出。数据处理在浏览器中完成。
+> DevDesk 已合入 [MoDesk](../README.md)，在「开发基础」组合中打开。使用内置样例练习格式转换、查找和导出。数据处理在浏览器中完成。
 >
-> 本目录是课堂快照。文中涉及真实系统、连接参数、可写选项和独立运行的说明适用于[独立版](https://github.com/moyuan-teach/teach-devdesk)。
+> [统一安装与启动](../README.md) · [架构与运行方式](../docs/architecture.md)
 
 把订单 JSON、配置、SQL 或日志粘贴到浏览器，立即查看转换结果。可以从本机打开 UTF-8 文本、生成二维码和压缩图片。首次打开自带一笔订单示例，编译完成后可离线使用。
 
@@ -10,9 +10,12 @@
 
 ![DevDesk 的 JSON 格式化与结果对照](docs/workspace.png)
 
-## 课堂启动
+## 从 MoDesk 打开
 
-从实训室根目录运行 `npm run setup` 和 `npm start`。学员包已包含构建结果，解压后只需运行 `node classroom.mjs`。
+- **课堂演示** 在仓库根目录首次运行 `npm run setup`，然后运行 `npm start`。从首页选择「开发基础」中的 DevDesk，也可以到 `/courses/` 选择练习。
+- **开发连接** 源码部署首次运行 `npm run setup:full`，再运行 `npm run start:full`。在首页选择「开发连接」，确认启动 DevDesk 后在新标签页访问本机端口 `4317`。可单独打开工具箱。文件和文本在浏览器中处理。
+
+使用已构建的便携包时，按[根目录说明](../README.md)启动即可。课堂和开发连接分别保存浏览器数据。
 
 ## 先试一遍
 
@@ -85,10 +88,10 @@ Ctrl / ⌘ + Shift + P 可用工具名或别名搜索。Alt + PageUp / PageDown 
 
 文本转换在浏览器 Web Worker 内执行，图片由浏览器本地处理。文本编辑器单份输入上限为 512 KiB，文本结果上限为 2 MiB，JSON、XML 和配置最多 80 层嵌套。文件载入时会把换行规范成 LF。二维码识别和图片压缩均接受 PNG、JPEG、WebP，单张上限为 20 MiB、3200 万像素。
 
-Node 服务仅监听 `127.0.0.1`，提供静态资源及本地会话状态检查。工具内容不会传入状态接口。浏览器按本机地址保存界面偏好、启动页、答对的题号、收藏的工具编号以及组名和标签布局。组名请勿包含敏感信息。旧版 DdevDesk 用户在同一地址打开新版时会沿用界面偏好和实训进度。已下载的文件和剪贴板内容需要自行管理。请勿对外转发本机端口或在共享设备上处理敏感内容。
+开发连接中的 Go 服务仅监听 `127.0.0.1`，提供静态资源及本地会话状态检查。工具内容不会传入状态接口。浏览器按本机地址保存界面偏好、启动页、答对的题号、收藏的工具编号以及组名和标签布局。组名请勿包含敏感信息。旧版 DdevDesk 用户在同一地址打开新版时会沿用界面偏好和实训进度。已下载的文件和剪贴板内容需要自行管理。请勿对外转发本机端口或在共享设备上处理敏感内容。
 
 ## 开发与验收
 
-从 [App.tsx](src/App.tsx) 查看页面逻辑。[Shell.tsx](src/Shell.tsx) 提供通用工作区和快捷操作。[连接状态面板](src/ServiceStatus.tsx) 支持重新检查、手动验证和复制诊断信息。
+[页面逻辑](src/App.tsx)复用[工作区与快捷操作](../packages/dev/Shell.tsx)和[连接状态面板](../packages/shared/ServiceStatus.tsx)。[课堂服务清单](../runtime/tools.mjs)限定演示能力。[本机服务](main.go)通过[公共网关](../internal/gateway/gateway.go)提供内嵌网页。
 
-在实训室根目录执行 `npm run typecheck` 和 `npm run review`。课堂运行能力由[演示清单](../runtime/tools.mjs)限制。独立 Go 程序的构建、浏览器回归和真实连接测试见[独立版仓库](https://github.com/moyuan-teach/teach-devdesk)。
+以下命令均在 MoDesk 根目录执行。完成依赖安装后，使用 `npm test -w teach-devdesk` 检查模块逻辑。修改网页或 Go 服务后先运行 `npm run build:full`，准备好 Chromium 后运行 `npm run test:ui -w teach-devdesk` 验证本机程序。完整回归见[根目录说明](../README.md)。

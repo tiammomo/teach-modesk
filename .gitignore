@@ -13,3 +13,8 @@ playwright-report/
 .venv/
 __pycache__/
 *.py[cod]
+
+/bin/
+dist-full/
+
+/release/

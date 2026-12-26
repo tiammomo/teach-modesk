@@ -1,5 +1,5 @@
 import * as React from 'react'
-import * as deskUI from './desk/state'
+import * as deskUI from '../../packages/web/state'
 import {
   Search,
   Copy,
@@ -20,7 +20,7 @@ import {
   Workflow,
   PanelRight,
 } from 'lucide-react'
-import { notify } from './client'
+import { notify } from '../../packages/shared/client'
 import { engines } from './db'
 import { kindTitle, kindHint, parsePlan, planRows } from './dbPlan'
 import './dbPlan.module-view.css'

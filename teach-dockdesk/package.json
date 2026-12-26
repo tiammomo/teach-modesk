@@ -1,6 +1,6 @@
 {
   "name": "teach-dockdesk",
-  "version": "1.0.0",
+  "version": "3.0.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -9,7 +9,9 @@
   "scripts": {
     "build": "vite build --mode classroom",
     "typecheck": "tsc --noEmit",
-    "test": "node --test test/*.test.mjs"
+    "test": "node --test test/*.test.mjs",
+    "build:web": "vite build --outDir dist-full",
+    "test:ui": "playwright test"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.2.8",

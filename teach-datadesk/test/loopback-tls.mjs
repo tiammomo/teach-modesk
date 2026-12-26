@@ -4,8 +4,34 @@
 import { readFileSync } from 'node:fs'
 import assert from 'node:assert/strict'
 import { chromium } from 'playwright'
-import { start } from '../server/core.mjs'
-import * as tool from '../server/tool.mjs'
+import { spawn } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
+import { createInterface } from 'node:readline'
+
+async function start() {
+  const suffix=process.platform==='win32' ? '.exe' : ''
+  const exe=fileURLToPath(new URL('../../bin/teach-datadesk'+suffix,import.meta.url))
+  const child=spawn(exe,['-port','0'],{stdio:['ignore','pipe','inherit']})
+  const closed=new Promise(resolve=>child.once('close',resolve))
+  const close=async()=>{child.kill('SIGTERM');await closed}
+  const lines=createInterface({input:child.stdout})
+  try {
+    const origin=await new Promise((resolve,reject)=>{
+      const fail=()=>reject(new Error('无法启动 DataDesk，请先在仓库根目录运行 npm run build:full。'))
+      child.once('error',fail)
+      child.once('close',fail)
+      lines.once('line',text=>{
+        const match=/^DataDesk\s+(http:\/\/127\.0\.0\.1:\d+)$/.exec(text)
+        if(match) resolve(match[1])
+        else fail()
+      })
+    })
+    return {origin,close}
+  } catch (error) {
+    await close()
+    throw error
+  } finally { lines.close() }
+}
 
 function inputs() {
   try {
@@ -26,7 +52,7 @@ const checkRelations=process.argv.includes('--relations')
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_EXECUTABLE_PATH})
 let server
 try {
-  server=await start({tool})
+  server=await start()
   for (const [key,label] of [['postgres','PostgreSQL'],['mysql','MySQL']]) {
     const page=await browser.newPage({locale:'zh-CN'})
     page.setDefaultTimeout(12000)

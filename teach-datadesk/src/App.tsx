@@ -1,5 +1,5 @@
 import * as React from 'react'
-import * as deskUI from './desk/state'
+import * as deskUI from '../../packages/web/state'
 import {
   Database,
   Waypoints,
@@ -40,8 +40,8 @@ import {
   PencilLine,
   CircleAlert,
 } from 'lucide-react'
-import Shell from './Shell.tsx'
-import { orderExample, api, notify, closeSidebar } from './client'
+import Shell from '../../packages/core/Shell.tsx'
+import { orderExample, api, notify, closeSidebar } from '../../packages/shared/client'
 import Grid from './dbGrid.tsx'
 import Relations from './dbRelationsPanel.tsx'
 import { tableId, tableLabel as key } from './dbRelations'

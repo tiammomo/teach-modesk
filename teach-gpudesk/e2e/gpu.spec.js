@@ -1,6 +1,6 @@
 import {test,expect} from '@playwright/test'
 test('GPU 路线可从首页进入，变更迭代次数后可验收、导出与恢复进度',async({page})=>{
-  await page.goto('/')
+  await page.goto('/courses/')
   await page.getByRole('button',{name:/GPU 与机器学习/}).click()
   await expect(page.locator('article')).toHaveCount(4)
   await page.getByRole('link',{name:'打开 GPUDesk',exact:true}).click()

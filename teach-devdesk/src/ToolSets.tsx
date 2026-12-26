@@ -1,5 +1,5 @@
 import * as React from 'react'
-import * as deskUI from './desk/state'
+import * as deskUI from '../../packages/web/state'
 import { PanelsTopLeft, X, ArrowRight, Plus, Trash2, Eraser } from 'lucide-react'
 import { builtins, knownSets, loadList } from './tool-sets.mjs'
 import { tools } from './catalog.js'

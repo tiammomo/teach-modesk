@@ -1,24 +1,15 @@
-import { start } from './core.mjs'
-import * as tool from './tool.mjs'
-import { access } from 'node:fs/promises'
-
-const port = Number(process.env.PORT || 4317)
-try {
-  await access(new URL('../dist/index.html', import.meta.url))
-} catch {
-  console.error('请先执行 npm run build。')
-  process.exit(1)
-}
-try {
-  const service = await start({ port, tool, suite: process.env.DESK_SUITE === '1' && port === 4317 })
-  console.log('DevDesk  ' + service.origin)
-  for (const signal of ['SIGINT', 'SIGTERM', 'disconnect']) {
-    process.once(signal, async () => {
-      await service.close()
-      process.exit(0)
-    })
-  }
-} catch (err) {
-  console.error(err.code === 'EADDRINUSE' ? '本地端口已被占用，请指定其他 PORT。' : '本地服务启动失败，请检查端口或系统权限。')
-  process.exit(1)
-}
+// npm and Playwright convenience entrypoint. The executable can run on its own.
+import { spawn } from 'node:child_process'
+import { fileURLToPath } from 'node:url'
+const exe = fileURLToPath(
+  new URL('../../bin/teach-devdesk' + (process.platform === 'win32' ? '.exe' : ''), import.meta.url),
+)
+const child = spawn(exe, process.argv.slice(2), { stdio: 'inherit' })
+for (const event of ['SIGINT', 'SIGTERM', 'disconnect']) process.once(event, () => child.kill('SIGTERM'))
+child.once('error', () => {
+  console.error('找不到可执行文件，请先在仓库根目录运行 npm run build:full。')
+  process.exitCode = 1
+})
+child.once('exit', (code) => {
+  process.exitCode = code ?? 0
+})

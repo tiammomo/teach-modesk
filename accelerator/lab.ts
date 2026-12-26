@@ -1,4 +1,4 @@
-import * as deskUI from '../classroom/desk/state'
+import * as deskUI from '../packages/web/state'
 
 const browserOnly = new Set(['vision', 'video'])
 const headers = {

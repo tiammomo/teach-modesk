@@ -1,5 +1,5 @@
 import * as React from 'react'
-import * as deskUI from './desk/state'
+import * as deskUI from '../../packages/web/state'
 import { Dices, RefreshCw } from 'lucide-react'
 import { presets, sampleTable } from './table-data.mjs'
 import TableView from './TableView.tsx'

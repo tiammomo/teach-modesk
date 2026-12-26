@@ -1,5 +1,5 @@
 // The classroom server owns the only HTTP listener. Each experiment runs in a
-// disposable process, with one compute slot shared by the five Python desks.
+// disposable process, with one compute slot shared by the six Python desks.
 import {execFile} from 'node:child_process'
 import {createInterface} from 'node:readline'
 import {existsSync} from 'node:fs'
@@ -11,7 +11,8 @@ const exec = promisify(execFile)
 const worker = fileURLToPath(new URL('../accelerator/worker.py',import.meta.url))
 const windows = process.platform === 'win32'
 const local = fileURLToPath(new URL(windows ? '../.venv/Scripts/python.exe' : '../.venv/bin/python',import.meta.url))
-export const interpreter = () => process.env.DESK_PYTHON || (existsSync(local) ? local : windows ? 'python' : 'python3')
+const bundled = fileURLToPath(new URL(windows ? './python/python.exe' : './python/bin/python3',import.meta.url))
+export const interpreter = () => process.env.DESK_PYTHON || (existsSync(bundled) ? bundled : existsSync(local) ? local : windows ? 'python' : 'python3')
 const env = () => ({...process.env, OPENBLAS_NUM_THREADS:'4', MKL_NUM_THREADS:'4', OMP_NUM_THREADS:'4'})
 const engines = new Set(['gpu','vector','train','llm','orbit','video'])
 const bodyLimit = 8 * 1024 ** 2
@@ -181,6 +182,10 @@ export function labDevServer() {
     const compute=createCompute()
     server.httpServer?.once('close',compute.close)
     server.middlewares.use((req,res,next)=>{
+      if(req.url==='/api/modesk/status' && req.method==='GET')
+        return send(res,200,{mode:'classroom',services:[]})
+      if(req.url.startsWith('/api/modesk/'))
+        return send(res,403,{error:'开发预览仅提供课堂演示。'})
       if(!['/accelerator/status','/accelerator/run'].includes(req.url)) return next()
       const origin='http://127.0.0.1:'+req.socket.localPort
       compute.handle(req,res,origin).catch(()=>send(res,500,{error:'本地计算请求中断。'}))

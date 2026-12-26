@@ -1,5 +1,5 @@
 import * as React from 'react'
-import * as deskUI from '../classroom/desk/state'
+import * as deskUI from '../packages/web/state'
 import { Upload } from 'lucide-react'
 import { glyphs, templates, preview, toGrayscale, predict, readModel, fromCanvas } from './glyphs.js'
 import './GlyphReader.module-view.css'

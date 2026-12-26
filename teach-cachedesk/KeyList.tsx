@@ -1,5 +1,5 @@
 import * as React from 'react'
-import * as deskUI from '../classroom/desk/state'
+import * as deskUI from '../packages/web/state'
 import { ArrowDownAZ, ChevronDown, Database, Plus, Search, Timer, X } from 'lucide-react'
 import { types, remaining } from './model.mjs'
 import './KeyList.module-view.css'

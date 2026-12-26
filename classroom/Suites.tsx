@@ -1,0 +1,487 @@
+import React, { useEffect, useRef, useState } from 'react'
+import { observer } from 'mobx-react-lite'
+import * as Tooltip from '@radix-ui/react-tooltip'
+import {
+  ArrowRight,
+  BookOpen,
+  Box,
+  Blocks,
+  CheckCircle2,
+  Clock3,
+  Cpu,
+  ChevronRight,
+  Folder,
+  GraduationCap,
+  HardDrive,
+  Layers,
+  LayoutGrid,
+  Moon,
+  Pencil,
+  Plus,
+  RefreshCw,
+  Search,
+  Star,
+  Sun,
+  Download,
+  X,
+} from 'lucide-react'
+import { byId, courses } from './catalog.mjs'
+import {
+  presets,
+  builtins,
+  allTools,
+  suiteStorageKey,
+  readSuites,
+  searchTools,
+  exportSuite,
+} from './suites.mjs'
+import { localHints, useLocalServices, type LocalService, type Operation } from './suite-runtime'
+import { ComputeStatus, ServiceControls, ServiceDialog } from './SuiteConnections'
+import SuiteEditor, { exportFile, type Personal, type Suite } from './SuiteEditor'
+import Symbol from './Symbol'
+import './suites.css'
+
+function Hint({ text, children }: { text: string; children: React.ReactElement }) {
+  return (
+    <Tooltip.Root>
+      <Tooltip.Trigger asChild>{children}</Tooltip.Trigger>
+      <Tooltip.Portal>
+        <Tooltip.Content className="md-tip" sideOffset={6} collisionPadding={10}>
+          {text}
+        </Tooltip.Content>
+      </Tooltip.Portal>
+    </Tooltip.Root>
+  )
+}
+
+function Stack() {
+  return (
+    <svg viewBox="0 0 360 200" className="md-plates" aria-hidden="true">
+      <defs>
+        <pattern id="mesh" width="48" height="24" patternUnits="userSpaceOnUse">
+          <path d="M0 0L48 24M0 24L48 0" fill="none" stroke="#B9ECE0" strokeOpacity=".17" strokeWidth=".7" />
+        </pattern>
+        <linearGradient id="plate" x2="1" y2="1">
+          <stop stopColor="#d0fa9f" />
+          <stop offset="1" stopColor="#50c6a0" />
+        </linearGradient>
+      </defs>
+      <rect width="360" height="200" fill="url(#mesh)" />
+      <g stroke="#9bcfb5" strokeWidth="1.2" fill="none">
+        <path d="M8 70L114 123M295 80L351 52M40 190L87 166L115 180L280 97L350 132" />
+        {[
+          [8, 70],
+          [40, 190],
+          [87, 166],
+          [351, 52],
+          [350, 132],
+        ].map(([x, y]) => (
+          <circle key={x} cx={x} cy={y} r="3.2" fill="#d2fa9b" />
+        ))}
+      </g>
+      {[2, 1, 0].map((i) => (
+        <g key={i} transform={'translate(0 ' + i * 28 + ')'} strokeLinejoin="round">
+          <path
+            d="M91 66L188 17L285 66V76L188 125L91 76Z"
+            fill={i ? '#133f3c' : '#5aba97'}
+            stroke="#82d3ae"
+          />
+          <path d="M91 66L188 17L285 66L188 115Z" fill={i ? '#1a5e53' : 'url(#plate)'} stroke="#b4edc1" />
+          <path d="M188 115V124M111 80v4m6-1v4m6-1v4" stroke="#c7ffac" strokeWidth="2" />
+        </g>
+      ))}
+      <g
+        transform="matrix(1 .5 -1 .5 188 66)"
+        stroke="#1d6150"
+        strokeWidth="5"
+        fill="none"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      >
+        <path d="M-17 -12L-29 0L-17 12M17 -12L29 0L17 12M6 -19L-6 19" />
+      </g>
+    </svg>
+  )
+}
+const tabs = { start: Blocks, systems: Box, compute: Cpu, all: LayoutGrid }
+type Progress = { stars: string[]; recent: string[]; done: string[]; theme: string; track: string }
+interface Props {
+  progress: Progress
+  theme: 'light' | 'dark'
+  onToggle: () => void
+  onNotice: (message: string, failed?: boolean) => void
+  onUpdate: (progress: Progress) => void
+}
+
+function initialSelection() {
+  const state = readSuites({ getItem: (key) => localStorage.getItem(key) })
+  const requested = new URLSearchParams(location.search).get('suite')
+  const current = presets.some((s) => s.id === requested) || requested === 'all' ? requested : state.current
+  return { current, mine: state.mine as Personal[] }
+}
+
+export default observer(function Suites({ progress, theme, onToggle, onNotice, onUpdate }: Props) {
+  const [selection, save] = useState(initialSelection)
+  const [memory, limited] = useState(false)
+  const [draft, edit] = useState<Personal | null>(null)
+  const [query, search] = useState('')
+  const [local, switchLocal] = useState(false)
+  const [request, ask] = useState<{ action: Operation; service: LocalService } | null>(null)
+  const { status, refresh, loading, failed } = useLocalServices()
+  const input = useRef<HTMLInputElement>(null)
+  const lastClassroom = useRef('start')
+  const { mine, current } = selection
+  const groups: Suite[] = [...builtins, ...mine]
+  const group = groups.find((c) => c.id === current) || presets[0]
+  const user = current.startsWith('user-')
+  const compute = current === 'compute'
+  const developing = local && !!status
+  const q = query.trim()
+  const candidates = developing ? status.services.map((s) => s.id) : allTools.list
+  const visible = q ? searchTools(q, candidates) : developing ? candidates : group.list
+  const services = new Map<string, LocalService>(status?.services.map((s) => [s.id, s]))
+  const minutes = visible.reduce((s, id) => s + byId[id].minutes, 0)
+  const completed = visible.filter((id) => progress.done.includes(id)).length
+  useEffect(() => {
+    if (!compute) lastClassroom.current = current
+  }, [compute, current])
+  useEffect(() => {
+    document.title = 'MoDesk · 墨圆工作台'
+    function focus(e: KeyboardEvent) {
+      if (
+        !document.querySelector('dialog[open]') &&
+        (e.metaKey || e.ctrlKey) &&
+        e.key.toLowerCase() === 'k'
+      ) {
+        e.preventDefault()
+        input.current?.focus()
+      }
+    }
+    document.addEventListener('keydown', focus)
+    return () => document.removeEventListener('keydown', focus)
+  }, [])
+  useEffect(() => {
+    // Share edits across tabs while keeping each tab on its own active suite.
+    function sync(event: StorageEvent) {
+      if (memory || (event.key !== suiteStorageKey && event.key !== null)) return
+      const next = readSuites({ getItem: (key) => localStorage.getItem(key) })
+      save((previous) => ({
+        mine: next.mine,
+        current: [...builtins, ...next.mine].some((group) => group.id === previous.current)
+          ? previous.current
+          : 'start',
+      }))
+    }
+    window.addEventListener('storage', sync)
+    return () => window.removeEventListener('storage', sync)
+  }, [memory])
+  useEffect(() => {
+    if (!status) {
+      ask(null)
+      switchLocal(false)
+    }
+  }, [status])
+  function change(id: string, items = mine) {
+    const next = { current: id, mine: items }
+    save(next)
+    try {
+      localStorage.setItem(suiteStorageKey, JSON.stringify(next))
+      limited(false)
+    } catch {
+      limited(true)
+    }
+    switchLocal(false)
+    search('')
+    if (location.search) history.replaceState(null, '', '/')
+    window.scrollTo(0, 0)
+  }
+  function connect() {
+    switchLocal(true)
+    search('')
+    void refresh()
+    window.scrollTo(0, 0)
+  }
+  function navigation(g: Suite) {
+    const Icon = tabs[g.id] || Folder
+    return (
+      <button
+        key={g.id}
+        onClick={() => change(g.id)}
+        aria-pressed={!q && !developing && g.id === current}
+        title={g.name}
+      >
+        <Icon size={18} />
+        <span>{g.name}</span>
+        <small>{g.list.length}</small>
+      </button>
+    )
+  }
+  function download() {
+    exportFile(exportSuite(group))
+    onNotice('已导出组合名称和工具顺序。')
+  }
+  function toggleStar(id: string) {
+    const stars = progress.stars.includes(id)
+      ? progress.stars.filter((k) => k !== id)
+      : [id, ...progress.stars]
+    onUpdate({ ...progress, stars })
+  }
+  function finish(message?: string) {
+    ask(null)
+    if (message) onNotice(message)
+    void refresh()
+  }
+  return (
+    <div className="md-shell">
+      <header className="md-header">
+        <a href="/" className="md-logo" aria-label="MoDesk 首页">
+          <span>
+            <Layers size={22} />
+          </span>
+          MoDesk
+        </a>
+        <nav className="md-modes" aria-label="运行方式">
+          <button
+            aria-pressed={!developing && !compute}
+            onClick={() =>
+              change(groups.some((s) => s.id === lastClassroom.current) ? lastClassroom.current : 'start')
+            }
+          >
+            <GraduationCap size={17} />
+            课堂演示
+          </button>
+          {status && (
+            <button aria-pressed={developing} onClick={connect}>
+              <HardDrive size={16} />
+              开发连接
+            </button>
+          )}
+          <button aria-pressed={!developing && compute} onClick={() => change('compute')}>
+            <Cpu size={16} />
+            计算实验
+          </button>
+        </nav>
+        <div className="md-search">
+          <Search size={17} />
+          <input
+            type="search"
+            ref={input}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') search('')
+              if (e.key === 'Enter' && q && visible.length && !developing && !e.nativeEvent.isComposing)
+                location.assign('/' + visible[0] + '/')
+            }}
+            aria-label="搜索工具"
+            placeholder={developing ? '搜索本机服务' : '搜索全部工具'}
+            value={query}
+            onChange={(e) => search(e.target.value)}
+          />
+          {query ? (
+            <button
+              onClick={() => {
+                search('')
+                input.current.focus()
+              }}
+              aria-label="清空搜索"
+            >
+              <X size={16} />
+            </button>
+          ) : (
+            <kbd>Ctrl K</kbd>
+          )}
+        </div>
+        <Hint text={theme === 'dark' ? '切换到浅色' : '切换到深色'}>
+          <button className="md-square" onClick={onToggle} aria-label="切换主题">
+            {theme === 'dark' ? <Sun size={19} /> : <Moon size={19} />}
+          </button>
+        </Hint>
+      </header>
+      <div className="md-frame">
+        <aside aria-label="工具组合">
+          <h2>工具组合</h2>
+          <nav aria-label="内置组合">{builtins.map(navigation)}</nav>
+          <h2>我的组合</h2>
+          <nav aria-label="我的组合">{mine.map(navigation)}</nav>
+          <button className="md-create" onClick={() => edit({ name: '', list: [], id: '' })}>
+            <Plus size={16} />
+            新建或导入组合
+          </button>
+          <a className="md-record" href="/courses/">
+            <BookOpen size={17} />
+            课程与进度
+            <ChevronRight size={16} />
+            <strong>
+              已完成 {progress.done.length} / {courses.length} 项练习
+            </strong>
+            <progress max={courses.length} value={progress.done.length} aria-label="全部练习进度" />
+          </a>
+        </aside>
+        <main>
+          <div className="md-path">
+            <span>工作台</span>
+            <ChevronRight size={15} />
+            <strong>{q ? '搜索结果' : developing ? '开发连接' : group.name}</strong>
+            {!q && !developing && user && (
+              <button className="md-light" onClick={() => edit(group)}>
+                <Pencil size={15} />
+                编辑组合
+              </button>
+            )}
+            {!q && !developing && (
+              <Hint text="仅导出名称和工具顺序">
+                <button className="md-light" onClick={download} aria-label="导出组合">
+                  <Download size={15} />
+                  <span>导出组合</span>
+                </button>
+              </Hint>
+            )}
+            <button className="md-light" onClick={() => edit({ id: '', name: '', list: [] })}>
+              <Plus size={16} />
+              自定义组合
+            </button>
+          </div>
+          {memory && (
+            <p className="md-error" role="status">
+              暂时无法保存组合，关闭前可导出组合文件。
+            </p>
+          )}
+          {failed && (
+            <p className="md-status" role="status">
+              无法读取运行方式，当前仅显示课堂工具。
+              <button onClick={refresh} disabled={loading}>
+                重新检查
+              </button>
+            </p>
+          )}
+          {!q && (
+            <section className={'md-hero ' + (developing ? 'local' : group.id)}>
+              <Stack />
+              <div className="md-copy">
+                <div className="md-label">{developing ? 'MoDesk Local' : group.label || '我的组合'}</div>
+                <h1>{developing ? '开发连接' : group.name}</h1>
+                <p>
+                  {developing
+                    ? '独立工具可访问真实数据。手动确认后启动本机服务，使用结束可单独停止。'
+                    : group.hint || '按课程需要组合工具，随时可以更改。'}
+                </p>
+                <div className="md-note">
+                  <Layers size={15} />
+                  {visible.length} 个工具
+                  {developing ? (
+                    <>
+                      <i />
+                      <CheckCircle2 size={15} />
+                      {status.services.filter((s) => s.state === 'ready').length} 个运行中
+                    </>
+                  ) : (
+                    <>
+                      <i />
+                      <Clock3 size={15} />
+                      练习约 {minutes} 分钟
+                      <i />
+                      <CheckCircle2 size={15} />
+                      完成 {completed}/{visible.length}
+                    </>
+                  )}
+                </div>
+              </div>
+            </section>
+          )}
+          {!q && compute && !developing && <ComputeStatus />}
+          <section className="md-section">
+            {q ? <h1>搜索结果</h1> : <h2>{developing ? '本机服务' : '工作台'}</h2>}
+            <strong aria-live="polite">{visible.length}</strong>
+            {developing ? (
+              <button className="md-light" disabled={loading} onClick={refresh}>
+                <RefreshCw size={15} />
+                刷新状态
+              </button>
+            ) : (
+              <a className="md-courses" href="/courses/">
+                <BookOpen size={16} />
+                课程与进度
+                <ArrowRight size={15} />
+              </a>
+            )}
+          </section>
+          <div className="md-grid">
+            {visible.map((id) => {
+              const t = byId[id]
+              const service = services.get(id)
+              const starred = progress.stars.includes(id)
+              const completed = progress.done.includes(id)
+              const lab = presets[2].list.includes(id)
+              const title = developing && id === 'shell' ? 'SSH 终端' : t.title
+              return (
+                <article key={id} aria-label={t.name}>
+                  <div className="md-top">
+                    <div className="md-icon" style={{ '--tool': t.color } as React.CSSProperties}>
+                      <Symbol name={t.icon} size={23} />
+                    </div>
+                    <div>
+                      <h3>{title}</h3>
+                      <span>{t.name}</span>
+                    </div>
+                    <span className="md-tag">{developing ? '本机 ' + service.port : t.tag}</span>
+                    {!developing && (
+                      <Hint text={starred ? '取消收藏' : '收藏至课程页'}>
+                        <button
+                          className="md-star md-square"
+                          aria-label={(starred ? '取消收藏 ' : '收藏 ') + t.name}
+                          aria-pressed={starred}
+                          onClick={() => toggleStar(id)}
+                        >
+                          <Star size={17} fill={starred ? 'currentColor' : 'none'} />
+                        </button>
+                      </Hint>
+                    )}
+                  </div>
+                  <p>{developing ? localHints[service.id] : t.summary}</p>
+                  {developing ? (
+                    <ServiceControls service={service} request={(action) => ask({ action, service })} />
+                  ) : (
+                    <div className="md-foot">
+                      <Hint text={t.goal}>
+                        <a
+                          href={'/' + id + '/?lesson=1'}
+                          className="md-lesson"
+                          aria-label={'打开 ' + t.name + ' 练习'}
+                        >
+                          {completed && <CheckCircle2 size={15} />} {completed ? '已完成' : '练习'} ·{' '}
+                          {t.minutes} 分钟
+                        </a>
+                      </Hint>
+                      <a href={'/' + id + '/'} className="md-open" aria-label={'打开 ' + t.name}>
+                        {lab ? '进入实验' : '打开工具'}
+                        <ArrowRight size={15} />
+                      </a>
+                    </div>
+                  )}
+                </article>
+              )
+            })}
+          </div>
+          {!visible.length && (
+            <p className="md-empty" role="status">
+              没有匹配的工具。试试 API、SQL 或 SSH。
+            </p>
+          )}
+        </main>
+      </div>
+      {draft && (
+        <SuiteEditor
+          initial={draft}
+          saved={mine}
+          close={() => edit(null)}
+          apply={(items, id) => {
+            change(id, items)
+            edit(null)
+          }}
+        />
+      )}
+      {request && status && (
+        <ServiceDialog {...request} status={status} close={() => ask(null)} finish={finish} />
+      )}
+    </div>
+  )
+})

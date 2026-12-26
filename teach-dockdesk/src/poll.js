@@ -1,4 +1,4 @@
-import * as deskUI from "./desk/state"
+import * as deskUI from "../../packages/web/state"
 
 // One active read per viewer. Schedule after completion, and cancel both
 // the timer and the current HTTP request when a tab is hidden or switched.

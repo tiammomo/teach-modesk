@@ -14,7 +14,7 @@ test('从浏览器连接临时 SSH 服务，先核对指纹再认证，重连不
     client.on('authentication', ctx => {
       attempts.push(ctx.method)
       if (ctx.username === 'demo' && ctx.method === 'password' && ctx.password === password) ctx.accept()
-      else ctx.reject()
+      else ctx.reject(['password'])
     })
     client.on('session', accept => {
       const session = accept()

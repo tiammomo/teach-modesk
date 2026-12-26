@@ -1,5 +1,5 @@
 import * as React from 'react'
-import * as deskUI from './desk/state'
+import * as deskUI from '../../packages/web/state'
 import { Download, ImageUp, Image as ImageIcon, RotateCcw } from 'lucide-react'
 import { drawImage, imageTypes, readImage, saveBlob } from './media.js'
 import './media.css'

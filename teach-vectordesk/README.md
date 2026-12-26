@@ -4,7 +4,7 @@
 
 ## 开始
 
-从 `teach-projects` 根目录运行。首次安装需要 Node.js 22.18+、Python 3.12+ 和 npm。CUDA 模式需要课堂检测到兼容的 NVIDIA GPU 和驱动。
+从 `teach-modesk` 根目录运行。首次安装需要 Node.js 22.18+、Python 3.12+ 和 npm。CUDA 模式需要课堂检测到兼容的 NVIDIA GPU 和驱动。
 
 ```bash
 npm ci

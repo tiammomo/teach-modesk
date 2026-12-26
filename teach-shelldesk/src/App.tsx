@@ -1,5 +1,5 @@
 import * as React from 'react'
-import * as deskUI from './desk/state'
+import * as deskUI from '../../packages/web/state'
 import {
   ArrowLeftRight,
   ArrowUpDown,
@@ -25,13 +25,13 @@ import {
   X,
   Zap,
 } from 'lucide-react'
-import Shell from './Shell.tsx'
+import Shell from '../../packages/core/Shell.tsx'
 import SshProfile from './ssh-profile.tsx'
 import SshPreferences from './ssh-preferences.tsx'
 import { useWorkspace } from './ssh-workspace.js'
 import { preferences } from './ssh-themes.js'
 import SshTerminal from './ssh-terminal.tsx'
-import { orderExample, closeSidebar, notify } from './client'
+import { orderExample, closeSidebar, notify } from '../../packages/shared/client'
 import { demos } from './ssh-demo.js'
 import './ssh.css'
 

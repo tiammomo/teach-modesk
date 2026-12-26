@@ -18,7 +18,7 @@ const token = classroom
   : document.querySelector<HTMLMetaElement>('meta[name="landesk-local"]')?.content
 const host: Host = {
   demo: !token,
-  initial: classroom ? 'devices' : 'home',
+  initial: classroom && window.parent !== window ? 'devices' : 'home',
   ask: window.LanAdvisor.ask,
   async request(path, body, site) {
     if (!token) {

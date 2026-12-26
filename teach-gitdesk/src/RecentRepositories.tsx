@@ -1,5 +1,5 @@
 import * as React from 'react'
-import * as deskUI from './desk/state'
+import * as deskUI from '../../packages/web/state'
 import { BookOpen, CircleCheck, FolderGit2, FolderOpen, LoaderCircle, X } from 'lucide-react'
 import './RecentRepositories.module-view.css'
 

@@ -1,5 +1,5 @@
 import * as React from 'react'
-import * as deskUI from './desk/state'
+import * as deskUI from '../../packages/web/state'
 import {
   X,
   History,
@@ -11,7 +11,7 @@ import {
   WrapText,
   Search,
 } from 'lucide-react'
-import { api } from './client'
+import { api } from '../../packages/shared/client'
 import { demoHistory } from './demo.mjs'
 import { download } from './history.mjs'
 import './FileHistory.module-view.css'

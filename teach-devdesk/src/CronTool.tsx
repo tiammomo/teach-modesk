@@ -1,8 +1,8 @@
 import * as React from 'react'
-import * as deskUI from './desk/state'
+import * as deskUI from '../../packages/web/state'
 import { Clock3, Copy, CalendarDays, CircleAlert } from 'lucide-react'
 import { cronPreview } from './cron.mjs'
-import { notify } from './client'
+import { notify } from '../../packages/shared/client'
 import './CronTool.module-view.css'
 
 export default deskUI.view('CronTool', ($input, $send) => {

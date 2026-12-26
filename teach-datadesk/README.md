@@ -1,12 +1,12 @@
 # DataDesk · 只读数据库工作台
 
-> 从[实训室](../README.md)进入课堂。在内存示例库运行订单查询。请用示例表练习筛选、关系图和执行计划。课堂禁止连接本机文件或外部数据库。
+> DataDesk 已合入 [MoDesk](../README.md)，在「开发基础」组合中打开。在内存示例库运行订单查询。请用示例表练习筛选、关系图和执行计划。课堂禁止连接本机文件或外部数据库。
 >
-> 本目录是课堂快照。文中涉及真实系统、连接参数、可写选项和独立运行的说明适用于[独立版](https://github.com/moyuan-teach/teach-datadesk)。
+> [统一安装与启动](../README.md) · [架构与运行方式](../docs/architecture.md) · [本机服务](docs/go.md)
 
 浏览数据库结构，编辑 SQL，按列排序、筛选和导出结果。首次打开会在内存中的 SQLite 商店数据库执行一条订单查询。
 
-[操作指南与练习](docs/guide.md) · [工作区与快捷键](docs/web.md) · [深色模式](docs/dark.png) · [窄屏预览](docs/mobile.png) · [墨圆基础工具联合启动](https://github.com/moyuan-teach/teach-workspace/blob/main/docs/desks.md)
+[操作指南与练习](docs/guide.md) · [工作区与快捷键](docs/web.md) · [深色模式](docs/dark.png) · [窄屏预览](docs/mobile.png)
 
 ![DataDesk 桌面工作区](docs/workspace.png)
 
@@ -18,9 +18,12 @@
 
 选择「商品销量.sql」并点击「执行计划」。搜索 `PRIMARY KEY`，查看节点与属性。切回「订单明细.sql」点击[列统计](docs/stats.png)，查看不同状态、空值和占比，按值筛选。统计覆盖当前筛选后的全部已读页，超出读取上限的行不参与计算。
 
-## 课堂启动
+## 从 MoDesk 打开
 
-从实训室根目录运行 `npm run setup` 和 `npm start`。学员包已包含构建结果，解压后只需运行 `node classroom.mjs`。
+- **课堂演示** 在仓库根目录首次运行 `npm run setup`，然后运行 `npm start`。从首页选择「开发基础」中的 DataDesk，也可以到 `/courses/` 选择练习。
+- **开发连接** 源码部署首次运行 `npm run setup:full`，再运行 `npm run start:full`。在首页选择「开发连接」，确认启动 DataDesk 后在新标签页访问本机端口 `4312`。打开后仍从内存示例库开始。要访问 SQLite 文件、PostgreSQL 或 MySQL，请主动添加只读连接。
+
+使用已构建的便携包时，按[根目录说明](../README.md)启动即可。课堂和开发连接分别保存浏览器数据。
 
 ## 常用操作
 
@@ -41,6 +44,6 @@
 
 ## 开发与验收
 
-从 [App.tsx](src/App.tsx) 查看页面逻辑。[Shell.tsx](src/Shell.tsx) 提供通用工作区和快捷操作。[连接状态面板](src/ServiceStatus.tsx) 支持重新检查、手动验证和复制诊断信息。
+[页面逻辑](src/App.tsx)复用[工作区与快捷操作](../packages/core/Shell.tsx)和[连接状态面板](../packages/shared/ServiceStatus.tsx)。[课堂服务清单](../runtime/tools.mjs)限定演示能力。[本机入口](main.go)加载 [Go 服务](../internal/data/service.go)。
 
-在实训室根目录执行 `npm run typecheck` 和 `npm run review`。课堂运行能力由[演示清单](../runtime/tools.mjs)限制。独立 Go 程序的构建、浏览器回归和真实连接测试见[独立版仓库](https://github.com/moyuan-teach/teach-datadesk)。
+以下命令均在 MoDesk 根目录执行。完成依赖安装后，使用 `npm test -w teach-datadesk` 检查模块逻辑。修改网页或 Go 服务后先运行 `npm run build:full`，准备好 Chromium 后运行 `npm run test:ui -w teach-datadesk` 验证本机程序。完整回归见[根目录说明](../README.md)。

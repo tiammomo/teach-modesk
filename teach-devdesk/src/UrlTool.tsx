@@ -1,5 +1,5 @@
 import * as React from 'react'
-import * as deskUI from './desk/state'
+import * as deskUI from '../../packages/web/state'
 import { ArrowDown, ArrowUp, CircleAlert, Copy, Plus, RotateCcw, Trash2 } from 'lucide-react'
 import { parseLink, renderLink, pairLimit } from './url-model.mjs'
 import { copyText } from './inspection.js'

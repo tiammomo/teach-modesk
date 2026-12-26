@@ -4,9 +4,9 @@ declare global {
   }
 }
 import * as React from 'react'
-import * as deskUI from './desk/state'
+import * as deskUI from '../../packages/web/state'
 import { Copy, RotateCcw, Pipette } from 'lucide-react'
-import { notify } from './client'
+import { notify } from '../../packages/shared/client'
 import { colorValues, setOpacity } from './color.mjs'
 import './ColorTool.module-view.css'
 

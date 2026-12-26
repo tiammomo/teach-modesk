@@ -1,5 +1,5 @@
 import * as React from 'react'
-import * as deskUI from './desk/state'
+import * as deskUI from '../../packages/web/state'
 import { CircleCheck, CircleAlert, Plus, Trash2 } from 'lucide-react'
 import { evaluateChecks, parsePayload } from './response-checks.mjs'
 import './api-Checks.module-view.css'

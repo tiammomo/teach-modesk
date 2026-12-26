@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <title>LanDesk 终端同步</title>
+    <link rel="stylesheet" href="popup.css" />
+    <script src="popup.js" defer></script>
+  </head>
+  <body>
+    <header><b>LanDesk</b><span>本机接收</span></header>
+    <h1>同步终端列表</h1>
+    <p>
+      先在 LanDesk
+      开启接收，再打开小米终端管理页。仅发送当前页面上能识别的设备行。
+    </p>
+    <section aria-live="polite">
+      <strong id="state">正在检查标签页</strong>
+      <p id="notice">等待操作</p>
+    </section>
+    <button id="once" disabled>同步一次</button>
+    <button id="timed" disabled>每 30 秒同步 · 最长 30 分钟</button>
+    <button id="stop" disabled>停止同步</button>
+    <footer>切换到后台会暂停读取。刷新或关闭终端页会停止同步。</footer>
+  </body>
+</html>

@@ -1,5 +1,7 @@
+import {views as deskViews} from './views.js'
+import {exercises as deskExercises} from './exercises.js'
 import * as React from 'react'
-import * as deskUI from './desk/state'
+import * as deskUI from '../../packages/web/state'
 import {
   Search,
   GitBranch,
@@ -21,14 +23,14 @@ import {
   Cloud,
   ArrowLeft,
 } from 'lucide-react'
-import Shell from './Shell.tsx'
+import Shell from '../../packages/dev/Shell.tsx'
 import RecentRepositories from './RecentRepositories.tsx'
 import Changes from './Changes.tsx'
 import ConflictLab from './ConflictLab.tsx'
 import Compare from './Compare.tsx'
 import { demoOverview, demoStage } from './demo.mjs'
 import { graph } from './history.mjs'
-import { api, closeSidebar, notify } from './client'
+import { api, closeSidebar, notify } from '../../packages/shared/client'
 import './App.module-view.css'
 
 export default deskUI.view('App', ($input, $send) => {
@@ -348,7 +350,7 @@ export default deskUI.view('App', ($input, $send) => {
   }
   return () => (
     <>
-      <Shell
+      <Shell views={deskViews} exercises={deskExercises}
         {...deskUI.attributeProps($input)}
         data-ui-2ffc32c5={''}
         panel={panel.value}

@@ -1,5 +1,5 @@
 import * as React from 'react'
-import * as deskUI from './desk/state'
+import * as deskUI from '../../packages/web/state'
 import { ArrowRight, ClipboardPaste, CircleAlert, ShieldCheck } from 'lucide-react'
 import { parseCurl } from './api-curl.mjs'
 

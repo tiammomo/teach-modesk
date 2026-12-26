@@ -4,7 +4,7 @@
 
 ## 开始
 
-在 `teach-projects` 根目录安装依赖后执行 `npm run dev`，从实训室进入 **QueueDesk**，也可在本机开发地址后加 `/queue/`。课堂整包按根目录说明启动。
+在 `teach-modesk` 根目录安装依赖后执行 `npm run dev`，从实训室进入 **QueueDesk**，也可在本机开发地址后加 `/queue/`。课堂整包按根目录说明启动。
 
 ## 练习一 · 恢复一条投递失败的通知
 
@@ -45,7 +45,7 @@
 
 - [model.mjs](model.mjs) 定义合法状态变化、样例、计数、搜索和练习验收条件。每页最多 150 条消息，每条保留最近 32 项轨迹。消息体需为 8 KiB 以内的 JSON 对象，最多嵌套 16 层。请使用虚构数据，并将长编号表示为字符串。
 - [App.tsx](App.tsx) 通过同一组状态驱动流转图、列表、详情与练习进度。只有目标死信重新入队、处理成功并收到 ACK 时，才向当前课堂页面发送完成事件。
-- 在 `teach-projects` 根目录运行以下命令。浏览器测试使用 Chromium，可通过 `CHROMIUM_EXECUTABLE_PATH` 指定已安装的浏览器。
+- 在 `teach-modesk` 根目录运行以下命令。浏览器测试使用 Chromium，可通过 `CHROMIUM_EXECUTABLE_PATH` 指定已安装的浏览器。
 
 ```bash
 node --test teach-queuedesk/test/*.test.mjs

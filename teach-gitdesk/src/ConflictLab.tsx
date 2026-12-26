@@ -1,5 +1,5 @@
 import * as React from 'react'
-import * as deskUI from './desk/state'
+import * as deskUI from '../../packages/web/state'
 import { ArrowDown, Download, RotateCcw, CircleCheck } from 'lucide-react'
 import { download } from './history.mjs'
 import './ConflictLab.module-view.css'

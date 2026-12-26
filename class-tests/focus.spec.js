@@ -6,7 +6,7 @@ const dev = process.env.CLASS_DEV === '1'
 
 test('手机首页菜单隔离背景，关闭后还焦并保留搜索', async ({ page }) => {
   await page.setViewportSize(phone)
-  await page.goto('/')
+  await page.goto('/courses/')
   const toggle = page.getByRole('button', { name: '展开菜单' })
   const search = page.getByRole('searchbox')
   await search.fill('SQL')

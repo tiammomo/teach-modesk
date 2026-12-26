@@ -1,12 +1,12 @@
 # ShellDesk · 多会话 SSH 终端
 
-> 从[实训室](../README.md)进入课堂。在演示终端练习读取日志和查找 404。命令由模拟器解释，课堂不建立真实 SSH 会话。
+> ShellDesk 已合入 [MoDesk](../README.md)，在「系统工程」组合中打开。在演示终端练习读取日志和查找 404。命令由模拟器解释，课堂不建立真实 SSH 会话。
 >
-> 本目录是课堂快照。文中涉及真实系统、连接参数、可写选项和独立运行的说明适用于[独立版](https://github.com/moyuan-teach/teach-shelldesk)。
+> [统一安装与启动](../README.md) · [架构与运行方式](../docs/architecture.md) · [本机服务](docs/go.md)
 
 使用 xterm.js 和 SSH 交互式终端管理直连会话。首次打开是带有命令解释器的本地演示，输入不会交给系统或远程主机。
 
-[操作指南与练习](docs/guide.md) · [工作区与快捷键](docs/web.md) · [深色模式](docs/dark.png) · [窄屏预览](docs/mobile.png) · [墨圆基础工具联合启动](https://github.com/moyuan-teach/teach-workspace/blob/main/docs/desks.md)
+[操作指南与练习](docs/guide.md) · [工作区与快捷键](docs/web.md) · [深色模式](docs/dark.png) · [窄屏预览](docs/mobile.png)
 
 ![ShellDesk 桌面工作区](docs/workspace.png)
 
@@ -18,9 +18,12 @@
 
 点击会话中的「文件」，在本地演示中打开 `logs/access.log`。连接真实主机时，文件浏览器沿用已验证的 SSH 会话，支持目录筛选与排序、UTF-8 预览和下载。最多检查 500 项，预览前 64 KiB，普通文件下载上限 2 MiB。
 
-## 课堂启动
+## 从 MoDesk 打开
 
-从实训室根目录运行 `npm run setup` 和 `npm start`。学员包已包含构建结果，解压后只需运行 `node classroom.mjs`。
+- **课堂演示** 在仓库根目录首次运行 `npm run setup`，然后运行 `npm start`。从首页选择「系统工程」中的 ShellDesk，也可以到 `/courses/` 选择练习。
+- **开发连接** 源码部署首次运行 `npm run setup:full`，再运行 `npm run start:full`。在首页选择「开发连接」，确认启动 ShellDesk 后在新标签页访问本机端口 `4313`。打开后仍是演示终端。新建 SSH 连接并核对主机指纹后才会进入远端会话。
+
+使用已构建的便携包时，按[根目录说明](../README.md)启动即可。课堂和开发连接分别保存浏览器数据。
 
 ## 常用操作
 
@@ -41,6 +44,6 @@
 
 ## 开发与验收
 
-从 [App.tsx](src/App.tsx) 查看页面逻辑。[Shell.tsx](src/Shell.tsx) 提供通用工作区和快捷操作。[连接状态面板](src/ServiceStatus.tsx) 支持重新检查、手动验证和复制诊断信息。
+[页面逻辑](src/App.tsx)复用[工作区与快捷操作](../packages/core/Shell.tsx)和[连接状态面板](../packages/shared/ServiceStatus.tsx)。[课堂服务清单](../runtime/tools.mjs)限定演示能力。[本机入口](main.go)加载 [Go 服务](../internal/shell/service.go)。
 
-在实训室根目录执行 `npm run typecheck` 和 `npm run review`。课堂运行能力由[演示清单](../runtime/tools.mjs)限制。独立 Go 程序的构建、浏览器回归和真实连接测试见[独立版仓库](https://github.com/moyuan-teach/teach-shelldesk)。
+以下命令均在 MoDesk 根目录执行。完成依赖安装后，使用 `npm test -w teach-shelldesk` 检查模块逻辑。修改网页或 Go 服务后先运行 `npm run build:full`，准备好 Chromium 后运行 `npm run test:ui -w teach-shelldesk` 验证本机程序。完整回归见[根目录说明](../README.md)。

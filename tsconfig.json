@@ -6,5 +6,5 @@
     "types":["vite/client"],"allowJs":true,"checkJs":false,
     "skipLibCheck":true, "noEmit":true,"isolatedModules":true
   },
-  "include":["classroom","accelerator","teach-*desk/*.tsx"]
+  "include":["classroom","packages","accelerator","teach-*desk/*.tsx"]
 }

@@ -1,0 +1,20 @@
+{
+  "manifest_version": 3,
+  "name": "LanDesk · 终端同步",
+  "description": "经本人操作，将小米路由器终端页上可见的设备行传给已开启接收的本机 LanDesk。",
+  "version": "1.1.0",
+  "minimum_chrome_version": "111",
+  "permissions": ["activeTab", "scripting"],
+  "action": {
+    "default_title": "LanDesk 终端同步",
+    "default_popup": "popup.html"
+  },
+  "background": { "service_worker": "relay.js" },
+  "content_scripts": [
+    {
+      "matches": ["http://127.0.0.1:4314/", "http://127.0.0.1:14314/"],
+      "js": ["receiver.js"],
+      "run_at": "document_start"
+    }
+  ]
+}

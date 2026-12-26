@@ -1,4 +1,4 @@
-import { startDesk } from './desk/root'
+import { startDesk } from '../../packages/web/root'
 import '@fontsource-variable/inter'
 import '@fontsource-variable/jetbrains-mono'
 import '@fontsource-variable/noto-sans-sc'

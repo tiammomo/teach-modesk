@@ -1,18 +1,21 @@
 # DockDesk · 容器工作台
 
-> 从[实训室](../README.md)进入课堂。使用演示容器练习日志分析和服务排障。课堂不会连接 Docker 或修改本机容器。
+> DockDesk 已合入 [MoDesk](../README.md)，在「系统工程」组合中打开。使用演示容器练习日志分析和服务排障。课堂不会连接 Docker 或修改本机容器。
 >
-> 本目录是课堂快照。文中涉及真实系统、连接参数、可写选项和独立运行的说明适用于[独立版](https://github.com/moyuan-teach/teach-dockdesk)。
+> [统一安装与启动](../README.md) · [架构与运行方式](../docs/architecture.md) · [本机服务](docs/go.md)
 
-从一条订单告警追到停止的通知容器。初次打开会载入 7 个演示容器和 2 个 Compose 项目，在浏览器中练习启停和日志排障，无需安装 Docker。点击右上角「连接 Docker」才会访问本机引擎。
+从一条订单告警追到停止的通知容器。初次打开会载入 7 个演示容器和 2 个 Compose 项目，在浏览器中练习启停和日志排障，无需安装 Docker。
 
 [诊断报告](docs/diagnosis.png) · [Compose 服务](docs/compose.png) · [资源监控](docs/stats.png) · [窄屏预览](docs/mobile.png) · [深色模式](docs/dark.png)
 
 ![DockDesk 容器工作台](docs/workspace.png)
 
-## 课堂启动
+## 从 MoDesk 打开
 
-从实训室根目录运行 `npm run setup` 和 `npm start`。学员包已包含构建结果，解压后只需运行 `node classroom.mjs`。
+- **课堂演示** 在仓库根目录首次运行 `npm run setup`，然后运行 `npm start`。从首页选择「系统工程」中的 DockDesk，也可以到 `/courses/` 选择练习。
+- **开发连接** 源码部署首次运行 `npm run setup:full`，再运行 `npm run start:full`。在首页选择「开发连接」，确认启动 DockDesk 后在新标签页访问本机端口 `4316`。点击「连接 Docker」才会访问本机引擎，需先安装 Docker CLI。由 MoDesk 启动的服务只读。
+
+使用已构建的便携包时，按[根目录说明](../README.md)启动即可。课堂和开发连接分别保存浏览器数据。
 
 ## 练习订单通知积压
 
@@ -38,20 +41,20 @@
 
 DockDesk 服务需要能执行可信的 `docker` 命令并访问本机引擎。请在单用户、可信设备上使用，保持监听地址为 `127.0.0.1`，不要把服务转发到其他网络。浏览器来源和会话校验无法隔离本机其他进程。
 
-| Node 运行环境 | Docker 连接目标 |
+| DockDesk 运行平台 | Docker 连接目标 |
 | --- | --- |
 | Linux、WSL、macOS | `unix:///var/run/docker.sock`。在 WSL 中需为当前发行版启用 Docker 集成，检查 Linux 侧 CLI 和套接字是否可用。 |
 | Windows 原生 | `npipe:////./pipe/docker_engine`。在 Windows 终端中启动，使用 Windows 侧 Docker CLI。 |
 
-服务固定指定目标，忽略 Docker 环境变量和当前上下文，不自动切换到远程、其他用户套接字或另一操作系统的引擎。连接失败可取消对话框继续演示。仅安装了 Windows Docker Desktop 而未启用 WSL 集成时，建议用 Windows 版 Node 启动。
+服务固定指定目标，忽略 Docker 环境变量和当前上下文，不自动切换到远程、其他用户套接字或另一操作系统的引擎。连接失败可取消对话框继续演示。仅安装了 Windows Docker Desktop 而未启用 WSL 集成时，请使用 Windows 版 MoDesk。
 
 - 默认为只读。Compose 分组来自已有容器的项目和服务标签，未创建容器的项目不会出现。镜像按名称、标签或显示 ID 匹配，仅用于筛选。重新绑定过的标签不能证明容器使用了当前镜像内容。
 - 容器与镜像列表手动刷新。监控和日志仅在对应视图中读取。应用不持久化真实快照或日志。点击「取消」可中断首次连接。
-- 若确实需要控制容器，可在隔离实验机的 Bash 中执行 `DOCKDESK_ALLOW_CONTROL=1 npm start`。此开关对本次服务进程的全部本机会话生效。界面每次要求确认，服务端核对完整 ID、名称、状态和允许的动作。启动或重启可能运行容器内代码、写入挂载卷，停止会中断服务。用默认设置重新启动 DockDesk 即可恢复只读。
+- 若已有操作授权且确需控制容器，请在 MoDesk 首页停止 DockDesk。在隔离实验机完成完整构建后，从仓库根目录的 Bash 单独执行 `DOCKDESK_ALLOW_CONTROL=1 ./bin/teach-dockdesk`。此开关对本次服务进程的全部本机会话生效。界面每次要求确认，服务端核对完整 ID、名称、状态和允许的动作。启动或重启可能运行容器内代码、写入挂载卷，停止会中断服务。用默认设置重新启动 DockDesk 即可恢复只读。
 - 支持启动、停止和重启单个容器。服务不提供删除、运行任意命令、编辑 Compose 配置等接口。每个服务进程最多允许 4 个并发 Docker 请求。单条命令限 2 MiB 输出，读取超时 12 秒，控制超时 25 秒。发生超时或连接中断时请刷新核对结果，操作可能已经生效。
 
 ## 开发与验收
 
-从 [App.tsx](src/App.tsx) 查看页面逻辑。[Shell.tsx](src/Shell.tsx) 提供通用工作区和快捷操作。[连接状态面板](src/ServiceStatus.tsx) 支持重新检查、手动验证和复制诊断信息。
+[页面逻辑](src/App.tsx)复用[工作区与快捷操作](../packages/dev/Shell.tsx)和[连接状态面板](../packages/shared/ServiceStatus.tsx)。[课堂服务清单](../runtime/tools.mjs)限定演示能力。[本机入口](main.go)加载 [Go 服务](../internal/dock/service.go)。
 
-在实训室根目录执行 `npm run typecheck` 和 `npm run review`。课堂运行能力由[演示清单](../runtime/tools.mjs)限制。独立 Go 程序的构建、浏览器回归和真实连接测试见[独立版仓库](https://github.com/moyuan-teach/teach-dockdesk)。
+以下命令均在 MoDesk 根目录执行。完成依赖安装后，使用 `npm test -w teach-dockdesk` 检查模块逻辑。修改网页或 Go 服务后先运行 `npm run build:full`，准备好 Chromium 后运行 `npm run test:ui -w teach-dockdesk` 验证本机程序。完整回归见[根目录说明](../README.md)。

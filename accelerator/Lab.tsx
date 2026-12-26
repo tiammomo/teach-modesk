@@ -1,5 +1,5 @@
 import * as React from 'react'
-import * as deskUI from '../classroom/desk/state'
+import * as deskUI from '../packages/web/state'
 import { Cpu, Gpu, LoaderCircle, TriangleAlert, CircleStop, RefreshCw, X } from 'lucide-react'
 import './Lab.module-view.css'
 

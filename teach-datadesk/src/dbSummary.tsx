@@ -1,5 +1,5 @@
 import * as React from 'react'
-import * as deskUI from './desk/state'
+import * as deskUI from '../../packages/web/state'
 import { ChartNoAxesColumn, X, Filter } from 'lucide-react'
 import { columnSummary } from './dbResults'
 import './dbSummary.module-view.css'

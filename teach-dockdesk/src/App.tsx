@@ -1,5 +1,7 @@
+import {views as deskViews} from './views.js'
+import {exercises as deskExercises} from './exercises.js'
 import * as React from 'react'
-import * as deskUI from './desk/state'
+import * as deskUI from '../../packages/web/state'
 import {
   Boxes,
   Box,
@@ -34,13 +36,13 @@ import {
   Stethoscope,
   ArrowLeft,
 } from 'lucide-react'
-import Shell from './Shell.tsx'
+import Shell from '../../packages/dev/Shell.tsx'
 import DockLogs from './DockLogs.tsx'
 import DockStats from './DockStats.tsx'
 import DockDiagnostic from './DockDiagnostic.tsx'
 import ComposeContainers from './ComposeContainers.tsx'
 import { issueFor, projectRows, projectServices } from './compose.mjs'
-import { api, notify, closeSidebar } from './client'
+import { api, notify, closeSidebar } from '../../packages/shared/client'
 import { actionsFor, groupProjects, imageMatches, reference, states, verbs } from './docker.mjs'
 import { demo, simulate, demoHeartbeat } from './demo.mjs'
 
@@ -526,7 +528,7 @@ export default deskUI.view('App', ($input, $send) => {
   }
   return () => (
     <>
-      <Shell
+      <Shell views={deskViews} exercises={deskExercises}
         {...deskUI.attributeProps($input)}
         panel={panel.value}
         onUpdatePanel={($value: any) => {

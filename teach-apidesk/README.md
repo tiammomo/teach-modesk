@@ -1,12 +1,12 @@
 # ApiDesk · 接口调试
 
-> 从[实训室](../README.md)进入课堂。打开内置订单集合，选择查询订单列表，发送请求后检查状态码与业务断言。课堂只允许请求本机演示服务的 `/demo/` 路径。
+> ApiDesk 已合入 [MoDesk](../README.md)，在「开发基础」组合中打开。打开内置订单集合，选择查询订单列表，发送请求后检查状态码与业务断言。课堂只允许请求本机演示服务的 `/demo/` 路径。
 >
-> 本目录是课堂快照。文中涉及真实系统、连接参数、可写选项和独立运行的说明适用于[独立版](https://github.com/moyuan-teach/teach-apidesk)。
+> [统一安装与启动](../README.md) · [架构与运行方式](../docs/architecture.md) · [本机服务](docs/go.md)
 
 发送 HTTP(S) 请求，在同一个窗口比较参数、请求头、正文和返回结果。首次打开会自动向本机的示例服务查询订单。
 
-[操作指南与练习](docs/guide.md) · [工作区与快捷键](docs/web.md) · [深色模式](docs/dark.png) · [窄屏预览](docs/mobile.png) · [墨圆基础工具联合启动](https://github.com/moyuan-teach/teach-workspace/blob/main/docs/desks.md)
+[操作指南与练习](docs/guide.md) · [工作区与快捷键](docs/web.md) · [深色模式](docs/dark.png) · [窄屏预览](docs/mobile.png)
 
 ![ApiDesk 桌面工作区](docs/workspace.png)
 
@@ -18,9 +18,12 @@
 
 点击「运行集合」，选择内置示例、已保存请求或打开的标签。先核对环境和顺序，再逐项发送，最多 30 项。外部目标和非 GET 请求分别确认。报告可导出 JSON，不含名称、地址、请求或响应正文。
 
-## 课堂启动
+## 从 MoDesk 打开
 
-从实训室根目录运行 `npm run setup` 和 `npm start`。学员包已包含构建结果，解压后只需运行 `node classroom.mjs`。
+- **课堂演示** 在仓库根目录首次运行 `npm run setup`，然后运行 `npm start`。从首页选择「开发基础」中的 ApiDesk，也可以到 `/courses/` 选择练习。
+- **开发连接** 源码部署首次运行 `npm run setup:full`，再运行 `npm run start:full`。在首页选择「开发连接」，确认启动 ApiDesk 后在新标签页访问本机端口 `4311`。发送真实 HTTP 请求前，先核对目标、环境和凭据。
+
+使用已构建的便携包时，按[根目录说明](../README.md)启动即可。课堂和开发连接分别保存浏览器数据。
 
 ## 常用操作
 
@@ -36,12 +39,12 @@
 
 ## 连接与数据
 
-独立版代理由 Go 发起请求，可以访问本机可达的服务。发送前核对环境和目标。历史默认不保留自定义请求内容。保存请求时，认证面板和常用凭证头会被清除，正文和参数仍可能含有明文。cURL 导出包含实际凭据。
+开发连接由本机 Go 服务发起请求，可以访问本机可达的服务。发送前核对环境和目标。历史默认不保留自定义请求内容。保存请求时，认证面板和常用凭证头会被清除，正文和参数仍可能含有明文。cURL 导出包含实际凭据。
 
 仅在可信的单用户设备上运行。服务限定监听 `127.0.0.1`，校验 Host、Origin、会话 Cookie 和页面令牌。不要对外转发服务。其他本机进程也能访问回环地址。真实数据、凭据和导出文件请保留在仓库之外。
 
 ## 开发与验收
 
-从 [App.tsx](src/App.tsx) 查看页面逻辑。[Shell.tsx](src/Shell.tsx) 提供通用工作区和快捷操作。[连接状态面板](src/ServiceStatus.tsx) 支持重新检查、手动验证和复制诊断信息。
+[页面逻辑](src/App.tsx)复用[工作区与快捷操作](../packages/core/Shell.tsx)和[连接状态面板](../packages/shared/ServiceStatus.tsx)。[课堂服务清单](../runtime/tools.mjs)限定演示能力。[本机入口](main.go)加载 [Go 服务](../internal/api/service.go)。
 
-在实训室根目录执行 `npm run typecheck` 和 `npm run review`。课堂运行能力由[演示清单](../runtime/tools.mjs)限制。独立 Go 程序的构建、浏览器回归和真实连接测试见[独立版仓库](https://github.com/moyuan-teach/teach-apidesk)。
+以下命令均在 MoDesk 根目录执行。完成依赖安装后，使用 `npm test -w teach-apidesk` 检查模块逻辑。修改网页或 Go 服务后先运行 `npm run build:full`，准备好 Chromium 后运行 `npm run test:ui -w teach-apidesk` 验证本机程序。完整回归见[根目录说明](../README.md)。

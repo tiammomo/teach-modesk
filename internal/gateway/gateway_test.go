@@ -1,0 +1,160 @@
+package gateway
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"testing/fstest"
+)
+
+const host = "127.0.0.1:4101"
+const local = "http://" + host
+
+func serve(h http.Handler, r *http.Request) *httptest.ResponseRecorder {
+	r.Host = host
+	w := httptest.NewRecorder()
+	h.ServeHTTP(w, r)
+	return w
+}
+
+func listener(t *testing.T, handle Handle, upgrade func(http.ResponseWriter, *http.Request, string)) http.Handler {
+	t.Helper()
+	files := fstest.MapFS{
+		"index.html":   {Data: []byte("__SUITE__ __DESK_TOKEN__")},
+		"assets/ui.js": {Data: []byte("OK")},
+		"private.txt":  {Data: []byte("private")},
+	}
+	h, err := New(App{Name: "TestDesk", Assets: files, Handle: handle, Upgrade: upgrade}, host, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return h
+}
+
+type browser struct {
+	cookie *http.Cookie
+	token  string
+}
+
+func login(t *testing.T, h http.Handler) browser {
+	t.Helper()
+	w := serve(h, httptest.NewRequest("GET", "/", nil))
+	cookies := w.Result().Cookies()
+	parts := strings.Fields(w.Body.String())
+	if len(cookies) != 1 || !cookies[0].HttpOnly || cookies[0].SameSite != http.SameSiteStrictMode ||
+		len(parts) != 2 || parts[0] != "on" || len(parts[1]) != 64 || w.Header().Get("Cache-Control") != "no-store" {
+		t.Fatal("missing session isolation")
+	}
+	return browser{cookies[0], parts[1]}
+}
+func (b browser) request(path, body string) *http.Request {
+	r := httptest.NewRequest("POST", path, strings.NewReader(body))
+	r.Host = host
+	r.Header.Set("Origin", local)
+	r.Header.Set("X-Desk-Token", b.token)
+	r.Header.Set("Content-Type", "application/json; charset=UTF-8")
+	r.AddCookie(b.cookie)
+	return r
+}
+func TestSessionBoundaries(t *testing.T) {
+	h := listener(t, nil, nil)
+	a, b := login(t, h), login(t, h)
+	if a.token == b.token {
+		t.Fatal("two sessions shared a token")
+	}
+	check := func(h http.Handler, r *http.Request, code int) {
+		t.Helper()
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, r)
+		if w.Code != code {
+			t.Fatalf("%s got %d want %d", r.URL.Path, w.Code, code)
+		}
+	}
+	request := func() *http.Request { return a.request("/api/desk/status", "{}") }
+	check(h, request(), 200)
+	check(listener(t, nil, nil), request(), 403) // a process restart invalidates old tabs
+	for _, change := range []func(*http.Request){
+		func(r *http.Request) { r.Header.Set("Origin", "http://localhost:4101") },
+		func(r *http.Request) { r.Header.Del("Origin") },
+		func(r *http.Request) { r.Header.Add("Origin", local) },
+		func(r *http.Request) { r.Host = "localhost:4101" },
+		func(r *http.Request) { r.Header.Del("Cookie") },
+		func(r *http.Request) { r.Header.Set("X-Desk-Token", b.token) },
+		func(r *http.Request) { r.Header.Add("X-Desk-Token", a.token) },
+	} {
+		r := request()
+		change(r)
+		check(h, r, 403)
+	}
+	r := request()
+	r.Header.Set("Content-Type", "text/plain")
+	check(h, r, 415)
+	r = request()
+	r.Method = "GET"
+	check(h, r, 405)
+	check(h, a.request("/api/unknown", "{}"), 404)
+	for _, v := range []string{"[]", "null", "{", "{}{}"} {
+		check(h, a.request("/api/desk/status", v), 400)
+	}
+	check(h, a.request("/api/desk/status", strings.Repeat(" ", 4<<20)+"{}"), 413)
+}
+
+func TestServiceContext(t *testing.T) {
+	calls := 0
+	h := listener(t, func(ctx context.Context, path, id string, body json.RawMessage) (any, int, error) {
+		calls++
+		if Origin(ctx) != local || id == "" || ctx.Err() == nil || string(body) != "{}" {
+			t.Fatal("request context lost")
+		}
+		return nil, 0, errors.New("private")
+	}, nil)
+	b := login(t, h)
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	w := serve(h, b.request("/api/read", "{}").WithContext(ctx))
+	if w.Code != 500 || strings.Contains(w.Body.String(), "private") || calls != 1 {
+		t.Fatal("unexpected error handling")
+	}
+	for _, p := range []string{"/private.txt", "/assets/../private.txt", "/assets/missing.js"} {
+		if w := serve(h, httptest.NewRequest("GET", p, nil)); w.Code != 404 {
+			t.Fatal(p)
+		}
+	}
+	w = serve(h, httptest.NewRequest("GET", "/assets/ui.js", nil))
+	if w.Code != 200 || w.Body.String() != "OK" || !strings.Contains(w.Header().Get("Cache-Control"), "immutable") {
+		t.Fatal("asset response")
+	}
+}
+
+func TestSocketHandshake(t *testing.T) {
+	calls := 0
+	h := listener(t, nil, func(w http.ResponseWriter, r *http.Request, id string) {
+		if id == "" {
+			t.Fatal("missing session")
+		}
+		calls++
+		w.WriteHeader(101)
+	})
+	b := login(t, h)
+	for _, valid := range []bool{false, true} {
+		r := b.request("/api/ssh", "")
+		r.Method = "GET"
+		r.Header.Set("Upgrade", "websocket")
+		r.Header.Del("X-Desk-Token")
+		expected := 403
+		if valid {
+			r.Header.Set("Sec-WebSocket-Protocol", "desk."+b.token)
+			expected = 101
+		}
+		if w := serve(h, r); w.Code != expected {
+			t.Fatal(w.Code)
+		}
+	}
+	if calls != 1 {
+		t.Fatal("invalid upgrade count")
+	}
+}

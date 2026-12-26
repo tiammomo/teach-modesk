@@ -1,9 +1,9 @@
-import {notify} from './client'
+import {notify} from '../../packages/shared/client'
 import * as React from 'react'
-import * as deskUI from './desk/state'
+import * as deskUI from '../../packages/web/state'
 import { Database, X, ShieldCheck, Loader2 } from 'lucide-react'
 import { engines } from './db'
-import { api } from './client'
+import { api } from '../../packages/shared/client'
 
 import type { Cell, Engine, Connection, Profile } from './App'
 

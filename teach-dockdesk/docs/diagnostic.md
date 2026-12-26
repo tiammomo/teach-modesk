@@ -1,6 +1,8 @@
 # 从容器退出追到恢复
 
-> 课堂请先阅读[课堂入口](../README.md)。以下需要独立运行、真实连接或浏览器测试的步骤使用[独立版仓库](https://github.com/moyuan-teach/teach-dockdesk)。
+> [DockDesk 使用说明](../README.md) · [MoDesk 安装与启动](../../README.md) · [架构与运行方式](../../docs/architecture.md)
+>
+> 课堂演示只显示示例诊断。查看本机容器请从完整版的「开发连接」打开 DockDesk，再确认连接 Docker。
 
 在「容器」页选中一行，点击下方「诊断」。用 Tab 移到诊断按钮，按 Enter 也能打开。桌面与窄屏均可点击「展开面板」留出更多阅读空间。
 
@@ -28,4 +30,4 @@
 
 报告使用独立的字段清单构建，省略容器标识、名称、镜像、项目名、端口号、IP、路径、网络与卷名称。报告仍包含时间和运行状态，分享前请核对。日志页单独下载的 `.log` 文件可能包含敏感业务内容。
 
-本机 Docker CLI 通过引擎标准容器检查接口取得元数据。DockDesk 使用[固定输出模板](../server/diagnostic.mjs)限定传给本机 Node 服务的字段，未接收完整检查对象、环境变量、命令、密钥内容、健康检查日志、宿主路径或原始错误文本。诊断页也不会自动读取业务日志。可以在[字段测试](../test/diagnostic.test.mjs)和[浏览器测试](../e2e/diagnostic.spec.js)中核对这一流程。
+本机 Docker CLI 通过引擎标准容器检查接口取得元数据。DockDesk 使用[固定输出模板](../../internal/dock/diagnostic.go)限定传给本机 Go 服务的字段，未接收完整检查对象、环境变量、命令、密钥内容、健康检查日志、宿主路径或原始错误文本。诊断页也不会自动读取业务日志。可以在[字段测试](../test/diagnostic.test.mjs)和[浏览器测试](../e2e/diagnostic.spec.js)中核对这一流程。

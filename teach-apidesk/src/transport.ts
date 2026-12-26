@@ -1,4 +1,4 @@
-import { api } from './client'
+import { api } from '../../packages/shared/client'
 
 // Shared by the individual request editor and the collection runner. Keep header
 // order and repeated fields intact. Never coerce precision-sensitive bodies to JSON.

@@ -1,5 +1,5 @@
 import * as React from 'react'
-import * as deskUI from '../classroom/desk/state'
+import * as deskUI from '../packages/web/state'
 import { BookOpen, ChevronDown, ChevronUp, Eraser, Play, Terminal, X } from 'lucide-react'
 import { execute, quote, reference } from './model.mjs'
 import './CommandConsole.module-view.css'

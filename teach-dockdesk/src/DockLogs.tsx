@@ -1,7 +1,7 @@
 import * as React from 'react'
-import * as deskUI from './desk/state'
+import * as deskUI from '../../packages/web/state'
 import { Search, RefreshCw, Copy, WrapText, Download, Play, Pause } from 'lucide-react'
-import { api, notify } from './client'
+import { api, notify } from '../../packages/shared/client'
 import { parseLogs } from './docker.mjs'
 import { usePoll } from './poll'
 

@@ -1,5 +1,5 @@
 import * as React from 'react'
-import * as deskUI from '../classroom/desk/state'
+import * as deskUI from '../packages/web/state'
 import { ArrowLeftRight, Download, Pipette, Play, RotateCcw, Upload, Images } from 'lucide-react'
 import GlyphReader from '../teach-traindesk/GlyphReader.tsx'
 import { train2x } from './super-resolution.mjs'

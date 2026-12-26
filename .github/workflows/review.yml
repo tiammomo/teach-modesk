@@ -1,0 +1,46 @@
+name: MoDesk review
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: web-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.0.2
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.3.0
+        with:
+          node-version: 22
+          package-manager-cache: false
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6.5.0
+        with:
+          go-version: '1.27.x'
+          cache-dependency-path: go.sum
+      - run: go mod verify
+      - run: npm ci --ignore-scripts --no-fund
+      - run: npx playwright install --with-deps chromium
+      - run: npm run setup:compute
+      - run: npm run review:full
+      - run: npm run review:compute
+      - run: go test -race ./...
+      - run: npm run packaging
+      - run: npm run packaging:full -- --target linux-amd64
+      - name: Check extracted Linux bundle
+        run: |
+          unzip -q release/MoDesk-*-linux-amd64.zip -d "$RUNNER_TEMP"
+          MODESK_ROOT="$RUNNER_TEMP/MoDesk" node scripts/check-live.mjs
+          MODESK_ROOT="$RUNNER_TEMP/MoDesk" MODESK_TEST_FALLBACK=1 node scripts/check-live.mjs
+    env:
+      DESK_CPU_ONLY: '1'

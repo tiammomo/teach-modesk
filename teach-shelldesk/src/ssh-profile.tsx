@@ -1,5 +1,5 @@
 import * as React from 'react'
-import * as deskUI from './desk/state'
+import * as deskUI from '../../packages/web/state'
 import { Eye, EyeOff, KeyRound, LockKeyhole, Save, Trash2, X } from 'lucide-react'
 
 export default deskUI.view('ssh-profile', ($input, $send) => {

@@ -1,5 +1,5 @@
 import * as React from 'react'
-import * as deskUI from './desk/state'
+import * as deskUI from '../../packages/web/state'
 import { Check, RotateCcw, X } from 'lucide-react'
 import { palettes, preferences } from './ssh-themes.js'
 

@@ -1,11 +1,18 @@
 {
   "name": "teach-landesk",
-  "version": "1.0.0",
+  "version": "3.0.0",
   "private": true,
-  "description": "LanDesk 局域网管理教学演示和浏览器回归",
+  "description": "MoDesk 网络设备台账、只读服务和课堂演示",
   "scripts": {
-    "build": "vite build --mode classroom",
-    "typecheck": "tsc --noEmit"
+    "build": "npm run build:classroom && npm run build:web",
+    "build:classroom": "vite build --mode classroom",
+    "build:web": "vite build",
+    "build:go": "go build -trimpath -o ../bin/ .",
+    "typecheck": "tsc --noEmit",
+    "test": "node --test tests/*.test.cjs",
+    "test:ui": "node tests/extension-dom.cjs && node tests/ui.cjs",
+    "test:go": "go test .",
+    "review": "npm run typecheck && npm run build && npm run test && npm run test:go && npm run test:ui"
   },
   "devDependencies": {
     "playwright": "1.66.1",

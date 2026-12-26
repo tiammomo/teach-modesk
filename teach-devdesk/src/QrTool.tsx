@@ -1,8 +1,8 @@
 import * as React from 'react'
-import * as deskUI from './desk/state'
+import * as deskUI from '../../packages/web/state'
 import { Clipboard, Download, QrCode, ScanLine, ImageUp, ArrowRight } from 'lucide-react'
 import { drawImage, imageTypes, readImage, saveBlob } from './media.js'
-import { notify } from './client'
+import { notify } from '../../packages/shared/client'
 import './media.css'
 
 export default deskUI.view('QrTool', ($input, $send) => {

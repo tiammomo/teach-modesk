@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { checkText, compare, fileText, MAX_BYTES } from '../src/compare.mjs'
+import { checkText, compare, fileText, MAX_BYTES } from '../../packages/core/compare.mjs'
 
 test('对比按行对齐插入、替换、删除和多段变化，标明各侧行号', () => {
   const result=compare('a\r\nb\r\nc\nd\ne','a\nb2\nb3\nc\ne')

@@ -1,8 +1,8 @@
 import * as React from 'react'
-import * as deskUI from './desk/state'
+import * as deskUI from '../../packages/web/state'
 import { Copy, ChevronLeft, ChevronRight, X } from 'lucide-react'
 import { exportData } from './dbLayout'
-import { notify } from './client'
+import { notify } from '../../packages/shared/client'
 
 export default deskUI.view('dbInspection', ($input, $send) => {
   const props = $input

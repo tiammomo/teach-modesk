@@ -1,5 +1,5 @@
 import * as React from 'react'
-import * as deskUI from '../classroom/desk/state'
+import * as deskUI from '../packages/web/state'
 import './plots.module-view.css'
 
 export default deskUI.view('plots', ($input, $send) => {

@@ -1,9 +1,9 @@
 import * as React from 'react'
-import * as deskUI from './desk/state'
+import * as deskUI from '../../packages/web/state'
 import { CircleAlert, CopyPlus, Ellipsis, FileInput, Save, X } from 'lucide-react'
 import { dirty, scriptTitle, readScript } from './db'
 import { downloadFile } from './dbLayout'
-import { notify } from './client'
+import { notify } from '../../packages/shared/client'
 
 import type { Cell, Connection, QueryTab } from './App'
 export default deskUI.view('dbScripts', ($input, $send) => {

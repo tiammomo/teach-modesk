@@ -1,5 +1,5 @@
 import * as React from 'react'
-import * as deskUI from '../classroom/desk/state'
+import * as deskUI from '../packages/web/state'
 import { CircleCheck, Clipboard, ClipboardCheck, GitFork, Lightbulb, X } from 'lucide-react'
 import { TRACE } from './model.mjs'
 import './Inspector.module-view.css'

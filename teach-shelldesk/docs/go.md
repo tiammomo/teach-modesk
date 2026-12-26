@@ -1,0 +1,25 @@
+# ShellDesk 本机服务
+
+> [ShellDesk 使用说明](../README.md) · [MoDesk 安装与启动](../../README.md) · [架构与运行方式](../../docs/architecture.md)
+
+在 MoDesk 根目录使用 Node.js 22.18+、npm 和 Go 1.27+ 构建。首次安装及启动运行以下命令。
+
+```sh
+npm run setup:full
+npm run start:full
+```
+
+在首页进入「开发连接」，选择 ShellDesk 并确认启动。修改代码后先退出服务，再执行 `npm run build:full` 和 `npm run start:full`。Vite 输出的 `dist-full` 由 [Go 入口](../main.go)嵌入程序。
+
+若需单独运行，请先在首页停止该工具，避免端口冲突。运行 `./bin/teach-shelldesk`，Windows 使用 `bin\teach-shelldesk.exe`。默认地址为 `http://127.0.0.1:4313/`，加 `-port 0` 可自动分配临时端口。浏览器按地址与端口保存主机指纹。换端口后重新核对指纹。
+
+## 连接与退出
+
+- [回环网关](../../internal/gateway/gateway.go)校验浏览器来源、会话 Cookie 和页面令牌。[WebSocket 服务](../../internal/shell/service.go)为每个终端单独创建连接。关闭页面、断开会话或停止程序时会取消相关工作。
+- [SSH 客户端](../../internal/shell/terminal.go)在发送认证请求之前校验主机公钥。首次连接需在握手时通过可信渠道核对 SHA-256 指纹。已保存的指纹不匹配时停止认证。密码、私钥和口令仅用于本次连接。
+- [文件读取](../../internal/shell/files.go)使用独立的只读 SFTP 通道。目录最多展示 500 项，预览最多 64 KiB，下载最多 2 MiB，单次操作超时 20 秒。跟随日志每次读取文件末尾，不能保证读取期间的所有变化都被保留。
+- 重启后请在底栏重新验证本地服务，再主动连接目标。停止本机服务后，远程命令仍有可能继续运行。请先核实状态，避免重复执行。
+
+## 本机验证
+
+在仓库内运行 `go test ./internal/shell` 可单独检查主机指纹、认证、终端数据与文件读取。支持竞态检测的平台可加 `-race`。完整流程见[操作指南](guide.md)和[网页测试](web.md)。测试使用回环地址、临时密钥和本地模拟服务器。

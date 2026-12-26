@@ -1,5 +1,5 @@
 import * as React from 'react'
-import * as deskUI from './desk/state'
+import * as deskUI from '../packages/web/state'
 import {
   ArrowLeft,
   ArrowRight,
@@ -176,7 +176,7 @@ export default deskUI.view('Workspace', ($input, $send) => {
         className={'stage'}
       >
         <header data-ui-4e707a74={''} className={'classhead'}>
-          <a data-ui-4e707a74={''} href={'/'} aria-label={'返回实训室'} className={'back'}>
+          <a data-ui-4e707a74={''} href={'/courses/'} aria-label={'返回实训室'} className={'back'}>
             <ArrowLeft data-ui-4e707a74={''} size={17} />
             <img data-ui-4e707a74={''} src={'/icon.svg'} alt={''} />
             <span data-ui-4e707a74={''}>{'实训室'}</span>
@@ -371,7 +371,7 @@ export default deskUI.view('Workspace', ($input, $send) => {
                   <p data-ui-4e707a74={''}>{deskUI.text($input.course.reason)}</p>
                   <a
                     data-ui-4e707a74={''}
-                    href={next.value ? '/' + next.value.id + '/?lesson=1' : '/'}
+                    href={next.value ? '/' + next.value.id + '/?lesson=1' : '/courses/'}
                     className={'primary'}
                   >
                     {deskUI.text(next.value ? '继续学习 · ' + next.value.name : '返回实训室')}

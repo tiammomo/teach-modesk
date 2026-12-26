@@ -1,5 +1,5 @@
 import * as React from 'react'
-import * as deskUI from './desk/state'
+import * as deskUI from '../../packages/web/state'
 import { Trash2, Eye, EyeOff } from 'lucide-react'
 import { field, sensitiveName } from './api-model.mjs'
 

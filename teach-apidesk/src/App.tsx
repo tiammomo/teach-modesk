@@ -1,6 +1,6 @@
 import { sendHttp } from './transport'
 import * as React from 'react'
-import * as deskUI from './desk/state'
+import * as deskUI from '../../packages/web/state'
 import {
   ArrowDownToLine,
   ArrowRight,
@@ -38,7 +38,7 @@ import {
   CopyPlus,
   ClipboardPaste,
 } from 'lucide-react'
-import Shell from './Shell.tsx'
+import Shell from '../../packages/core/Shell.tsx'
 import Pairs from './api-Pairs.tsx'
 import Code from './api-Code.tsx'
 import CurlImport from './api-Import.tsx'
@@ -46,7 +46,7 @@ import Documents from './api-Documents.tsx'
 import Runner from './api-Runner.tsx'
 import Checks from './api-Checks.tsx'
 import { createChecks } from './response-checks.mjs'
-import { orderExample, closeSidebar, notify } from './client'
+import { orderExample, closeSidebar, notify } from '../../packages/shared/client'
 import {
   compile,
   curl,

@@ -1,6 +1,6 @@
 {
-  "name": "teach-projects",
-  "version": "2.0.0",
+  "name": "modesk",
+  "version": "3.0.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -20,29 +20,47 @@
     "build:hub": "vite build --mode classroom",
     "review": "npm run typecheck && npm run build && npm test && npm run test:tools && npm run test:ui",
     "packaging": "python3 scripts/package.py",
-    "typecheck": "tsc --noEmit && node scripts/check-types.mjs"
+    "typecheck": "tsc --noEmit && node scripts/check-types.mjs",
+    "setup:full": "node scripts/build.mjs --setup --full",
+    "build:full": "node scripts/build.mjs --full",
+    "start:full": "node scripts/run-full.mjs",
+    "doctor": "node scripts/run-full.mjs -doctor",
+    "test:go": "go test ./... && go vet ./...",
+    "test:live": "npm run test:ui --workspaces && node scripts/check-live.mjs",
+    "review:full": "npm run typecheck && npm run build:full && npm run test:go && npm test && npm run test:tools && npm test -w teach-landesk && npm run test:ui && npm run test:live && npm run tour",
+    "packaging:full": "python3 scripts/package-full.py",
+    "tour": "node scripts/tour.mjs"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.2.8",
     "@fontsource-variable/jetbrains-mono": "^5.2.0",
     "@fontsource-variable/noto-sans-sc": "^5.2.0",
-    "react": "^19.3.1",
-    "react-dom": "^19.3.1",
+    "@radix-ui/react-tooltip": "^1.5.2",
+    "@tanstack/react-query": "^5.108.10",
+    "lucide-react": "^1.96.0",
     "mobx": "^7.1.9",
     "mobx-react-lite": "^5.1.4",
-    "lucide-react": "^1.96.0",
-    "@radix-ui/react-tooltip": "^1.5.2",
-    "@tanstack/react-query": "^5.108.10"
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
   },
   "devDependencies": {
     "@playwright/test": "^1.56.1",
-    "axe-core": "^4.11.4",
-    "vite": "^7.3.8",
-    "@vitejs/plugin-react": "^5.2.0",
-    "typescript": "5.9",
+    "@tailwindcss/vite": "^4.3.5",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^5.2.0",
+    "axe-core": "^4.11.4",
     "tailwindcss": "^4.3.5",
-    "@tailwindcss/vite": "^4.3.5"
-  }
+    "typescript": "5.9",
+    "vite": "^7.3.8"
+  },
+  "workspaces": [
+    "teach-apidesk",
+    "teach-datadesk",
+    "teach-shelldesk",
+    "teach-devdesk",
+    "teach-gitdesk",
+    "teach-dockdesk",
+    "teach-landesk"
+  ]
 }

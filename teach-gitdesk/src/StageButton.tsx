@@ -1,7 +1,7 @@
 import * as React from 'react'
-import * as deskUI from './desk/state'
+import * as deskUI from '../../packages/web/state'
 import { CirclePlus, CircleMinus } from 'lucide-react'
-import { api, notify } from './client'
+import { api, notify } from '../../packages/shared/client'
 import './StageButton.module-view.css'
 
 export default deskUI.view('StageButton', ($input, $send) => {

@@ -1,5 +1,5 @@
 import * as React from 'react'
-import * as deskUI from './desk/state'
+import * as deskUI from '../../packages/web/state'
 import {
   Clipboard,
   Download,
@@ -13,7 +13,7 @@ import {
 import { csvText, jsonText, matchRows } from './table-data.mjs'
 import { convert } from './sheet-client.js'
 import { saveBlob } from './media.js'
-import { notify } from './client'
+import { notify } from '../../packages/shared/client'
 import './TableView.module-view.css'
 
 export default deskUI.view('TableView', ($input, $send) => {

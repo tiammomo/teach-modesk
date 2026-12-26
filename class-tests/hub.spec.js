@@ -8,7 +8,7 @@ const link = (page, name) => page.getByRole('link', { name, exact: true })
 const cards = page => page.getByRole('article')
 
 async function home(page) {
-  await page.goto('/')
+  await page.goto('/courses/')
   await expect(cards(page)).toHaveCount(courses.length)
 }
 
@@ -62,7 +62,7 @@ test('组合搜索、清空和回车跳转，切换工作台按访问顺序去�
   await search.fill('SQL    无匹配内容')
   await expect(page.getByText('没有匹配的工具')).toBeVisible()
   await search.press('Enter')
-  await expect(page).toHaveURL('/')
+  await expect(page).toHaveURL('/courses/')
   await search.press('Escape')
   await expect(search).toHaveValue('')
   await expect(cards(page)).toHaveCount(courses.length)

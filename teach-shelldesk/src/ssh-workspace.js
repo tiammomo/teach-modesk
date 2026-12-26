@@ -1,5 +1,5 @@
-import * as deskUI from "./desk/state"
-import { closeSidebar } from './client';
+import * as deskUI from "../../packages/web/state"
+import { closeSidebar } from '../../packages/shared/client';
 import { bounds, clamp, one, remove, select, split } from './ssh-layout.js';
 import { demos } from './ssh-demo.js';
 export function useWorkspace() {

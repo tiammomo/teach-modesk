@@ -4,7 +4,7 @@
 
 ## 开始
 
-在 `teach-projects` 根目录使用 Node.js 22.18+、npm 和 Python 3.12+。首次使用运行以下命令。
+在 `teach-modesk` 根目录使用 Node.js 22.18+、npm 和 Python 3.12+。首次使用运行以下命令。
 
 ```bash
 npm ci

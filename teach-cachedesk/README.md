@@ -37,7 +37,7 @@ HGET order:MO20261208108 amount
 
 先读 [model.mjs](model.mjs) 中的 `createLab`、`expire`、`advance` 和 `remaining`。推演一次时钟推进前后键的状态，再用 [模型测试](test/model.test.mjs) 验证。随后阅读 [App.tsx](App.tsx) 中的过期事件与课内验收逻辑，比较 [表单](EntryEditor.tsx) 和 [命令行](CommandConsole.tsx) 两条写入路径。键空间的搜索和排序在 [KeyList.tsx](KeyList.tsx)。
 
-完成上级项目的依赖安装和 Chromium 准备后，在 `teach-projects` 根目录运行以下命令。
+完成上级项目的依赖安装和 Chromium 准备后，在 `teach-modesk` 根目录运行以下命令。
 
 ```bash
 node --test teach-cachedesk/test/*.test.mjs

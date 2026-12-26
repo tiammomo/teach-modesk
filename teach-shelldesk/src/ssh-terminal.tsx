@@ -1,5 +1,5 @@
 import * as React from 'react'
-import * as deskUI from './desk/state'
+import * as deskUI from '../../packages/web/state'
 import { Terminal } from '@xterm/xterm'
 import { FitAddon } from '@xterm/addon-fit'
 import { SearchAddon } from '@xterm/addon-search'
@@ -24,7 +24,7 @@ import {
   X,
   Zap,
 } from 'lucide-react'
-import { notify, socket } from './client'
+import { notify, socket } from '../../packages/shared/client'
 import { demoShell } from './ssh-demo.js'
 import { palettes, xtermOptions } from './ssh-themes.js'
 import { tailInterval } from './ssh-logs.js'

@@ -1,5 +1,5 @@
 import * as React from 'react'
-import * as deskUI from './desk/state'
+import * as deskUI from '../../packages/web/state'
 import { ArrowUpToLine, CircleCheck, RotateCcw, X } from 'lucide-react'
 import { accessLog } from './ssh-demo.js'
 import './demo-lab.module-view.css'

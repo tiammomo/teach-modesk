@@ -1,0 +1,98 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  width: 324px;
+  margin: 0;
+  padding: 20px;
+  background: #f7f9fc;
+  color: #18293c;
+  font:
+    14px/1.6 "Microsoft YaHei",
+    sans-serif;
+}
+header,
+section strong {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+header b {
+  font-size: 16px;
+  letter-spacing: -0.4px;
+}
+header span {
+  margin-left: auto;
+  color: #64738a;
+  font-size: 12px;
+}
+header:before {
+  content: "";
+  width: 18px;
+  height: 18px;
+  background: #135d54;
+  border: 5px solid #a8ead2;
+  border-radius: 6px;
+}
+h1 {
+  font-size: 22px;
+  line-height: 1.35;
+  margin: 20px 0 6px;
+}
+p {
+  color: #526075;
+  margin: 0;
+  font-size: 13px;
+}
+section {
+  background: white;
+  border: 1px solid #dce4eb;
+  border-radius: 12px;
+  padding: 12px 14px;
+  margin: 16px 0;
+}
+section strong {
+  color: #09665a;
+  margin-bottom: 2px;
+}
+section strong:before {
+  content: "";
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: #139782;
+}
+button {
+  display: block;
+  width: 100%;
+  font: inherit;
+  font-weight: 600;
+  padding: 9px 12px;
+  border-radius: 9px;
+  border: 1px solid #c7dbd5;
+  background: #fff;
+  color: #0d5b51;
+  margin-top: 8px;
+  cursor: pointer;
+}
+#once {
+  background: #0c695c;
+  border-color: #0c695c;
+  color: #fff;
+}
+#stop {
+  color: #9d4136;
+  border-color: #ecd2ca;
+}
+button:hover:not(:disabled) {
+  filter: brightness(0.96);
+}
+button:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+footer {
+  font-size: 12px;
+  color: #637385;
+  margin: 14px 0 0;
+}

@@ -1,5 +1,5 @@
 import * as React from 'react'
-import * as deskUI from './desk/state'
+import * as deskUI from '../../packages/web/state'
 import {
   ChevronLeft,
   ChevronRight,
@@ -26,7 +26,7 @@ import {
   RotateCcw,
   Search,
 } from 'lucide-react'
-import { notify } from './client'
+import { notify } from '../../packages/shared/client'
 import { orders } from './db'
 import ColumnFilter from './dbColumnFilter.tsx'
 import { columnLabels, matchRows, searchRows, sortRows, valueLabel } from './dbResults'

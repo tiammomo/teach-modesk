@@ -1,14 +1,16 @@
 import * as React from 'react'
-import * as deskUI from './desk/state'
+import * as deskUI from '../packages/web/state'
 import { CheckCircle2, CircleAlert } from 'lucide-react'
 import { byId, courses } from './catalog.mjs'
 import { storeKey, readProgress, ids, restore, downloadReport } from './progress.mjs'
 import './App.module-view.css'
 
 export default deskUI.view('App', ($input, $send) => {
+  const Suites = deskUI.lazyView(() => import('./Suites.tsx'))
   const Home = deskUI.lazyView(() => import('./Home.tsx'))
   const Workspace = deskUI.lazyView(() => import('./Workspace.tsx'))
   const id = location.pathname.split('/')[1]
+  const Portal = id === 'courses' ? Home : Suites
   const course = Object.hasOwn(byId, id) ? byId[id] : null
   const pref = window.matchMedia('(prefers-color-scheme: dark)')
   const state = deskUI.cell(
@@ -81,7 +83,7 @@ export default deskUI.view('App', ($input, $send) => {
           onComplete={complete}
         />
       ) : (
-        <Home
+        <Portal
           {...deskUI.attributeProps($input)}
           progress={state.value}
           theme={theme.value}

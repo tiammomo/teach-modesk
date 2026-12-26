@@ -1,5 +1,5 @@
 import * as React from 'react'
-import * as deskUI from './desk/state'
+import * as deskUI from '../../packages/web/state'
 import { ArrowLeft, Box, CircleAlert, X } from 'lucide-react'
 import { states } from './docker.mjs'
 import './ComposeContainers.module-view.css'

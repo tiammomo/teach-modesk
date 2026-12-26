@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { views } from '../src/views.js'
-import { initialView, packSettings, readSettings } from '../src/preferences.mjs'
+import { initialView, packSettings, readSettings } from '../../packages/dev/preferences.mjs'
 
 const app = 'DockDesk'
 const colors = ['#111111','#222222']

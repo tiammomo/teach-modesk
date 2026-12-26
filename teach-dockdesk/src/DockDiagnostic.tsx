@@ -1,5 +1,5 @@
 import * as React from 'react'
-import * as deskUI from './desk/state'
+import * as deskUI from '../../packages/web/state'
 import {
   Activity,
   ArrowUpRight,
@@ -12,7 +12,7 @@ import {
   RefreshCw,
   X,
 } from 'lucide-react'
-import { api } from './client'
+import { api } from '../../packages/shared/client'
 import { demoDiagnostic } from './demo.mjs'
 import { states } from './docker.mjs'
 import { diagnose, healthLabels, policies, redactedReport, scopes } from './diagnostic.mjs'

@@ -1,5 +1,5 @@
 import * as React from 'react'
-import * as deskUI from './desk/state'
+import * as deskUI from '../../packages/web/state'
 import {
   ArrowRight,
   ArrowRightLeft,
@@ -16,7 +16,7 @@ import {
   WrapText,
 } from 'lucide-react'
 import { saveBlob } from './media.js'
-import { notify } from './client'
+import { notify } from '../../packages/shared/client'
 import { markdownPage } from './markdown-page.mjs'
 import CodePane from './CodePane.tsx'
 

@@ -1,7 +1,7 @@
 import * as React from 'react'
-import * as deskUI from './desk/state'
+import * as deskUI from '../../packages/web/state'
 import { Eraser, FolderOpen, WrapText } from 'lucide-react'
-import { notify } from './client'
+import { notify } from '../../packages/shared/client'
 import CodePane from './CodePane.tsx'
 
 export default deskUI.view(

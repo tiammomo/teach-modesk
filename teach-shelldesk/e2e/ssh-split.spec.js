@@ -58,7 +58,7 @@ test('同屏双 SSH 会话隔离输入与断线，重连需重新输入凭据', 
     const session = { input: '', windows: [], end: () => connection.end() }
     connection.on('error', () => {})
     connection.on('authentication', ctx => {
-      if (ctx.method !== 'password' || ctx.password !== password) return ctx.reject()
+      if (ctx.method !== 'password' || ctx.password !== password) return ctx.reject(['password'])
       clients.set(ctx.username, session)
       ctx.accept()
     })

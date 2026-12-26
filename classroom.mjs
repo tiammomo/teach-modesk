@@ -1,3 +1,5 @@
+import {offsets} from './runtime/ports.mjs'
+import {takeControl,createDeskRouter} from './runtime/modesk.mjs'
 import { createServer } from 'node:http'
 import { once } from 'node:events'
 import { readFile, access } from 'node:fs/promises'
@@ -8,12 +10,13 @@ import { startFrame } from './runtime/frame.mjs'
 import { tools, classroomTool } from './runtime/tools.mjs'
 
 const types = {js:'text/javascript',css:'text/css',svg:'image/svg+xml',woff2:'font/woff2',html:'text/html',png:'image/png',webp:'image/webp'}
-const pages = new Set(['/', '/index.html', ...[...Object.keys(tools),'log','queue','cache','lan','gpu','vector','train','llm','vision','video','orbit'].flatMap(slug=>['/'+slug,'/'+slug+'/'])])
+const pages = new Set(['/', '/index.html', '/courses', '/courses/', ...[...Object.keys(tools),'log','queue','cache','lan','gpu','vector','train','llm','vision','video','orbit'].flatMap(slug=>['/'+slug,'/'+slug+'/'])])
 const classroom = new URL('./dist/',import.meta.url)
 const frameDir = id => new URL('./teach-'+id+'desk/dist/',import.meta.url)
 const lan = new URL('./teach-landesk/web/',import.meta.url)
 
-export async function startClassroom(port=4310) {
+export async function startClassroom(port=4310, control=null) {
+  const desk=createDeskRouter(control)
   if (!Number.isInteger(port) || port<0 || port>65535) throw new Error('端口应为 0 到 65535 的整数。')
   const ids=Object.keys(tools)
   for (const dir of [classroom,lan,...ids.map(frameDir)]) {
@@ -36,6 +39,7 @@ export async function startClassroom(port=4310) {
     const fail=status=>{res.writeHead(status);res.end()}
     if (!ready) return fail(503)
     if (req.headers.host!==host || (req.headers.origin && req.headers.origin!==origin)) return fail(403)
+    if (req.url.startsWith('/api/modesk/')) return desk(req,res,origin)
     if (req.url.startsWith('/accelerator/')) return compute.handle(req,res,origin)
     if (!['GET','HEAD'].includes(req.method)) return fail(405)
     if (!/^\/(?!\/)/.test(req.url)||req.url.includes('\\')) return fail(400)
@@ -91,10 +95,33 @@ if (process.argv[1] && import.meta.url===pathToFileURL(resolve(process.argv[1]))
   try {
     const [major,minor]=process.versions.node.split('.').map(Number)
     if(major<22 || (major===22 && minor<18)) throw Error('需要 Node.js 22.18 或更新版本。')
-    const app=await startClassroom(Number(process.env.PORT || 4310))
-    console.log('墨圆 Desk 实训室  ' + app.origin + '/')
+    const control=takeControl()
+    const candidates=process.env.PORT ? [Number(process.env.PORT)] : [...offsets.map(n=>4310+n),0]
+    let app
+    for(const port of candidates){
+      try {
+        app=await startClassroom(port,control)
+        break
+      } catch(error) {
+        if(!port || process.env.PORT || !['EADDRINUSE','EACCES'].includes(error.code) || error.port!==port)
+          throw error
+        console.warn('端口 '+port+' 不可用。将切换本机地址，原地址的浏览器存档保留在原处。')
+      }
+    }
+    console.log('MoDesk  ' + app.origin + '/')
     console.log('请用浏览器打开上面的地址。关闭窗口前可导出学习记录。按 Ctrl+C 停止服务。')
-    for(const signal of ['SIGINT','SIGTERM']) process.once(signal, app.close)
+    let closing=false
+    const finish=()=>{
+      if(closing) return
+      closing=true
+      if(control) process.stdin.destroy()
+      void app.close()
+    }
+    if(control){
+      process.stdin.once('end',finish)
+      process.stdin.resume()
+    }
+    for(const signal of ['SIGINT','SIGTERM']) process.once(signal,finish)
   } catch(e) {
     console.error(e.code==='EADDRINUSE'?'端口 '+e.port+' 正在使用。请关闭旧实例或通过 PORT 环境变量更换端口。':e.message)
     process.exitCode=1

@@ -1,0 +1,7 @@
+{
+  "id": "systems",
+  "name": "系统工程",
+  "label": "MoDesk Systems",
+  "hint": "检查终端和容器，沿着日志追踪请求，排查缓存、消息与网络问题。",
+  "list": ["shell", "dock", "log", "cache", "queue", "lan"]
+}

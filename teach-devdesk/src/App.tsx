@@ -1,8 +1,10 @@
+import {views as deskViews} from './views.js'
+import {exercises as deskExercises} from './exercises.js'
 import * as React from 'react'
-import * as deskUI from './desk/state'
+import * as deskUI from '../../packages/web/state'
 import { Star, LayoutGrid, History, Search, X, LockKeyhole, PanelsTopLeft } from 'lucide-react'
-import Shell from './Shell.tsx'
-import { closeSidebar, notify } from './client'
+import Shell from '../../packages/dev/Shell.tsx'
+import { closeSidebar, notify } from '../../packages/shared/client'
 import ToolSets from './ToolSets.tsx'
 import { knownTools, loadList } from './tool-sets.mjs'
 import { tools } from './catalog.js'
@@ -135,7 +137,7 @@ export default deskUI.view('App', ($input, $send) => {
   ])
   return () => (
     <>
-      <Shell
+      <Shell views={deskViews} exercises={deskExercises}
         {...deskUI.attributeProps($input)}
         nav={nav}
         panel={panel.value}

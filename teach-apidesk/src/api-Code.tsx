@@ -1,5 +1,5 @@
 import * as React from 'react'
-import * as deskUI from './desk/state'
+import * as deskUI from '../../packages/web/state'
 import { ChevronDown, ChevronUp, CaseSensitive, Search, X } from 'lucide-react'
 import { formatJSON } from './api-model.mjs'
 

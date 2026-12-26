@@ -1,0 +1,26 @@
+package main
+
+import (
+	"embed"
+	"fmt"
+	"github.com/moyuan-teach/teach-modesk/internal/gateway"
+	"github.com/moyuan-teach/teach-modesk/internal/git"
+	"io/fs"
+	"os"
+)
+
+//go:embed dist-full
+var web embed.FS
+
+func main() {
+	assets, err := fs.Sub(web, "dist-full")
+	if err != nil {
+		panic(err)
+	}
+	tool := git.New()
+	err = gateway.Run(gateway.App{Name: "GitDesk", Port: 4315, Assets: assets, Close: tool.Close, Handle: tool.Handle})
+	if err != nil {
+		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+}

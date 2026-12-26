@@ -1,8 +1,10 @@
 # ApiDesk 网页工作区
 
-> 课堂请先阅读[课堂入口](../README.md)。以下需要独立运行、真实连接或浏览器测试的步骤使用[独立版仓库](https://github.com/moyuan-teach/teach-apidesk)。
+> [ApiDesk 使用说明](../README.md) · [MoDesk 安装与启动](../../README.md) · [架构与运行方式](../../docs/architecture.md)
+>
+> 课堂演示仅可请求当前工具的内置 `/demo/` 路径。其他 HTTP 目标请从完整版的「开发连接」打开 ApiDesk。
 
-[返回项目](../README.md) · [操作指南](guide.md) · [窄屏预览](mobile.png)
+[操作指南](guide.md) · [窄屏预览](mobile.png)
 
 ## 从 Postman 和 OpenAPI 创建请求
 
@@ -44,7 +46,7 @@
 
 ## 示例订单联查
 
-[联合启动三个工作台](https://github.com/moyuan-teach/teach-workspace/blob/main/docs/desks.md)后，点击左上角「本地工作区」中的「示例订单联查」入口。[打开本机订单详情，核对 `completed` 和金额 599。](order.png) 切换工具会在新标签页打开内置样例，不传递当前连接、请求、查询或选区。
+从 MoDesk 的「开发基础」打开 ApiDesk 和 DataDesk，再从「系统工程」打开 ShellDesk。用订单号 `MO20261208108` 在各工具的内置示例中核对结果。[打开本机订单详情，核对 `completed` 和金额 599。](order.png) 工具间不会传递当前连接、请求、查询或选区。图中的跨工具快捷导航仅在独立程序启用联合示例时显示。
 
 ## 在响应区核对状态码和 JSON 字段
 
@@ -82,12 +84,12 @@ macOS 用 **⌘** 代替 **Ctrl**。浏览器保留组合键时，可点击顶�
 
 ## 复现网页检查
 
-在仓库根目录运行以下命令。已有兼容浏览器时可以设置 `CHROMIUM_EXECUTABLE_PATH` 并跳过浏览器安装。端口被占用时，可通过 `DESK_TEST_PORT` 指定测试服务端口。
+在 MoDesk 根目录首次运行以下命令。已安装依赖时可把第一步替换为 `npm run build:full`。已有兼容浏览器时可以设置 `CHROMIUM_EXECUTABLE_PATH` 并跳过浏览器安装。端口被占用时，可通过 `DESK_TEST_PORT` 指定测试服务端口。
 
 ```bash
-npm ci --ignore-scripts
+npm run setup:full
 npx playwright install chromium
-npm run review
+npm run test:ui -w teach-apidesk
 ```
 
 [工作区测试](../e2e/workspace.spec.js) 检查键盘交互、主题、窄屏和浅色及深色首屏的自动可访问性规则。[重启测试](../e2e/restart.spec.js) 实际关闭并重新启动临时本机服务，确认编辑内容仍在且未调用业务接口。自动检查之外，还应在实际设备上核对触控、浏览器缩放和屏幕阅读器使用体验。

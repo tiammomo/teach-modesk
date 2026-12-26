@@ -36,7 +36,7 @@ export async function startFiles() {
         state.auth++
         return ctx.accept()
       }
-      ctx.reject()
+      ctx.reject(['password'])
     })
     client.on('session', accept => {
       const session = accept()

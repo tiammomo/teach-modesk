@@ -1,8 +1,10 @@
 # 用 DataDesk 阅读订单数据
 
-> 课堂请先阅读[课堂入口](../README.md)。以下需要独立运行、真实连接或浏览器测试的步骤使用[独立版仓库](https://github.com/moyuan-teach/teach-datadesk)。
+> [DataDesk 使用说明](../README.md) · [MoDesk 安装与启动](../../README.md) · [架构与运行方式](../../docs/architecture.md)
+>
+> 课堂演示使用内存示例库。如需读取本机文件、PostgreSQL 或 MySQL，请从完整版的「开发连接」打开 DataDesk。
 
-从项目根目录运行 `npm ci` 和 `npm run dev`，打开终端显示的本机地址。首次进入会连接内存中的 `moyuan_store`，运行「订单明细」。全部示例数据由程序生成，离开页面后不留数据库文件。
+从 MoDesk 首页进入「开发基础」，打开 DataDesk。首次进入会连接内存中的 `moyuan_store`，运行「订单明细」。全部示例数据由程序生成，离开页面后不留数据库文件。
 
 ## 完成一次查询
 
@@ -141,12 +143,12 @@ JSON 中可以清晰区分三个值。
 
 ## 验证
 
-`npm test` 覆盖通用服务与数据库功能。只运行数据库测试时执行 `node --test test/db*.test.mjs`。界面测试使用 `npm run build` 和 `npm run test:ui`，其中脚本管理、结果导出、切换页签与过期重连覆盖在 `e2e/data-tools.spec.js`。`e2e/plan.spec.js` 覆盖计划、列统计及对比取值。`e2e/relations.spec.js` 验证外键导航、深色窄屏、复合查询及手动运行前不发送请求。测试使用内存示例、临时 SQLite 文件和 PostgreSQL、MySQL 的计划样本，无需真实数据库账户。
+在 MoDesk 根目录运行 `npm test -w teach-datadesk` 和 `go test ./internal/data`。界面测试需准备 Chromium，先执行 `npm run build:full` 再运行 `npm run test:ui -w teach-datadesk`，其中脚本管理、结果导出、切换页签与过期重连覆盖在 [脚本测试](../e2e/data-tools.spec.js)。[计划测试](../e2e/plan.spec.js) 覆盖计划、列统计及对比取值。[关系图测试](../e2e/relations.spec.js) 验证外键导航、深色窄屏、复合查询及手动运行前不发送请求。测试使用内存示例、临时 SQLite 文件和 PostgreSQL、MySQL 的计划样本，无需真实数据库账户。
 
 ### 可选的本机数据库联测
 
 [联测脚本](../test/loopback-tls.mjs) 使用已构建网页和 Chromium，通过 TLS 连接本机的两个临时实例。只适用于独立测试库，主机固定为 `127.0.0.1`，证书需覆盖该地址。两个测试账号都应只有读取测试表的权限。准备 `orders` 表，包含主键 `order_no` 和 `DECIMAL(16,2)` 类型的 `amount` 列，放入一条订单号为 `MO20261208108`、金额为 `599.00` 的合成记录。
 
-执行 `npm run build` 后，将临时配置通过标准输入交给 `node test/loopback-tls.mjs`。输入为包含 `postgres` 和 `mysql` 两项的 JSON 对象，每项提供数字端口 `port` 和字符串 `database`、`user`、`password`、`ca`，其中 `ca` 为 PEM 格式的测试 CA 证书全文。请勿将配置、证书或密钥放进仓库。脚本在临时浏览器中检查连接、结构、金额、统计、执行计划和浏览器存储。默认 `npm run review` 不需要这些实例。
+在 MoDesk 根目录执行 `npm run build:full` 后，将临时配置通过标准输入交给 `node teach-datadesk/test/loopback-tls.mjs`。输入为包含 `postgres` 和 `mysql` 两项的 JSON 对象，每项提供数字端口 `port` 和字符串 `database`、`user`、`password`、`ca`，其中 `ca` 为 PEM 格式的测试 CA 证书全文。请勿将配置、证书或密钥放进仓库。脚本在临时浏览器中检查连接、结构、金额、统计、执行计划和浏览器存储。`npm run review:full` 不需要这些实例。
 
-可选参数 `node test/loopback-tls.mjs --relations` 还会检查两个实例的复合外键和索引。额外准备 `warehouses` 表，以 `(region, site)` 为主键。在 `orders` 表上定义引用它的同名字段复合外键 `fk_location`，再建立索引 `ix_city(city, amount)`。两表各放入两条合成记录，保证 JOIN 恰好返回两行，两个只读账号均可读取各自的表。测试先检查生成草稿没有发出查询，再点击运行验证结果。
+可选参数 `node teach-datadesk/test/loopback-tls.mjs --relations` 还会检查两个实例的复合外键和索引。额外准备 `warehouses` 表，以 `(region, site)` 为主键。在 `orders` 表上定义引用它的同名字段复合外键 `fk_location`，再建立索引 `ix_city(city, amount)`。两表各放入两条合成记录，保证 JOIN 恰好返回两行，两个只读账号均可读取各自的表。测试先检查生成草稿没有发出查询，再点击运行验证结果。

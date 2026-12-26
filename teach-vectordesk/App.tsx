@@ -1,5 +1,5 @@
 import * as React from 'react'
-import * as deskUI from '../classroom/desk/state'
+import * as deskUI from '../packages/web/state'
 import { ChartNoAxesColumn, Database, Play, ChevronDown } from 'lucide-react'
 import Lab from '../accelerator/Lab.tsx'
 import { useLab } from '../accelerator/lab'

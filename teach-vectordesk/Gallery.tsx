@@ -1,5 +1,5 @@
 import * as React from 'react'
-import * as deskUI from '../classroom/desk/state'
+import * as deskUI from '../packages/web/state'
 import { ImagePlus, RotateCcw, ScanSearch, Check } from 'lucide-react'
 import { samples, cosine, fromFile } from './images.mjs'
 import './Gallery.module-view.css'

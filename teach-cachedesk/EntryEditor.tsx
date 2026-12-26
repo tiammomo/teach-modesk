@@ -1,5 +1,5 @@
 import * as React from 'react'
-import * as deskUI from '../classroom/desk/state'
+import * as deskUI from '../packages/web/state'
 import { Plus, Trash2, X } from 'lucide-react'
 import { maxItems, types, writeValue } from './model.mjs'
 import './EntryEditor.module-view.css'
