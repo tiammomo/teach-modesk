@@ -17,8 +17,7 @@ function validate(v, depth = 0) {
   if (v && typeof v === 'object') Object.values(v).forEach(item => validate(item, depth + 1))
 }
 
-function renderJSON(text, {indent, mode}) {
-  const tree = jsonTree(text)
+function renderJSON(text, {indent, mode}, tree = jsonTree(text)) {
   const pad = mode === 'min' ? '' : indent === 'tab' ? '\t' : indent === 4 ? '    ' : '  '
   const newline = pad ? '\n' : ''
   const parts = []
@@ -52,6 +51,49 @@ function renderJSON(text, {indent, mode}) {
   }
   walk(tree, 0)
   return { text:parts.join(''), note: tree.type === 'object' ? tree.children.length + ' 个顶层字段' : tree.type === 'array' ? tree.children.length + ' 个数组元素' : '单值' }
+}
+
+// Keep raw number tokens, escaped strings and object key order in both directions.
+// Native JSON syntax errors can quote input. Only show position and category here.
+function jsonLines(source, {mode, skipEmpty = true}) {
+  const text = source.replace(/^\uFEFF/, '')
+  const maxRows = 10000
+  function parse(input, line) {
+    try { return jsonTree(input) }
+    catch (error) {
+      const message = error.message || ''
+      const at = /第 (\d+) 行，第 (\d+) 列/.exec(message)
+      const point = at ? '第 ' + (line || at[1]) + ' 行，第 ' + at[2] + ' 列' : line ? '第 ' + line + ' 行' : '输入'
+      const cause = message.includes('重复的字段名') ? '对象内存在重复的字段名' :
+        message.includes('80 层') || error instanceof RangeError ? '嵌套过深' : 'JSON 语法错误'
+      fail(point + ' · ' + cause + '。')
+    }
+  }
+  if (mode === 'jsonl') {
+    const root = parse(text)
+    if (root.type !== 'array') fail('输入应是一个 JSON 数组，每个元素对应输出的一行。')
+    if (root.children.length > maxRows) fail('最多转换 10000 条记录。')
+    const lines = root.children.map(child => renderJSON(text, {mode:'min'}, child).text)
+    return {text:lines.length ? lines.join('\n') + '\n' : '', note:lines.length + ' 条记录 · 每行一个 JSON 值'}
+  }
+  if (mode !== 'json') fail('请选择 JSONL 转换方向。')
+  const lines = text.split(/\r\n?|\n/)
+  if (lines.at(-1) === '') lines.pop()
+  const rows = []
+  let skipped = 0
+  for (const [i, line] of lines.entries()) {
+    if (/^[ \t]*$/.test(line)) {
+      if (!skipEmpty) fail('第 ' + (i + 1) + ' 行为空，请移除或勾选「忽略空行」。')
+      skipped++
+      continue
+    }
+    if (rows.length >= maxRows) fail('最多转换 10000 条记录。')
+    const tree = parse(line, i + 1)
+    rows.push(renderJSON(line, {mode:'min'}, tree).text)
+  }
+  if (!rows.length) fail('请提供至少一行 JSON 数据。')
+  const array = '[\n  ' + rows.join(',\n  ') + '\n]'
+  return {text:array, note:rows.length + ' 条记录' + (skipped ? ' · 忽略 ' + skipped + ' 个空行' : ' · 保留数字原文')}
 }
 
 function asObject(text) {
@@ -189,10 +231,11 @@ function compare(source, target, trim) {
 export function transform(id, options) {
   const {source,mode} = options
   if (utf8.encode(source).byteLength > limit || utf8.encode(options.target || '').byteLength > limit) fail('单份文本最多 512 KiB。')
-  if (source.includes('\0') && ['json','config','csv'].includes(id)) fail('检测到空字节（NUL），请检查文件编码或文件是否已损坏。')
+  if (source.includes('\0') && ['json','jsonl','config','csv'].includes(id)) fail('检测到空字节（NUL），请检查文件编码或文件是否已损坏。')
   let result
   switch (id) {
     case 'json': result = renderJSON(source, options); break
+    case 'jsonl': result = jsonLines(source, options); break
     case 'config': result = {text: config(source,options), note:'重新序列化会移除注释'}; break
     case 'csv': result = csv(source,mode); break
     case 'base64': result = {text:base64(source,mode)}; break

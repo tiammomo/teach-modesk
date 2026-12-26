@@ -1,7 +1,7 @@
 export function newLayout() {
   return {
     hidden: [], widths: {}, page: 1, pageSize: 25, scrollLeft: 0, scrollTop: 0,
-    filter: '', filters: new Map(),
+    filter: '', filters: new Map(), conditions: { items: [], any: false },
     sortBy: -1, ascending: true,
   }
 }
@@ -32,7 +32,24 @@ export function toggleColumn(layout, index, count) {
 }
 
 const collator = new Intl.Collator('zh-CN', { numeric: true })
-const decimal = /^(-?)(\d+)(?:\.(\d+))?$/
+
+// Never pass driver DECIMAL/BIGINT strings through Number. Expand scientific
+// notation with bounded exponents so comparisons also work for small JS floats.
+export function decimalParts(value) {
+  if (typeof value !== 'string' && !Number.isFinite(value)) return null
+  const text = String(value)
+  const parts = /^([+-]?)(\d*)(?:\.(\d*))?(?:e([+-]?\d{1,3}))?$/i.exec(text)
+  if (!parts) return null
+  const [, sign, whole, fraction = '', exponent = 0] = parts
+  const digits = whole + fraction
+  if (!digits) return null
+  if (!/[1-9]/.test(digits)) return { sign: 1, units: '', decimals: '' }
+  const point = whole.length + Number(exponent)
+  const unsigned = point <= 0 ? '0.' + '0'.repeat(-point) + digits :
+    point >= digits.length ? digits.padEnd(point, '0') : digits.slice(0,point) + '.' + digits.slice(point)
+  const [units, decimals = ''] = unsigned.split('.')
+  return { sign: sign === '-' ? -1 : 1, units: units.replace(/^0+/, ''), decimals }
+}
 
 // Database drivers often send DECIMAL and BIGINT values as strings. Compare
 // their digit groups without rounding long identifiers through Number().
@@ -41,15 +58,18 @@ export function compareCells(a, b) {
   if (a === null) return 1
   if (b === null) return -1
   if (typeof a === 'number' && typeof b === 'number') return a - b
-  const x = decimal.exec(String(a))
-  const y = decimal.exec(String(b))
-  if (!x || !y) return collator.compare(String(a), String(b))
-  if (x[1] !== y[1]) return x[1] ? -1 : 1
-  const sign = x[1] ? -1 : 1
-  const m = x[2].replace(/^0+/, ''), n = y[2].replace(/^0+/, '')
+  const x = decimalParts(a)
+  const y = decimalParts(b)
+  return x && y ? compareDecimal(x,y) : collator.compare(String(a),String(b))
+}
+
+export function compareDecimal(x,y) {
+  if (x.sign !== y.sign) return x.sign - y.sign
+  const { sign } = x
+  const m = x.units, n = y.units
   if (m.length !== n.length) return sign * (m.length - n.length)
   if (m !== n) return sign * (m < n ? -1 : 1)
-  const left = x[3] || '', right = y[3] || ''
+  const left = x.decimals, right = y.decimals
   const length = Math.max(left.length, right.length)
   const p = left.padEnd(length, '0'), q = right.padEnd(length, '0')
   return p === q ? 0 : sign * (p < q ? -1 : 1)

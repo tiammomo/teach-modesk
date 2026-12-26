@@ -21,7 +21,15 @@ export default deskUI.view(
                     <React.Fragment>
                       <span role={'status'} className={'lab-running'}>
                         <LoaderCircle size={15} />
-                        {'正在计算或排队'}
+                        {!$input.lab.stage
+                          ? '正在提交计算任务'
+                          : $input.lab.stage.state === 'waiting'
+                            ? '排队第 ' +
+                              $input.lab.stage.position +
+                              ' 位 · 已等待 ' +
+                              Math.floor($input.lab.stage.ms / 1000) +
+                              ' 秒'
+                            : '正在计算 · ' + Math.floor($input.lab.stage.ms / 1000) + ' 秒'}
                       </span>
                       <button
                         className={'lab-button'}

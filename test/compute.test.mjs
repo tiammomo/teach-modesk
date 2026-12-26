@@ -77,3 +77,45 @@ test('取消一个任务后释放计算槽并执行等待任务，历史不含�
   assert.ok(!JSON.stringify(status.history).includes('params'))
   assert.equal((await submit({size:10})).status,400)
 })
+
+test('任务状态仅关联本页编号，排队任务可取消，取消后位置前移且不会执行',async t=>{
+  if(!(await read()).ready)return t.skip('本机未安装计算依赖')
+  const status=token=>fetch(origin+'/accelerator/status',{headers:{...headers,'x-desk-job':token}}).then(res=>res.json())
+  const controllers=[]
+  const run=(token,params)=>{
+    const controller=new AbortController()
+    controllers.push(controller)
+    return submit(params,{headers:{...headers,'x-desk-job':token,origin,'content-type':'application/json'},signal:controller.signal})
+      .catch(err=>err.name)
+  }
+  async function wait(token,state,position) {
+    for(let n=0;n<60;n++){
+      const out=await status(token)
+      if(out.mine?.state===state && out.mine?.position===position)return out
+      await delay(35)
+    }
+    assert.fail('任务位置未更新')
+  }
+  try{
+    const first=run('demo-running',{seconds:5})
+    await wait('demo-running','running')
+    const second=run('demo-pending',{size:262144,steps:1})
+    await wait('demo-pending','waiting',1)
+    const third=run('demo-final',{size:262144,steps:1})
+    const out=await wait('demo-final','waiting',2)
+    assert.equal(out.waiting,2)
+    assert.equal((await run('demo-pending',{})).status,409)
+    assert.equal((await status('unrelated')).mine,null)
+    assert.equal((await read()).mine,null)
+    assert.doesNotMatch(JSON.stringify(out),/demo-pending|demo-final|demo-running/)
+    controllers[1].abort()
+    assert.equal(await second,'AbortError')
+    const next=await wait('demo-final','waiting',1)
+    assert.equal(next.history[0].state,'cancelled')
+    assert.equal(next.history[0].ms,0)
+    controllers[0].abort()
+    assert.equal(await first,'AbortError')
+    assert.equal((await third).status,200)
+    assert.equal((await status('demo-final')).mine,null)
+  }finally{controllers.forEach(c=>c.abort())}
+})

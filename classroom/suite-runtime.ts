@@ -1,3 +1,4 @@
+import { computeSnapshot } from './compute-status.mjs'
 import { useCallback, useEffect, useRef, useState } from 'react'
 
 import { endpoints, validPort } from '../runtime/ports.mjs'
@@ -23,7 +24,12 @@ const options: RequestInit = { mode: 'same-origin', redirect: 'error', cache: 'n
 const states: ServiceState[] = ['ready', 'stopped', 'starting', 'unavailable']
 
 function parseStatus(data: any): Status | null {
-  if (data?.mode !== 'full' || typeof data.token !== 'string' || !data.token || !Array.isArray(data.services))
+  if (
+    data?.mode !== 'full' ||
+    typeof data.token !== 'string' ||
+    !data.token ||
+    !Array.isArray(data.services)
+  )
     return null
   const services: LocalService[] = targets.map((id) => {
     const item = data.services.find(
@@ -32,6 +38,15 @@ function parseStatus(data: any): Status | null {
     return { id, port: item?.port ?? endpoints[id], state: item?.state ?? 'unavailable' }
   })
   return { token: data.token, services }
+}
+
+export async function currentServices(signal: AbortSignal) {
+  const response = await fetch('/api/modesk/status', {
+    ...options,
+    signal: AbortSignal.any([signal, AbortSignal.timeout(6500)]),
+  })
+  if (!response.ok) throw Error()
+  return parseStatus(await response.json())
 }
 
 export function useLocalServices() {
@@ -45,15 +60,10 @@ export function useLocalServices() {
     previous.current = request
     setLoading(true)
     try {
-      const response = await fetch('/api/modesk/status', {
-        ...options,
-        signal: AbortSignal.any([request.signal, AbortSignal.timeout(6500)]),
-      })
-      if (!response.ok) throw Error()
-      const data = await response.json()
+      const data = await currentServices(request.signal)
       if (request.signal.aborted) return
       setFailed(false)
-      update(parseStatus(data))
+      update(data)
     } catch {
       if (request.signal.aborted) return
       // Lose all launch authority when a new status check fails.
@@ -85,7 +95,9 @@ export async function operate(status: Status, id: LocalId, action: Operation) {
   })
   const payload = await response.json()
   if (!response.ok)
-    throw Error(typeof payload?.error === 'string' ? payload.error : '本机服务未能完成操作，请检查启动窗口。')
+    throw Error(
+      typeof payload?.error === 'string' ? payload.error : '本机服务未能完成操作，请检查启动窗口。',
+    )
   if (action === 'stop') {
     if (payload?.stopped !== true) throw Error('暂未确认服务已关闭，请刷新状态。')
     return null
@@ -107,5 +119,5 @@ export async function checkCompute(signal: AbortSignal) {
   })
   if (!response.ok) throw Error()
   const data = await response.json()
-  return { ready: data?.ready === true, cuda: data?.cuda === true }
+  return computeSnapshot(data)
 }

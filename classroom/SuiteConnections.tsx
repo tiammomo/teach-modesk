@@ -1,6 +1,6 @@
-import React, { useEffect, useLayoutEffect, useState, useRef } from 'react'
-import { ArrowUpRight, RefreshCw, Power, X, ShieldCheck, MonitorCheck } from 'lucide-react'
-import { checkCompute, localHints, operate, type Operation, type LocalService } from './suite-runtime'
+import React, { useLayoutEffect, useState, useRef } from 'react'
+import { ArrowUpRight, Power, X, ShieldCheck } from 'lucide-react'
+import { localHints, currentServices, operate, type Operation, type LocalService } from './suite-runtime'
 import { byId } from './catalog.mjs'
 
 const stateNames = { ready: '运行中', stopped: '未启动', starting: '启动中', unavailable: '当前不可用' }
@@ -154,43 +154,106 @@ export function ServiceDialog({ service, action, status, close, finish }: Confir
   )
 }
 
-export function ComputeStatus() {
-  const controller = useRef<AbortController | null>(null)
-  const [busy, setBusy] = useState(false)
-  const [info, show] = useState('')
-  useEffect(() => () => controller.current?.abort(), [])
-  async function detect() {
-    if (busy) return
-    const request = new AbortController()
-    controller.current = request
-    setBusy(true)
+export function StopSelection({
+  services,
+  status,
+  close,
+  finish,
+}: Omit<Confirmation, 'action' | 'service'> & { services: LocalService[] }) {
+  const dialog = useRef<HTMLDialogElement>(null)
+  const [checked, select] = useState<string[]>([])
+  const [busy, wait] = useState(false)
+  const [warning, report] = useState('')
+  useLayoutEffect(() => {
+    const modal = dialog.current
+    modal.showModal()
+    return () => modal.close()
+  }, [])
+  async function stop() {
+    if (!checked.length || busy || warning) return
+    wait(true)
     try {
-      const { ready, cuda } = await checkCompute(request.signal)
-      show(
-        !ready
-          ? '当前缺少 Python 或 NumPy。请按实训指南执行 npm run setup:compute，重启后再检测。'
-          : cuda
-            ? 'Python、NumPy 和 CUDA 可用，可在实验里切换 CPU 与 GPU。'
-            : 'Python 与 NumPy 可用。当前使用 CPU，基础实验无需独立显卡。',
-      )
+      const fresh = await currentServices(AbortSignal.timeout(7000))
+      const chosen = services.filter((s) => checked.includes(s.id))
+      if (
+        !fresh ||
+        fresh.token !== status.token ||
+        !chosen.every((s) =>
+          fresh.services.some((item) => item.id === s.id && item.port === s.port && item.state === 'ready'),
+        )
+      ) {
+        report('所选服务或启动会话已经改变。本次没有发出停止请求，请关闭后重新选择。')
+        return
+      }
+      const result = await Promise.allSettled(chosen.map((s) => operate(fresh, s.id, 'stop')))
+      const failed = chosen.filter((_, i) => result[i].status === 'rejected')
+      if (failed.length)
+        report(
+          '已确认停止 ' +
+            (chosen.length - failed.length) +
+            ' 项。以下服务未能确认停止，请关闭后检查状态。' +
+            failed.map((s) => byId[s.id].name).join('、'),
+        )
+      else finish('已停止 ' + chosen.length + ' 个本机服务')
     } catch {
-      if (!request.signal.aborted) show('尚未检测到计算服务。请确认已启动本机实训室。')
+      report('暂时无法核对启动会话，没有发出停止请求。')
     } finally {
-      if (!request.signal.aborted) setBusy(false)
+      wait(false)
     }
   }
+  function dismiss() {
+    if (!busy) warning ? finish() : close()
+  }
   return (
-    <section className="md-environment" aria-label="计算环境">
-      <MonitorCheck size={19} />
-      <div>
-        <strong>本机计算环境</strong>
-        <p>图像和视频基础实验可在浏览器内运行。其余五项需要 Python 与 NumPy，支持 CPU 模式。</p>
-        <p role="status">{busy ? '正在检测本机环境…' : info}</p>
+    <dialog
+      className="md-confirm"
+      ref={dialog}
+      aria-labelledby="stop-selection"
+      onCancel={(e) => {
+        e.preventDefault()
+        dismiss()
+      }}
+    >
+      <div className="md-modal-title">
+        <h2 id="stop-selection">选择要停止的服务</h2>
+        <button className="md-square" aria-label="关闭确认窗口" onClick={dismiss} disabled={busy}>
+          <X size={18} />
+        </button>
       </div>
-      <button className="md-light" disabled={busy} onClick={detect}>
-        <RefreshCw size={14} />
-        {info ? '重新检测' : '检测计算环境'}
-      </button>
-    </section>
+      <div className="md-confirm-body">
+        <strong>正在运行的全部服务</strong>
+        <p>停止服务会断开相关标签页和终端会话。请先保存工作，再勾选要停止的工具。</p>
+        {services.map((s) => (
+          <label key={s.id} className="md-running">
+            <input
+              type="checkbox"
+              aria-label={byId[s.id].name}
+              disabled={busy || !!warning}
+              checked={checked.includes(s.id)}
+              onChange={(e) =>
+                select(e.target.checked ? [...checked, s.id] : checked.filter((id) => id !== s.id))
+              }
+            />
+            {byId[s.id].name}
+            <code>127.0.0.1:{s.port}</code>
+          </label>
+        ))}
+        {warning && (
+          <p className="md-error" role="alert">
+            {warning}
+          </p>
+        )}
+      </div>
+      <div className="md-dialog-actions">
+        <button className="md-light" onClick={dismiss} disabled={busy}>
+          {warning ? '关闭' : '取消'}
+        </button>
+        {!warning && (
+          <button className="md-primary" disabled={busy || checked.length === 0} onClick={stop}>
+            {busy ? '处理中…' : '确认停止 ' + checked.length + ' 项'}
+          </button>
+        )}
+      </div>
+    </dialog>
   )
 }

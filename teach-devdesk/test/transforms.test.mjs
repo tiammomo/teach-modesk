@@ -102,3 +102,34 @@ test('large and deeply nested payloads are bounded',()=>{
   assert.throws(()=>convert('diff','one\n'.repeat(8000),{target:'a'}),/8000/)
   assert.throws(()=>convert('csv','a'.repeat(3000)+'\n'+'b\n'.repeat(1000),{mode:'json'}), /过大/)
 })
+
+test('JSONL 逐行保留长整数、字面量和数组，BOM、CRLF 和文件末尾换行可处理',()=>{
+  const rows=['{"n":123456789012345678901,"x":"a\\nb","s":"\\u4e2d"}','[true,false,null,-0,1.230e+5]','"文本"','null','42']
+  const {text,note}=transform('jsonl',{source:'\uFEFF'+rows.join('\r\n')+'\r\n',mode:'json',skipEmpty:false})
+  assert.equal(text,'[\n  '+rows.join(',\n  ')+'\n]')
+  assert.match(note,/5 条记录/)
+  assert.equal(convert('jsonl',text,{mode:'jsonl'}),rows.join('\n')+'\n')
+  assert.equal(convert('jsonl','[\n  { "a": [1, 2] },\n false\n]',{mode:'jsonl'}),'{"a":[1,2]}\nfalse\n')
+  assert.equal(convert('jsonl','[]',{mode:'jsonl'}),'')
+})
+
+test('JSONL 错误保留物理行号，不回显输入片段或产生部分结果',()=>{
+  const source='true\n\t\n{"x":1}\n'
+  assert.match(transform('jsonl',{source,mode:'json'}).note,/忽略 1 个空行/)
+  assert.throws(()=>convert('jsonl',source,{mode:'json',skipEmpty:false}),/第 2 行为空/)
+  assert.throws(()=>convert('jsonl','\n\n',{mode:'json'}),/至少一行/)
+  assert.throws(()=>convert('jsonl','null\n\nraw-value-should-never-leak',{mode:'json'}),error=>{
+    assert.match(error.message,/第 3 行.*语法错误/)
+    assert.doesNotMatch(error.message,/raw-value/)
+    return true
+  })
+  assert.throws(()=>convert('jsonl','false\n{"a":1,"\\u0061":2}',{mode:'json'}),/第 2 行.*重复/)
+  assert.throws(()=>convert('jsonl','{"x":1}',{mode:'jsonl'}),/数组/)
+  assert.throws(()=>convert('jsonl','true\u0000',{mode:'json'}),/空字节/)
+})
+
+test('JSONL 限制单次 UTF-8 输入与记录数量',()=>{
+  assert.throws(()=>convert('jsonl','"'+ '汉'.repeat(175000)+'"',{mode:'json'}),/512 KiB/)
+  assert.throws(()=>convert('jsonl','1\n'.repeat(10001),{mode:'json'}),/10000/)
+  assert.throws(()=>convert('jsonl','['+'1,'.repeat(10000)+'2]',{mode:'jsonl'}),/10000/)
+})

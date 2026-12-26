@@ -28,6 +28,7 @@ export function parseMetrics(row) {
   return {name,driver,total,used,free,util,power,limit,temperature,clock}
 }
 async function metrics() {
+  if(process.env.DESK_CPU_ONLY==='1') return null
   try {
     const {stdout} = await exec('nvidia-smi',['-i','0','--query-gpu='+fields,'--format=csv,noheader,nounits'],
       {windowsHide:true,timeout:3000,maxBuffer:4096})
@@ -95,6 +96,13 @@ export function createCompute() {
   const readEnv=cached(environment,5000)
   let running=null, closed=false
   const queue=[], history=[]
+  function record(job,state) {
+    const now=Date.now()
+    const started=job.start ?? now
+    history.unshift({id:job.id,device:job.device,at:started,ms:Math.max(0,now-started),
+      waitMs:Math.max(0,started-job.created),state})
+    if(history.length>20) history.pop()
+  }
   function next() {
     if (running || closed) return
     const job=queue.shift()
@@ -105,9 +113,7 @@ export function createCompute() {
     const waitMs=job.start-job.created
     job.child=execute(job,(status,out)=>{
       const ms=Date.now()-job.start
-      history.unshift({id:job.id,device:job.device,at:job.start,ms,waitMs,
-        state:job.cancelled?'cancelled':status===200?'done':'error'})
-      if(history.length>20) history.pop()
+      record(job,job.cancelled?'cancelled':status===200?'done':'error')
       running=null
       if (!job.cancelled) send(job.res,status,{...out,ms,waitMs})
       next()
@@ -123,8 +129,12 @@ export function createCompute() {
       if (req.method!=='GET') return fail(405,'只支持读取设备信息。')
       const [info,gpu]=await Promise.all([readEnv(),readGPU()])
       const active=running && {id:running.id,device:running.device,ms:Date.now()-running.start}
-      if (running?.token && running.token===req.headers['x-desk-job']) active.progress=running.progress
-      return send(res,200,{...info,ready:!!info.numpy,asr:!!(process.env.DESK_ASR_PORT && process.env.DESK_ASR_MODEL),gpu,
+      const token=req.headers['x-desk-job']
+      const position=token ? queue.findIndex(job=>job.token===token) : -1
+      const mine=position>=0 ? {state:'waiting',position:position+1,ms:Math.max(0,Date.now()-queue[position].created)}
+        : token && token===running?.token ? {state:'running',ms:active.ms} : null
+      if (mine?.state==='running') active.progress=running.progress
+      return send(res,200,{...info,mine,ready:!!info.numpy,asr:!!(process.env.DESK_ASR_PORT && process.env.DESK_ASR_MODEL),gpu,
         cpu:{...cpu,free:freemem(),total:totalmem()},at:Date.now(),active,waiting:queue.length,history})
     }
     if (req.url!=='/accelerator/run') return fail(404,'没有这个实验接口。')
@@ -134,7 +144,7 @@ export function createCompute() {
     if (Number(req.headers['content-length'])>bodyLimit) return fail(413,'请求超过 8 MiB。')
     const chunks=[]
     let bytes=0
-    for await (const chunk of req) {
+    for await (const chunk of req.iterator({destroyOnReturn:false})) {
       bytes+=chunk.length
       if (bytes>bodyLimit) return fail(413,'请求超过 8 MiB。')
       chunks.push(chunk)
@@ -151,6 +161,8 @@ export function createCompute() {
     if (res.destroyed || closed) return
     if (queue.length>=3) return fail(429,'实验队列已满，请稍后重试。')
     const token=req.headers['x-desk-job']
+    if(token && (running?.token===token || queue.some(job=>job.token===token)))
+      return fail(409,'任务编号已在使用，请勿重复提交。')
     const job={res,body,token,id:input.id,device:input.device,created:Date.now()}
     res.once('close',()=>{
       if (res.writableEnded) return
@@ -159,7 +171,10 @@ export function createCompute() {
         job.child.kill('SIGKILL')
       } else {
         const index=queue.indexOf(job)
-        if(index>=0) queue.splice(index,1)
+        if(index>=0) {
+          queue.splice(index,1)
+          record(job,'cancelled')
+        }
       }
     })
     queue.push(job)

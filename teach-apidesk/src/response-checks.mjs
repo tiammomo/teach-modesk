@@ -17,7 +17,7 @@ export function parsePayload({ binary, body }) {
   catch { return { error: '响应体不是有效的 JSON' } }
 }
 
-function atPath(value, path) {
+export function atPath(value, path) {
   if (!path.startsWith('/') || /~(?![01])/.test(path)) return { error: '路径以 / 开头，~ 请写成 ~0' }
   for (const segment of path.slice(1).split('/')) {
     const key = segment.replaceAll('~1', '/').replaceAll('~0', '~')

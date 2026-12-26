@@ -106,3 +106,40 @@ export function logMatches(rows, query, level) {
   }
   return result
 }
+
+// Expand the union of match windows without ever changing match counts,
+// keyboard indices or the set of lines eligible for copying.
+export function logContext(rows, matches, radius) {
+  if (!matches.length) return []
+  const distance = [1, 2, 5].includes(radius) ? radius : 0
+  const hits = new Map(matches.map((row, index) => [row.number, { ...row, matchIndex: index }]))
+  const result = []
+  const first = rows[0].number
+  let next = 0
+  for (const hit of matches) {
+    const center = hit.number - first
+    const start = Math.max(next, center - distance)
+    const end = Math.min(rows.length, center + distance + 1)
+    for (let i = start; i < end; i++) {
+      const row = rows[i]
+      const line = hits.get(row.number) ?? { ...row, matchIndex: -1, parts: [{ text: row.text }] }
+      const skipped = result.length && i === start && distance ? start - next : 0
+      result.push({ ...line, skipped })
+    }
+    next = end
+  }
+  return result
+}
+
+// Only append-only growth from the same origin preserves line identities.
+// Do not move a mark onto a reused fragment number after rotation or a
+// sliding tail window, or onto a line that was only partially written.
+export function retainBookmarks(bookmarks, previous, next) {
+  if (!bookmarks.size || previous.truncated || (previous.start ?? 0) !== next.start ||
+      !next.text.startsWith(previous.text)) return new Set()
+  const rows = logLines(next.text, true).rows
+  const prior = logLines(previous.text, previous.start != null).rows
+  const original = new Map(prior.map(row => [row.number, row.text]))
+  return new Set(rows.filter(row => bookmarks.has(row.number) && original.get(row.number) === row.text)
+    .map(row => row.number))
+}

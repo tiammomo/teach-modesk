@@ -76,3 +76,18 @@ test('DataDesk 使用内存库，限制查询写入和跨会话读取',async()=>
   assert.equal((await post('disconnect',{id})).status,200)
   assert.equal((await post('query',{id,sql})).status,410)
 })
+
+test('允许同源联查面板，主工作台和单独课堂页仍禁止嵌入',async()=>{
+  for (const path of ['/bench/?tools=api,data','/','/api/','/courses/']) {
+    const response=await fetch(app.origin+path)
+    assert.equal(response.status,200)
+    assert.match(response.headers.get('content-security-policy'),/frame-ancestors 'none'/)
+  }
+  for(const {id} of courses){
+    const response=await fetch(app.origin+'/panel/'+id+'/')
+    assert.equal(response.status,200)
+    assert.match(response.headers.get('content-security-policy'),/frame-ancestors 'self'/)
+  }
+  for(const path of ['/panel/api','/panel/modesk/','/panel/bench/','/panel/api/extra','/panel/api/secret.js'])
+    assert.equal((await fetch(app.origin+path)).status,404)
+})

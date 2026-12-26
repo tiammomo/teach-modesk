@@ -2,6 +2,7 @@ import * as React from 'react'
 import * as deskUI from '../packages/web/state'
 import {
   ArrowDownWideNarrow,
+  CalendarRange,
   ArrowUpNarrowWide,
   ChevronLeft,
   ChevronRight,
@@ -18,6 +19,8 @@ import {
   Upload,
   X,
 } from 'lucide-react'
+import TimeRange from './TimeRange'
+import { logBounds, overlaps, rangeTotals, span } from './timeRange.mjs'
 import Inspector from './Inspector.tsx'
 import { sampleLogs } from './demo.mjs'
 import {
@@ -47,6 +50,13 @@ export default deskUI.view('App', ($input, $send) => {
     traceId = deskUI.cell('')
   const scope = deskUI.handle(null),
     hovered = deskUI.handle(null)
+  const bounds = deskUI.derive(() => logBounds(rows.value))
+  const editingRange = deskUI.cell(false)
+  const preview = deskUI.handle(null)
+  const highlighted = deskUI.derive(() => preview.value || scope.value)
+  let anchor = null
+  let drag = null
+  let skipClick = false
   const newest = deskUI.cell(true)
   const page = deskUI.cell(1)
   const pageSize = 50
@@ -78,9 +88,14 @@ export default deskUI.view('App', ($input, $send) => {
       traceId: traceId.value,
     }),
   )
+  // Keep the full histogram visible for context, but show the legend counts
+  // for the selected time range before applying the level filter.
+  const within = deskUI.derive(() =>
+    scope.value ? filterRows(available.value, { range: scope.value }) : available.value,
+  )
   const counts = deskUI.derive(() => {
     const data = Object.fromEntries(LEVELS.map((level) => [level, 0]))
-    for (const row of available.value) data[row.level]++
+    for (const row of within.value) data[row.level]++
     return data
   })
   const filtered = deskUI.derive(() =>
@@ -91,7 +106,6 @@ export default deskUI.view('App', ($input, $send) => {
   const bins = deskUI.derive(() => histogram(filtered.value))
   const undated = deskUI.derive(() => filtered.value.length - bins.value.reduce((n, bin) => n + bin.count, 0))
   const max = deskUI.derive(() => Math.max(1, ...bins.value.map((bin) => bin.count)))
-  const selected = deskUI.derive(() => hovered.value || scope.value)
   const axis = deskUI.derive(() => {
     const values = bins.value
     if (!values.length) return []
@@ -116,6 +130,11 @@ export default deskUI.view('App', ($input, $send) => {
       newest.value,
     ),
   )
+  const selected = deskUI.derive(() => {
+    if (preview.value) return { ...preview.value, count: rangeTotals(filtered.value, preview.value).total }
+    if (hovered.value) return hovered.value
+    return scope.value ? { ...scope.value, count: matches.value.length } : null
+  })
   const pages = deskUI.derive(() => Math.max(1, Math.ceil(matches.value.length / pageSize)))
   const slice = deskUI.derive(() => matches.value.slice((page.value - 1) * pageSize, page.value * pageSize))
   const chain = deskUI.derive(() => {
@@ -137,8 +156,10 @@ export default deskUI.view('App', ($input, $send) => {
   deskUI.track(
     [query, service, traceId, level, rows],
     () => {
-      scope.value = null
-      hovered.value = null
+      // A search or level change must not silently broaden the time window.
+      anchor = null
+      drag = null
+      hovered.value = preview.value = null
     },
     {
       flush: 'sync',
@@ -157,18 +178,58 @@ export default deskUI.view('App', ($input, $send) => {
   })
   function interval(bin) {
     const start = dateTime(bin.start),
-      end = dateTime(bin.end)
+      end = dateTime(bin.end - 1)
     if (bin.end - bin.start === 1) return start
     const last = start.slice(0, 10) === end.slice(0, 10) ? end.slice(11) : end
     return start.replace(/\.000$/, '') + ' – ' + last.replace(/\.000$/, '')
   }
+  function setTimeRange(range) {
+    scope.value = range
+    anchor = null
+    hovered.value = preview.value = null
+  }
+  function selectBin(bin, extend) {
+    if (extend && anchor) scope.value = span(anchor, bin)
+    else {
+      const clear = scope.value?.start === bin.start && scope.value?.end === bin.end
+      anchor = scope.value = clear ? null : bin
+    }
+    hovered.value = null
+  }
+  function startSelection(event, bin) {
+    skipClick = false
+    if (event.button !== 0 || !event.isPrimary) return
+    drag = { bin, x: event.clientX, id: event.pointerId }
+    event.currentTarget.setPointerCapture(event.pointerId)
+  }
+  function updateSelection(event) {
+    if (drag?.id !== event.pointerId || (Math.abs(event.clientX - drag.x) < 4 && !preview.value)) return
+    const rect = event.currentTarget.parentElement.getBoundingClientRect()
+    const i = Math.floor(((event.clientX - rect.left) * bins.value.length) / rect.width)
+    const bin = bins.value[Math.max(0, Math.min(i, bins.value.length - 1))]
+    const next = span(drag.bin, bin)
+    if (preview.value?.start !== next.start || preview.value?.end !== next.end) preview.value = next
+  }
+  function finishSelection(event) {
+    if (drag?.id !== event.pointerId) return
+    updateSelection(event)
+    if (preview.value) {
+      anchor = drag.bin
+      scope.value = preview.value
+      preview.value = hovered.value = null
+      skipClick = true
+    }
+    drag = null
+  }
   function moveFocus(e, step) {
     const buttons = [...e.currentTarget.parentElement.querySelectorAll('button:not(:disabled)')]
-    buttons[buttons.indexOf(e.currentTarget) + step]?.focus()
+    const target = buttons[buttons.indexOf(e.currentTarget) + step]
+    target?.focus()
+    return target
   }
   function resetFilters() {
     service.value = level.value = traceId.value = query.value = ''
-    scope.value = hovered.value = null
+    setTimeRange(null)
   }
   function focusTrace(id) {
     resetFilters()
@@ -403,6 +464,17 @@ export default deskUI.view('App', ($input, $send) => {
             </button>
           </div>
         </div>
+        {editingRange.value && bounds.value ? (
+          <TimeRange
+            rows={filtered.value}
+            bounds={bounds.value}
+            value={scope.value}
+            onChange={setTimeRange}
+            onClose={() => {
+              editingRange.value = false
+            }}
+          />
+        ) : null}
         <div data-ui-fc4a695f={''} className={'layout'}>
           <section data-ui-fc4a695f={''} aria-label={'日志列表'} className={'stream'}>
             <section data-ui-fc4a695f={''} aria-label={'日志分布'} className={'chart'}>
@@ -416,6 +488,24 @@ export default deskUI.view('App', ($input, $send) => {
                   </small>
                 ) : null}
                 <span data-ui-fc4a695f={''} className={'spacer'} />
+                <button
+                  data-ui-fc4a695f=""
+                  className="link log-time-trigger"
+                  aria-label="时间范围"
+                  title={
+                    bounds.value
+                      ? '自定义时间范围，也可在图中拖选或按住 Shift 点击'
+                      : '当前日志没有可识别的时间'
+                  }
+                  disabled={!bounds.value}
+                  aria-haspopup="dialog"
+                  onClick={() => {
+                    editingRange.value = true
+                  }}
+                >
+                  <CalendarRange size={15} />
+                  <span>时间范围</span>
+                </button>
                 {demo.value ? (
                   <button data-ui-fc4a695f={''} onClick={exercise} className={'link'}>
                     <deskUI.Dynamic
@@ -436,7 +526,7 @@ export default deskUI.view('App', ($input, $send) => {
                   }}
                 >
                   {'全部 '}
-                  <b data-ui-fc4a695f={''}>{deskUI.text(available.value.length)}</b>
+                  <b data-ui-fc4a695f={''}>{deskUI.text(within.value.length)}</b>
                 </button>
                 {deskUI.entries(LEVELS).map(([kind], $index0) => (
                   <React.Fragment key={kind}>
@@ -471,11 +561,19 @@ export default deskUI.view('App', ($input, $send) => {
                         key={bin.start}
                         type={'button'}
                         aria-label={interval(bin) + '，' + bin.count + ' 条日志'}
-                        aria-pressed={scope.value === bin}
+                        aria-pressed={overlaps(highlighted.value, bin)}
+                        data-index={i}
+                        title="拖动选取时段，或用 Shift + 方向键扩选"
+                        onPointerDown={(event) => startSelection(event, bin)}
+                        onPointerMove={updateSelection}
+                        onPointerUp={finishSelection}
+                        onLostPointerCapture={() => {
+                          drag = preview.value = null
+                        }}
                         tabIndex={i === 0 ? 0 : -1}
                         disabled={!bin.count}
                         className={deskUI.classes({
-                          dim: scope.value && scope.value !== bin,
+                          dim: highlighted.value && !overlaps(highlighted.value, bin),
                         })}
                         onMouseEnter={($event: any) => {
                           hovered.value = bin
@@ -487,17 +585,22 @@ export default deskUI.view('App', ($input, $send) => {
                           hovered.value = null
                         }}
                         onKeyDown={($event: any) => {
-                          if ($event.key === 'ArrowLeft') {
-                            $event.preventDefault()
-                            moveFocus($event, -1)
+                          if ($event.key === 'Escape') {
+                            drag = null
+                            setTimeRange(null)
                           }
-                          if ($event.key === 'ArrowRight') {
+                          if (['ArrowLeft', 'ArrowRight'].includes($event.key)) {
                             $event.preventDefault()
-                            moveFocus($event, 1)
+                            const target = moveFocus($event, $event.key === 'ArrowLeft' ? -1 : 1)
+                            if ($event.shiftKey && target) {
+                              if (!anchor) anchor = bin
+                              selectBin(bins.value[Number(target.dataset.index)], true)
+                            }
                           }
                         }}
-                        onClick={($event: any) => {
-                          scope.value = scope.value === bin ? null : bin
+                        onClick={(event) => {
+                          if (!skipClick || event.detail === 0) selectBin(bin, event.shiftKey)
+                          skipClick = false
                         }}
                       >
                         {deskUI.entries(LEVELS).map(([kind], $index2) => (
@@ -611,10 +714,14 @@ export default deskUI.view('App', ($input, $send) => {
                     data-ui-fc4a695f={''}
                     className={'tag'}
                     onClick={($event: any) => {
-                      scope.value = null
+                      setTimeRange(null)
                     }}
+                    aria-label="清除时间范围"
+                    title={interval(scope.value)}
                   >
-                    {deskUI.text(interval(scope.value))}
+                    <span className="cut" data-ui-fc4a695f="">
+                      {interval(scope.value)}
+                    </span>
                     <X data-ui-fc4a695f={''} size={14} />
                   </button>
                 ) : null}

@@ -22,6 +22,7 @@ import {
   Check,
   Cloud,
   ArrowLeft,
+  Pin,
 } from 'lucide-react'
 import Shell from '../../packages/dev/Shell.tsx'
 import RecentRepositories from './RecentRepositories.tsx'
@@ -29,7 +30,8 @@ import Changes from './Changes.tsx'
 import ConflictLab from './ConflictLab.tsx'
 import Compare from './Compare.tsx'
 import { demoOverview, demoStage } from './demo.mjs'
-import { graph } from './history.mjs'
+import { graph, emptyFilters, filterCommits } from './history.mjs'
+import HistoryFilter, { describeFilters } from './HistoryFilter'
 import { api, closeSidebar, notify } from '../../packages/shared/client'
 import './App.module-view.css'
 
@@ -145,8 +147,13 @@ export default deskUI.view('App', ($input, $send) => {
   const graphWidth = deskUI.derive(() =>
     Math.min(150, Math.max(60, 20 + 15 * Math.max(0, ...history.value.map((c) => c.lanes)))),
   )
+  const conditions = deskUI.handle(emptyFilters)
+  const summary = deskUI.derive(() => describeFilters(conditions.value))
+  const filtering = deskUI.derive(() => !!(search.value.trim() || summary.value))
+  const baseline = deskUI.cell('')
+  const pinned = deskUI.derive(() => history.value.find(c => c.hash === baseline.value))
   const visible = deskUI.derive(() =>
-    history.value.filter((c) => includes([c.author, c.subject, c.hash].join(' '), search.value)),
+    filterCommits(history.value, data.value.refs, search.value, conditions.value),
   )
   const current = deskUI.derive(
     () => visible.value.find((c) => c.hash === selected.value) || visible.value[0],
@@ -171,9 +178,17 @@ export default deskUI.view('App', ($input, $send) => {
   deskUI.track(panel, () => {
     filter.value = ''
   })
-  deskUI.track(search, () => {
+  deskUI.track([search, conditions], () => {
     if (timeline.value) timeline.value.scrollTop = 0
   })
+  function compareSelected() {
+    if (!pinned.value || !current.value || current.value.hash === baseline.value) return
+    // Keep the exact commits even if a named branch moves before the comparison reopens.
+    const side = hash => ({ hash, name: hash })
+    selected.value = current.value.hash
+    comparePair.value = { left: side(baseline.value), right: side(current.value.hash) }
+    mode.value = 'compare'
+  }
   function toggle(type) {
     if (collapsed.value.has(type)) collapsed.value.delete(type)
     else collapsed.value.add(type)
@@ -307,6 +322,8 @@ export default deskUI.view('App', ($input, $send) => {
       refId.value = activeRef
       comparePair.value = saved?.pair || null
       selected.value = available ? previous : result.commits[0]?.hash
+      if (!keep || !pinned.value || (saved?.ref && !activeRef)) baseline.value = ''
+      if (!keep || (saved?.ref && !activeRef)) conditions.value = emptyFilters
       if (!keep) {
         mode.value = saved?.mode || 'history'
         panel.value = fromList ? 'repos' : 'refs'
@@ -671,7 +688,7 @@ export default deskUI.view('App', ($input, $send) => {
               </strong>
               <span data-ui-2ffc32c5={''} className={'optional muted'}>
                 {deskUI.text(visible.value.length)}
-                {deskUI.text(data.value.more ? '+' : '')}
+                {deskUI.text(data.value.more && !filtering.value ? '+' : '')}
                 {' 条'}
               </span>
               <span data-ui-2ffc32c5={''} className={'spacer'} />
@@ -698,10 +715,49 @@ export default deskUI.view('App', ($input, $send) => {
                   </button>
                 ) : null}
               </label>
+              <HistoryFilter
+                key={refreshId.value}
+                filters={conditions.value}
+                query={search.value}
+                commits={data.value.commits}
+                refs={data.value.refs}
+                more={data.value.more}
+                onApply={filters => { conditions.value = filters }}
+              />
+              <button type="button" className="btn sm history-tool" title="将选中提交设为比较基准"
+                aria-label="设为比较基准" disabled={!current.value || current.value.hash === baseline.value}
+                onClick={() => { baseline.value = current.value.hash }}>
+                <Pin size={14} /><span>设为基准</span>
+              </button>
             </div>
+            {filtering.value && (
+              <div className="history-summary">
+                <span role="status">{visible.value.length} / {history.value.length} 条{data.value.more && '已加载'}</span>
+                <span className="truncate" title={summary.value}>{summary.value}</span>
+                <button type="button" onClick={() => {
+                  search.value = ''
+                  conditions.value = emptyFilters
+                }}><X size={13} />清空筛选</button>
+              </div>
+            )}
+            {pinned.value && (
+              <div className="history-baseline">
+                <Pin size={14} />
+                <span>基准 <code>{baseline.value.slice(0,8)}</code></span>
+                <span className="truncate" title={pinned.value.subject}>{pinned.value.subject}</span>
+                <button type="button" className="btn sm" aria-label="比较选中提交"
+                  title="选择另一条提交与基准比较" onClick={compareSelected}
+                  disabled={!current.value || current.value.hash === baseline.value}>
+                  <GitCompareArrows size={14} />
+                  {!current.value || current.value.hash === baseline.value ? '请选择另一条' : '比较 ' + current.value.hash.slice(0,8)}
+                </button>
+                <button type="button" className="icon-btn" aria-label="移除比较基准" title="移除比较基准"
+                  onClick={() => { baseline.value = '' }}><X size={15} /></button>
+              </div>
+            )}
             {!visible.value.length ? (
               <div data-ui-2ffc32c5={''} className={'empty'}>
-                {deskUI.text(search.value ? '没有匹配的提交' : '仓库暂无提交')}
+                {deskUI.text(filtering.value ? '没有匹配的提交' : '仓库暂无提交')}
               </div>
             ) : (
               <React.Fragment>
@@ -732,13 +788,13 @@ export default deskUI.view('App', ($input, $send) => {
                       key={item.hash}
                       title={item.subject + ' · ' + item.author + ' · ' + item.time}
                       aria-pressed={item.hash === current.value?.hash}
-                      className={'commit-row'}
+                      className={deskUI.classes('commit-row', { 'is-baseline': baseline.value === item.hash })}
                       onClick={($event: any) => {
                         selected.value = item.hash
                         comparePair.value = null
                       }}
                     >
-                      {!search.value.trim() && item.at < 9 ? (
+                      {!filtering.value && item.at < 9 ? (
                         <svg
                           data-ui-2ffc32c5={''}
                           aria-hidden={'true'}

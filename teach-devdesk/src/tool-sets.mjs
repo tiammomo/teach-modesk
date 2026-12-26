@@ -3,7 +3,7 @@ import { tools } from './catalog.js'
 const allowed = new Set(tools.map(t=>t.id))
 export const builtins = [
   { name:'接口联调', tabs:['json','tree','types','link','time'], active:'tree' },
-  { name:'表格清洗', tabs:['sheet','csv','mock','sql'], active:'sheet' },
+  { name:'表格清洗', tabs:['sheet','csv','jsonl','mock','sql'], active:'sheet' },
   { name:'配置排查', tabs:['config','diff','regex','cron'], active:'config' },
   { name:'文档整理', tabs:['markdown','stats','lines','image'], active:'markdown' }
 ]

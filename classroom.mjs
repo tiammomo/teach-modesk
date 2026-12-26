@@ -10,7 +10,10 @@ import { startFrame } from './runtime/frame.mjs'
 import { tools, classroomTool } from './runtime/tools.mjs'
 
 const types = {js:'text/javascript',css:'text/css',svg:'image/svg+xml',woff2:'font/woff2',html:'text/html',png:'image/png',webp:'image/webp'}
-const pages = new Set(['/', '/index.html', '/courses', '/courses/', ...[...Object.keys(tools),'log','queue','cache','lan','gpu','vector','train','llm','vision','video','orbit'].flatMap(slug=>['/'+slug,'/'+slug+'/'])])
+const toolIds=[...Object.keys(tools),'log','queue','cache','lan','gpu','vector','train','llm','vision','video','orbit']
+const panels=new Set(toolIds.map(id=>'/panel/'+id+'/'))
+const pages = new Set(['/', '/index.html', '/courses', '/courses/', '/bench/', ...panels,
+  ...toolIds.flatMap(slug=>['/'+slug,'/'+slug+'/'])])
 const classroom = new URL('./dist/',import.meta.url)
 const frameDir = id => new URL('./teach-'+id+'desk/dist/',import.meta.url)
 const lan = new URL('./teach-landesk/web/',import.meta.url)
@@ -57,7 +60,7 @@ export async function startClassroom(port=4310, control=null) {
     res.setHeader('Cache-Control','no-store')
     res.setHeader('Content-Security-Policy',[
       "default-src 'self'","object-src 'none'","base-uri 'none'","form-action 'none'",
-      isLan?"frame-ancestors 'self'":"frame-ancestors 'none'",
+      (isLan||panels.has(path))?"frame-ancestors 'self'":"frame-ancestors 'none'",
       "frame-src 'self' "+Object.values(origins).join(' '),
       "style-src 'self' 'unsafe-inline'","img-src 'self' data: blob:","font-src 'self' data:","media-src 'self' blob: data:",
       isLan?"connect-src 'none'":"connect-src 'self'"

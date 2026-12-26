@@ -14,6 +14,7 @@ interface Status {
   ready: boolean
   cuda: boolean
   waiting: number
+  mine?: { state: 'waiting' | 'running'; position?: number; ms: number }
   gpu?: { name: string; used: number; total: number }
   active?: { id: Experiment; progress?: Progress }
 }
@@ -38,6 +39,7 @@ export function useLab(id: Experiment) {
     id,
     busy: false,
     progress: null as Progress | null,
+    stage: null as Status['mine'] | null,
     error: '',
     status: null as Status | null,
     device: 'cpu',
@@ -74,6 +76,7 @@ export function useLab(id: Experiment) {
           const data: Status = await response.json()
           const first = !lab.status || !lab.status.ready
           if (current && token === current && data.active?.progress) lab.progress = data.active.progress
+          if (current && token === current) lab.stage = data.mine ?? null
           lab.status = data
           lab.online = true
           if (!data.cuda) lab.device = 'cpu'
@@ -94,13 +97,14 @@ export function useLab(id: Experiment) {
       lab.error = ''
       lab.busy = true
       lab.progress = null
-      token = crypto.randomUUID()
-      const timer =
-        id === 'train'
-          ? setInterval(() => {
-              if (!document.hidden) lab.refresh()
-            }, 400)
-          : null
+      lab.stage = null
+      token = crypto.randomUUID?.() ?? Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-')
+      const timer = setInterval(
+        () => {
+          if (!document.hidden) lab.refresh()
+        },
+        id === 'train' ? 400 : 1100,
+      )
       controller = new AbortController()
       const { signal } = controller
       const device = lab.device
@@ -142,7 +146,15 @@ export function useLab(id: Experiment) {
         token = null
         controller = null
         lab.busy = false
-        if (!disposed) lab.refresh()
+        lab.stage = null
+        // A status request sent before the result may still contain the running job.
+        if (!disposed) {
+          if (loading)
+            void loading.then(() => {
+              if (!disposed && !lab.busy) lab.refresh()
+            })
+          else void lab.refresh()
+        }
       }
     },
   })

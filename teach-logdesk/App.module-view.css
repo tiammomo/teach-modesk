@@ -588,3 +588,26 @@ dialog[data-ui-fc4a695f]::backdrop {
     padding: 16px;
   }
 }
+.logdesk .bars[data-ui-fc4a695f] {
+  touch-action: pan-y;
+  user-select: none;
+}
+.logdesk .bars button[data-ui-fc4a695f]:enabled {
+  cursor: crosshair;
+}
+.logdesk .bars button[data-ui-fc4a695f]:focus-visible {
+  outline-offset: -1px;
+}
+.logdesk .chart-label[data-ui-fc4a695f] {
+  text-align: center;
+  height: auto;
+  min-height: 22px;
+  flex-wrap: wrap;
+}
+.logdesk .log-time-trigger[data-ui-fc4a695f] {
+  min-height: 26px;
+}
+@container (max-width: 380px) {
+  .log-time-trigger span {display:none}
+  .logdesk .bar-head[data-ui-fc4a695f] {gap:5px}
+}

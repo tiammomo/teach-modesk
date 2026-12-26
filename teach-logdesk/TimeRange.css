@@ -1,0 +1,134 @@
+.log-period {
+  width: min(494px, 94vw);
+  max-height: 90dvh;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  box-shadow: 0 20px 72px #10182e40;
+  padding: 20px;
+  border-radius: 14px;
+}
+.log-period::backdrop {
+  background: #10182e66;
+}
+.log-period header,
+.log-period footer,
+.log-period-presets,
+.log-period-totals {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.log-period header > svg,
+.log-period footer button:first-child {
+  color: var(--accent);
+}
+.log-period h2 {
+  font-size: 16px;
+}
+.log-period p,
+.log-period small {
+  font-size: 12px;
+  color: var(--muted);
+}
+.log-period p {
+  margin: 12px 0;
+}
+.log-period p[role='alert'] {
+  color: var(--red);
+}
+.log-period button {
+  border-radius: 7px;
+  border: 1px solid var(--line);
+  min-height: 32px;
+  font-size: 12px;
+  font-weight: 550;
+  padding: 4px 10px;
+}
+.log-period button:enabled:hover {
+  background: var(--soft);
+}
+.log-period header button {
+  margin-left: auto;
+  border: none;
+  padding: 4px;
+  width: 32px;
+  color: var(--muted);
+}
+.log-period footer {
+  margin-top: 16px;
+  gap: 6px;
+}
+.log-period footer button:first-child {
+  margin-right: auto;
+  border: none;
+}
+.log-period footer button[type='submit'] {
+  background: var(--brand);
+  color: white;
+  padding-inline: 16px;
+}
+.log-period-fields {
+  display: grid;
+  gap: 10px;
+  margin: 15px 0;
+}
+.log-period-fields label {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 14px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.log-period input {
+  width: 100%;
+  padding: 6px 9px;
+  min-height: 36px;
+  color: var(--text);
+  border-radius: 7px;
+  border: 1px solid var(--line);
+  font: 12px/1.5 var(--mono);
+}
+.log-period input:focus {
+  outline: 2px solid var(--accent);
+}
+.log-period-totals {
+  background: var(--panel);
+  border-radius: 8px;
+  padding: 10px 12px;
+  font-size: 12px;
+  color: var(--muted);
+  justify-content: space-between;
+}
+.log-period-totals b {
+  font: 600 15px var(--mono);
+  color: var(--accent);
+}
+.log-period-totals span:nth-child(2) b {
+  color: var(--red);
+}
+.log-period-totals span:last-child b {
+  color: var(--orange);
+}
+@media (max-width: 440px) {
+  .log-period {
+    padding: 14px;
+  }
+  .log-period-fields label {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 4px;
+  }
+  .log-period input {
+    font-size: 11px;
+    padding-inline: 5px;
+  }
+  .log-period button {
+    padding-inline: 8px;
+  }
+  .log-period-totals {
+    padding: 8px;
+    gap: 5px;
+  }
+}

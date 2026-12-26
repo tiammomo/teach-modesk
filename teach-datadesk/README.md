@@ -10,9 +10,11 @@
 
 ![DataDesk 桌面工作区](docs/workspace.png)
 
-**网页端**　[表关系图](docs/relations.png) · [数据查看器](docs/viewer.png) · [执行计划与列统计](docs/plan.png) · [内容对比](docs/compare.png) · [示例订单联查](docs/order.png)
+**网页端**　[组合条件](docs/conditions.png) · [表关系图](docs/relations.png) · [数据查看器](docs/viewer.png) · [执行计划与列统计](docs/plan.png) · [内容对比](docs/compare.png) · [示例订单联查](docs/order.png)
 
 打开「订单明细.sql」的「关系图」。点选从 orders 指向 customers 的连线，核对两端高亮字段。点击「生成 JOIN 草稿」会在新页签中打开 SQL，确认后再运行。复合外键会生成多项连接条件。
+
+在查询结果里打开「按列筛选 → 组合条件」。为 `amount` 设置 200 至 600 的数值区间，为 `status` 设置「不包含 已退款」。切换全部或任意条件，核对匹配行数后应用，后续统计、对比和导出使用同一批结果。
 
 先切到查询结果，再点「查看」和「取当前内容」，可检查已读取结果中通过筛选的行和可见列。没有展示结果时取用当前 SQL。查看器支持搜索、排序、隐藏列和导出，也可以将筛选结果放入「对比」。
 

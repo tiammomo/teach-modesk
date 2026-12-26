@@ -62,3 +62,27 @@ export function download(text,name) {
   a.click()
   setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
+
+export const emptyFilters = Object.freeze({
+  author: '', kind: '', ref: '', from: '', until: ''
+})
+
+export function invalidRange({ from, until }) {
+  return !!(from && until && from > until)
+}
+
+// Git supplies the author's ISO timestamp. Compare its written calendar day
+// without silently moving a late-night commit into the browser's time zone.
+export function filterCommits(commits, refs, query, filters) {
+  if (invalidRange(filters)) return []
+  const term = query.trim().toLowerCase()
+  const tips = filters.ref && new Set(refs.filter(ref => ref.type === filters.ref).map(ref => ref.hash))
+  return commits.filter(commit => {
+    if (filters.author && filters.author !== commit.author) return false
+    if (filters.kind && (filters.kind === 'merge') !== (commit.parents.length > 1)) return false
+    if (tips && !tips.has(commit.hash)) return false
+    const day = commit.time.slice(0, 10)
+    if ((filters.from && day < filters.from) || (filters.until && day > filters.until)) return false
+    return !term || [commit.author, commit.subject, commit.hash].join(' ').toLowerCase().includes(term)
+  })
+}

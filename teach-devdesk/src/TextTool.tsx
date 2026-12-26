@@ -40,6 +40,7 @@ export default deskUI.view('TextTool', ($input, $send) => {
     upper: id === 'sql',
     compact: false,
     trim: false,
+    skipEmpty: true,
   })
   const wrap = deskUI.cell(true)
   const inputFile = deskUI.cell(null)
@@ -51,18 +52,18 @@ export default deskUI.view('TextTool', ($input, $send) => {
     if (['json', 'sql', 'xml'].includes(id)) return id
     if (id === 'markdown') return 'md'
     if (id === 'config') return settings.from
-    if (id === 'csv') return settings.mode === 'json' ? 'csv' : 'json'
+    if (id === 'csv' || id === 'jsonl') return settings.mode === 'json' ? id : 'json'
     return 'txt'
   })
   const resultType = deskUI.derive(() => {
     if (id === 'config') return settings.to
-    if (id === 'csv') return settings.mode
+    if (id === 'csv' || id === 'jsonl') return settings.mode
     if (id === 'diff') return 'diff'
     if (id === 'markdown') return 'html'
     return inputType.value
   })
   const success = deskUI.derive(() => !busy.value && typeof result.value.text === 'string')
-  const reversible = ['config', 'csv', 'base64', 'url'].includes(id)
+  const reversible = ['config', 'csv', 'jsonl', 'base64', 'url'].includes(id)
   const total = (s) => {
     const bytes = new TextEncoder().encode(s).length
     return (
@@ -140,6 +141,7 @@ export default deskUI.view('TextTool', ($input, $send) => {
     settings.mode = Object.keys(tool.modes || {})[0]
     settings.from = 'toml'
     settings.to = 'json'
+    settings.skipEmpty = true
     settings.source = tool.sample
     settings.target = tool.target || ''
   }
@@ -150,6 +152,8 @@ export default deskUI.view('TextTool', ($input, $send) => {
         : String(settings.mode === 'sec' ? Math.floor(Date.now() / 1000) : Date.now())
   }
   function reverse() {
+    if (new TextEncoder().encode(result.value.text).length > 512 * 1024)
+      return notify('结果超过输入上限 512 KiB，请下载后分段处理。', 'info')
     settings.source = result.value.text
     if (id === 'config') {
       const before = settings.from
@@ -214,6 +218,10 @@ export default deskUI.view('TextTool', ($input, $send) => {
       if (id === 'config') {
         const format = file.name.split('.').pop().toLowerCase()
         if (formats.includes(format) || format === 'yml') settings.from = format === 'yml' ? 'yaml' : format
+      }
+      if (id === 'jsonl') {
+        if (/\.json$/i.test(file.name)) settings.mode = 'jsonl'
+        if (/\.(jsonl|ndjson)$/i.test(file.name)) settings.mode = 'json'
       }
       settings[field] = text.replace(/\r\n?/g, '\n')
     } catch {
@@ -347,6 +355,16 @@ export default deskUI.view('TextTool', ($input, $send) => {
                   <option value={'tab'}>{'Tab'}</option>
                 </select>
               ) : null}
+              {id === 'jsonl' && settings.mode === 'json' && (
+                <label>
+                  <input
+                    type="checkbox"
+                    checked={settings.skipEmpty}
+                    onChange={event => { settings.skipEmpty = event.target.checked }}
+                  />
+                  忽略空行
+                </label>
+              )}
               {id === 'sql' ? (
                 <label>
                   <input
@@ -519,7 +537,7 @@ export default deskUI.view('TextTool', ($input, $send) => {
               {reversible ? (
                 <button
                   onClick={reverse}
-                  disabled={!success.value}
+                  disabled={!success.value || !result.value.text}
                   title={'用结果反向转换'}
                   className={'btn sm ghost'}
                 >

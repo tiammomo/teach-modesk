@@ -15,10 +15,14 @@ export default deskUI.view('Compare', ($input, $send) => {
   const options = deskUI.derive(() => {
     const names = new Map()
     for (const item of props.data.refs) names.set(item.name, (names.get(item.name) || 0) + 1)
+    // A ref named like a full object ID must not shadow a pinned history snapshot.
+    const commits = new Set(props.data.commits.map(c => c.hash))
     return [
       ...props.data.refs.map((r) => ({
         id: r.id,
-        name: names.get(r.name) > 1 ? r.id : r.name,
+        name: names.get(r.name) > 1 || commits.has(r.name) || /^(?:[0-9a-f]{40}|[0-9a-f]{64})$/.test(r.name)
+          ? r.id
+          : r.name,
         hash: r.hash,
         hint: r.hash.slice(0, 8),
       })),

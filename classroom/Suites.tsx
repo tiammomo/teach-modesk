@@ -3,6 +3,9 @@ import { observer } from 'mobx-react-lite'
 import * as Tooltip from '@radix-ui/react-tooltip'
 import {
   ArrowRight,
+  Columns2,
+  History,
+  ListFilter,
   BookOpen,
   Box,
   Blocks,
@@ -36,8 +39,11 @@ import {
   exportSuite,
 } from './suites.mjs'
 import { localHints, useLocalServices, type LocalService, type Operation } from './suite-runtime'
-import { ComputeStatus, ServiceControls, ServiceDialog } from './SuiteConnections'
+import ComputeStatus from './ComputeStatus'
+import { ServiceControls, ServiceDialog, StopSelection } from './SuiteConnections'
 import SuiteEditor, { exportFile, type Personal, type Suite } from './SuiteEditor'
+import BenchPicker from './BenchPicker'
+import { benchLink } from './bench.mjs'
 import Symbol from './Symbol'
 import './suites.css'
 
@@ -59,7 +65,13 @@ function Stack() {
     <svg viewBox="0 0 360 200" className="md-plates" aria-hidden="true">
       <defs>
         <pattern id="mesh" width="48" height="24" patternUnits="userSpaceOnUse">
-          <path d="M0 0L48 24M0 24L48 0" fill="none" stroke="#B9ECE0" strokeOpacity=".17" strokeWidth=".7" />
+          <path
+            d="M0 0L48 24M0 24L48 0"
+            fill="none"
+            stroke="#B9ECE0"
+            strokeOpacity=".17"
+            strokeWidth=".7"
+          />
         </pattern>
         <linearGradient id="plate" x2="1" y2="1">
           <stop stopColor="#d0fa9f" />
@@ -105,7 +117,7 @@ function Stack() {
 }
 const tabs = { start: Blocks, systems: Box, compute: Cpu, all: LayoutGrid }
 type Progress = { stars: string[]; recent: string[]; done: string[]; theme: string; track: string }
-interface Props {
+export interface SuiteProps {
   progress: Progress
   theme: 'light' | 'dark'
   onToggle: () => void
@@ -120,13 +132,16 @@ function initialSelection() {
   return { current, mine: state.mine as Personal[] }
 }
 
-export default observer(function Suites({ progress, theme, onToggle, onNotice, onUpdate }: Props) {
+export default observer(function Suites({ progress, theme, onToggle, onNotice, onUpdate }: SuiteProps) {
   const [selection, save] = useState(initialSelection)
   const [memory, limited] = useState(false)
   const [draft, edit] = useState<Personal | null>(null)
   const [query, search] = useState('')
+  const [bench, pick] = useState<string[] | null>(null)
+  const [filter, setFilter] = useState('')
   const [local, switchLocal] = useState(false)
   const [request, ask] = useState<{ action: Operation; service: LocalService } | null>(null)
+  const [batch, chooseBatch] = useState<LocalService[] | null>(null)
   const { status, refresh, loading, failed } = useLocalServices()
   const input = useRef<HTMLInputElement>(null)
   const lastClassroom = useRef('start')
@@ -136,12 +151,25 @@ export default observer(function Suites({ progress, theme, onToggle, onNotice, o
   const user = current.startsWith('user-')
   const compute = current === 'compute'
   const developing = local && !!status
+  const running = status?.services.filter((s) => s.state === 'ready') || []
   const q = query.trim()
   const candidates = developing ? status.services.map((s) => s.id) : allTools.list
-  const visible = q ? searchTools(q, candidates) : developing ? candidates : group.list
+  const selectionList = q ? searchTools(q, candidates) : developing ? candidates : group.list
+  const visible =
+    filter === 'stars'
+      ? progress.stars.filter((id) => selectionList.includes(id))
+      : filter === 'recent'
+        ? progress.recent.filter((id) => selectionList.includes(id))
+        : filter === 'todo'
+          ? selectionList.filter((id) => !progress.done.includes(id))
+          : filter === 'ready'
+            ? status?.services
+                .filter((s) => s.state === 'ready' && selectionList.includes(s.id))
+                .map((s) => s.id) || []
+            : selectionList
   const services = new Map<string, LocalService>(status?.services.map((s) => [s.id, s]))
-  const minutes = visible.reduce((s, id) => s + byId[id].minutes, 0)
-  const completed = visible.filter((id) => progress.done.includes(id)).length
+  const minutes = selectionList.reduce((s, id) => s + byId[id].minutes, 0)
+  const completed = selectionList.filter((id) => progress.done.includes(id)).length
   useEffect(() => {
     if (!compute) lastClassroom.current = current
   }, [compute, current])
@@ -178,9 +206,23 @@ export default observer(function Suites({ progress, theme, onToggle, onNotice, o
   useEffect(() => {
     if (!status) {
       ask(null)
+      chooseBatch(null)
       switchLocal(false)
+      if (filter === 'ready') setFilter('')
     }
   }, [status])
+  useEffect(() => {
+    if (!developing || request || batch || loading) return
+    const check = () => {
+      if (!document.hidden) void refresh()
+    }
+    document.addEventListener('visibilitychange', check)
+    const timer = setTimeout(check, 10000)
+    return () => {
+      clearTimeout(timer)
+      document.removeEventListener('visibilitychange', check)
+    }
+  }, [developing, request, batch, loading, refresh])
   function change(id: string, items = mine) {
     const next = { current: id, mine: items }
     save(next)
@@ -192,10 +234,12 @@ export default observer(function Suites({ progress, theme, onToggle, onNotice, o
     }
     switchLocal(false)
     search('')
+    setFilter('')
     if (location.search) history.replaceState(null, '', '/')
     window.scrollTo(0, 0)
   }
   function connect() {
+    setFilter('')
     switchLocal(true)
     search('')
     void refresh()
@@ -228,6 +272,7 @@ export default observer(function Suites({ progress, theme, onToggle, onNotice, o
   }
   function finish(message?: string) {
     ask(null)
+    chooseBatch(null)
     if (message) onNotice(message)
     void refresh()
   }
@@ -366,12 +411,12 @@ export default observer(function Suites({ progress, theme, onToggle, onNotice, o
                 </p>
                 <div className="md-note">
                   <Layers size={15} />
-                  {visible.length} 个工具
+                  {selectionList.length} 个工具
                   {developing ? (
                     <>
                       <i />
                       <CheckCircle2 size={15} />
-                      {status.services.filter((s) => s.state === 'ready').length} 个运行中
+                      {running.length} 个运行中
                     </>
                   ) : (
                     <>
@@ -380,7 +425,7 @@ export default observer(function Suites({ progress, theme, onToggle, onNotice, o
                       练习约 {minutes} 分钟
                       <i />
                       <CheckCircle2 size={15} />
-                      完成 {completed}/{visible.length}
+                      完成 {completed}/{selectionList.length}
                     </>
                   )}
                 </div>
@@ -404,6 +449,44 @@ export default observer(function Suites({ progress, theme, onToggle, onNotice, o
               </a>
             )}
           </section>
+          <div className="md-options">
+            <div role="group" aria-label="筛选工作台">
+              {(developing
+                ? [
+                    ['', '全部'],
+                    ['ready', '运行中'],
+                  ]
+                : [
+                    ['', '全部'],
+                    ['stars', '已收藏'],
+                    ['recent', '最近使用'],
+                    ['todo', '待练习'],
+                  ]
+              ).map(([key, title]) => (
+                <button key={key} aria-pressed={filter === key} onClick={() => setFilter(key)}>
+                  {key === 'stars' ? (
+                    <Star size={14} />
+                  ) : key === 'recent' ? (
+                    <History size={14} />
+                  ) : key === 'todo' ? (
+                    <ListFilter size={14} />
+                  ) : null}
+                  {title}
+                </button>
+              ))}
+            </div>
+            {developing && running.length > 0 && (
+              <button className="md-light" disabled={loading} onClick={() => chooseBatch(running)}>
+                选择要停止的服务
+              </button>
+            )}
+            {!developing && (
+              <button className="md-light" onClick={() => pick(visible.slice(0, 2))}>
+                <Columns2 size={16} />
+                并排联查
+              </button>
+            )}
+          </div>
           <div className="md-grid">
             {visible.map((id) => {
               const t = byId[id]
@@ -463,11 +546,27 @@ export default observer(function Suites({ progress, theme, onToggle, onNotice, o
           </div>
           {!visible.length && (
             <p className="md-empty" role="status">
-              没有匹配的工具。试试 API、SQL 或 SSH。
+              {filter ? (
+                <>
+                  当前筛选没有匹配项。
+                  <button className="md-light" onClick={() => setFilter('')}>
+                    清除筛选
+                  </button>
+                </>
+              ) : (
+                '没有匹配的工具。试试 API、SQL 或 SSH。'
+              )}
             </p>
           )}
         </main>
       </div>
+      {bench && (
+        <BenchPicker
+          initial={bench}
+          close={() => pick(null)}
+          apply={(list) => location.assign(benchLink(list))}
+        />
+      )}
       {draft && (
         <SuiteEditor
           initial={draft}
@@ -478,6 +577,9 @@ export default observer(function Suites({ progress, theme, onToggle, onNotice, o
             edit(null)
           }}
         />
+      )}
+      {batch && status && (
+        <StopSelection services={batch} status={status} close={() => chooseBatch(null)} finish={finish} />
       )}
       {request && status && (
         <ServiceDialog {...request} status={status} close={() => ask(null)} finish={finish} />

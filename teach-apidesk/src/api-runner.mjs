@@ -1,3 +1,4 @@
+import { linkIssue, transfers } from './api-links.mjs'
 import { compile, methods, sensitiveName } from './api-model.mjs'
 import { createChecks, evaluateChecks, parsePayload } from './response-checks.mjs'
 
@@ -163,15 +164,28 @@ export function planRun(entries, variables, origin) {
     if (results[i].state === 'running') controller.abort()
     else results[i].state = 'skipped'
   }
-  async function run(send, { allowExternal, allowWrite, stopOnFailure = true, update = () => {} } = {}) {
+  const validateLinks = links => linkIssue(queue, links)
+  async function run(send, { allowExternal, allowWrite, stopOnFailure = true, update = () => {}, links = [] } = {}) {
     if (started || stopped || (external && allowExternal !== true) || (write && allowWrite !== true))
       throw new Error('请重新核对运行计划和目标')
+    const issue = validateLinks(links)
+    if (issue) throw new Error(issue)
+    const flow = transfers(links)
     started = true
     for (let i = 0; i < queue.length; i++) {
       const row = results[i]
       const { payload, checks } = queue[i]
       queue[i] = null
       if (stopped || skipped.has(i)) { row.state = 'skipped'; continue }
+      const input = flow.apply(i, payload)
+      if (input.error || (input.count && encoded.encode(JSON.stringify(input.payload)).length > maxMessage)) {
+        row.state = 'error'
+        row.reason = input.error || '传值后的请求过大，未发送'
+        if (stopOnFailure) stopped = true
+        update(read())
+        continue
+      }
+      if (input.count) row.linked = input.count
       controller = new AbortController()
       const { signal } = controller
       row.state = 'running'
@@ -179,13 +193,16 @@ export function planRun(entries, variables, origin) {
       const start = performance.now()
       try {
         if (signal.aborted) continue
-        const response = await dispatch(send, payload, controller)
+        const response = await dispatch(send, input.payload, controller)
         if (signal.aborted) continue
         if (!Number.isInteger(response.status) || response.status < 100 || response.status > 599) throw new Error()
-        const result = evaluateChecks(checks, response.status, checks.fields.length ? parsePayload(response) : null)
+        const captured = flow.needsResponse(i)
+        const parsed = checks.fields.length || captured ? parsePayload(response) : null
+        const result = evaluateChecks(checks, response.status, parsed)
         row.status = response.status
         row.failed = result.rows.flatMap((check, index) => check.pass ? [] : [index])
         row.state = row.failed.length ? 'failed' : 'passed'
+        if (row.state === 'passed' && captured) flow.capture(i, parsed)
       } catch (error) {
         row.state = 'error'
         if (!signal.aborted) row.reason = error?.status === 403 ? '本地会话已过期，请重新验证' : '请检查地址、网络和超时设置'
@@ -202,7 +219,7 @@ export function planRun(entries, variables, origin) {
     }
     return read()
   }
-  return { read, move, run, skip, stop, external, write }
+  return { read, move, run, skip, stop, external, write, validateLinks }
 }
 
 // Even user-provided labels, hosts, check values and error messages stay out.

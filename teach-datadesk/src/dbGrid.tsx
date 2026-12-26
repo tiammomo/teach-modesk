@@ -28,6 +28,7 @@ import {
 } from 'lucide-react'
 import { notify } from '../../packages/shared/client'
 import { orders } from './db'
+import { ruleRows, describeRules } from './dbConditions'
 import ColumnFilter from './dbColumnFilter.tsx'
 import { columnLabels, matchRows, searchRows, sortRows, valueLabel } from './dbResults'
 import { visibleIndices, toggleColumn, boundedWidth, fitWidth, exportData, downloadFile } from './dbLayout'
@@ -53,10 +54,13 @@ export default deskUI.view('dbGrid', ($input, $send) => {
   const openColumn = deskUI.cell(null)
   const filters = deskUI.derive(() => layout.value.filters)
   const searched = deskUI.derive(() => searchRows(result.value?.rows || [], layout.value.filter))
+  const conditions = deskUI.derive(() => layout.value.conditions)
+  const hasRules = deskUI.derive(() => conditions.value.items.length > 0)
+  const constrained = deskUI.derive(() => ruleRows(searched.value, conditions.value))
   const filtered = deskUI.derive(() =>
-    sortRows(matchRows(searched.value, filters.value), layout.value.sortBy, layout.value.ascending),
+    sortRows(matchRows(constrained.value, filters.value), layout.value.sortBy, layout.value.ascending),
   )
-  const hasFilters = deskUI.derive(() => !!layout.value.filter || filters.value.size > 0)
+  const hasFilters = deskUI.derive(() => !!layout.value.filter || filters.value.size > 0 || hasRules.value)
   const total = deskUI.derive(() => filtered.value.length)
   const pages = deskUI.derive(() => Math.max(1, Math.ceil(total.value / layout.value.pageSize)))
   const offset = deskUI.derive(() => (layout.value.page - 1) * layout.value.pageSize)
@@ -117,6 +121,7 @@ export default deskUI.view('dbGrid', ($input, $send) => {
   function clearFilters() {
     layout.value.filter = ''
     filters.value.clear()
+    layout.value.conditions = { items: [], any: false }
   }
   function summary(values) {
     return values.size > 2 ? '已选 ' + values.size + ' 项' : Array.from(values, valueLabel).join('、')
@@ -283,7 +288,7 @@ export default deskUI.view('dbGrid', ($input, $send) => {
                 aria-haspopup="dialog"
                 disabled={!result.value.rows.length}
                 className={deskUI.classes('btn sm db-filter-toggle', {
-                  active: filters.value.size,
+                  active: filters.value.size || hasRules.value,
                 })}
                 onClick={() => {
                   openColumn.value = 0
@@ -408,21 +413,42 @@ export default deskUI.view('dbGrid', ($input, $send) => {
           ) : null}
           {openColumn.value !== null ? (
             <ColumnFilter
-              initialColumn={openColumn.value}
+              initialColumn={openColumn.value ?? 0}
+              editRules={openColumn.value === -1}
+              conditions={conditions.value}
               rows={searched.value}
               labels={labels.value}
               filters={filters.value}
-              onApply={($event) => {
-                layout.value.filters = $event
+              onApply={(values, rules) => {
+                layout.value.filters = values
+                layout.value.conditions = rules
               }}
               onClose={() => {
                 openColumn.value = null
               }}
             />
           ) : null}
-          {filters.value.size ? (
+          {filters.value.size || hasRules.value ? (
             <div className="db-flex db-conditions">
               <div className="db-flex db-chips">
+                {hasRules.value ? (
+                  <div className="db-chip">
+                    <button
+                      aria-label="编辑条件组"
+                      title={describeRules(conditions.value, labels.value)}
+                      onClick={() => { openColumn.value = -1 }}
+                    >
+                      <span>{conditions.value.any ? '任意' : '全部'} · {conditions.value.items.length}</span>
+                      <b className="truncate">{describeRules(conditions.value, labels.value)}</b>
+                    </button>
+                    <button
+                      aria-label="移除条件组"
+                      onClick={() => { layout.value.conditions = { items: [], any: false } }}
+                    >
+                      <X size={13} />
+                    </button>
+                  </div>
+                ) : null}
                 {deskUI.entries(filters.value).map(([[i, values]], $index1) => (
                   <div key={i} className="db-chip">
                     <button

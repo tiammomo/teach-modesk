@@ -162,3 +162,72 @@ test('取消无需等待网关返回，迟到的响应和原始错误信息均�
   assert.doesNotMatch(JSON.stringify(rows),/private text/)
   assert.doesNotMatch(exportReport(rows),/重新验证|private text/)
 })
+
+const statusLink = () => ({from:0,path:'/data/status',to:1,key:'status'})
+test('响应字段按运行前的规则快照传值，多级链路只更新同源 GET 的查询参数',async()=>{
+  const job=plan(1,0,5)
+  const links=[statusLink(),{from:0,to:1,path:'/data/x~1y~0z',key:'flag'},{from:1,to:2,path:'/data/0/id',key:'item'}]
+  assert.equal(job.validateLinks(links),'')
+  const sent=[]
+  const run=job.run(async payload=>{
+    sent.push(new URL(payload.url))
+    const data=sent.length===1?{data:{status:'限定 / a&b=2#ok','x/y~z':false}}:{data:[{status:'completed',id:0}],total:1}
+    return {status:200,body:JSON.stringify(data)}
+  },{links})
+  links[0].path='/other'
+  links.pop()
+  const rows=await run
+  assert.deepEqual(rows.map(r=>r.state),['passed','passed','passed'])
+  assert.deepEqual([...sent[1].searchParams],[['status','限定 / a&b=2#ok'],['limit','10'],['flag','false']])
+  assert.equal(sent[1].origin,origin)
+  assert.equal(sent[1].pathname,'/demo/v1/orders')
+  assert.equal(sent[2].search,'?item=0')
+  assert.doesNotMatch(JSON.stringify(rows)+exportReport(rows),/限定|x~1y|status=|item=/)
+})
+
+test('同源、前序、数量、敏感字段和参数名限制在发送前生效',async()=>{
+  let sent=0
+  const send=()=>{sent++;return {status:200}}
+  const base=statusLink()
+  const job=plan(1,0)
+  for(const change of [{to:0},{to:2},{from:'0'},{from:-1},{path:'user.name'},{path:'/data/~2'},
+    {path:'/profile/privateKey'},{path:'/data/Access_Token'},{path:'/auth/name'},{key:'session'},{key:'p#id'},{key:'x&y'}])
+    await assert.rejects(job.run(send,{links:[{...base,...change}]}))
+  await assert.rejects(job.run(send,{links:[base,base]}),/重复/)
+  await assert.rejects(job.run(send,{links:Array(31).fill(base)}),/30/)
+  await assert.rejects(plan(1,2).run(send,{links:[base],allowWrite:true}),/GET/)
+  const external=request('外部','GET','https://example.invalid/orders')
+  const mixed=planRun([{spec:samples[1]},{spec:external}],env,origin)
+  await assert.rejects(mixed.run(send,{links:[base],allowExternal:true}),/主机/)
+  assert.equal(sent,0)
+})
+
+test('字段缺失、非法值和敏感值不发往后续请求，继续策略可运行无依赖项',async()=>{
+  for(const first of [{body:'broken'},{binary:true,body:'{}'}, {body:'{}'},
+    ...[null,{},[],1.23,Number.MAX_SAFE_INTEGER+1,'','Bearer secret','aa\nbb','x'.repeat(129)].map(status=>({body:JSON.stringify({data:{status}})}))]){
+    const sent=[]
+    const rows=await plan(1,0,8).run(async p=>{
+      sent.push(p.url)
+      return {status:200,...first}
+    },{links:[statusLink()],stopOnFailure:false})
+    assert.deepEqual(rows.map(r=>r.state),['passed','error','passed'])
+    assert.match(rows[1].reason,/未发送/)
+    assert.deepEqual(sent,[origin+'/demo/v1/orders/MO20261208108',origin+'/demo/v1/health'])
+    assert.doesNotMatch(JSON.stringify(rows)+exportReport(rows),/secret|broken/)
+  }
+})
+
+test('来源校验失败或已跳过时，绝不使用原始参数继续依赖请求', async()=>{
+  for(const skip of [true,false]){
+    let sent=0
+    const job=plan(1,0,8)
+    const result=await job.run(async()=>{
+      sent++
+      if(skip)job.skip(0)
+      return {status:500,body:'{"data":{"status":"completed"}}'}
+    },{links:[statusLink()],stopOnFailure:false})
+    assert.equal(result[1].state,'error')
+    assert.equal(result[2].state,'failed')
+    assert.equal(sent,2)
+  }
+})

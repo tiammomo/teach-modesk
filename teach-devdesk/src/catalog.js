@@ -1,5 +1,5 @@
 import {
-  Braces, FileCog, Table2, FileDiff, Binary, Link2, CalendarClock,
+  Braces, FileJson2, FileCog, Table2, FileDiff, Binary, Link2, CalendarClock,
   Fingerprint, QrCode, ImageDown, AlignLeft, Database, Regex, CodeXml, CalendarDays, FileText, Palette, FileSpreadsheet, Dices, ListTree, FileType2, Route, ChartColumn
 } from 'lucide-react'
 
@@ -32,6 +32,8 @@ export const tools = [
   { id:'json', icon:Braces, group:'数据与配置', label:'JSON 格式化', alias:'json 压缩 校验 排序', modes:{pretty:'格式化',min:'压缩',sort:'键名排序'}, sample:order },
   { id:'tree', icon:ListTree, group:'数据与配置', label:'JSON 树浏览', alias:'json tree pointer 查询 路径 节点 查找' },
   { id:'types', icon:FileType2, group:'数据与配置', label:'JSON 转 TypeScript', alias:'ts 类型 生成 数组 接口 推断' },
+  { id:'jsonl', icon:FileJson2, group:'数据与配置', label:'JSONL 转换', alias:'ndjson json lines 日志 按行 数组 数据集', modes:{json:'JSONL → 数组',jsonl:'数组 → JSONL'},
+    sample:'{"order_no":"MO20261208108","status":"completed","amount":599}\n{"order_no":"MO20261208109","status":"shipping","amount":1299}' },
   { id:'config', icon:FileCog, group:'数据与配置', label:'配置转换', alias:'yaml yml toml json 校验', sample:v2 },
   { id:'xml', icon:CodeXml, group:'数据与配置', label:'XML 格式化', alias:'xml 校验 缩进', modes:{pretty:'格式化',min:'压缩'}, sample:'<orders><order id="MO20261208108"><city>杭州</city><amount currency="CNY">599</amount><status>completed</status></order></orders>' },
   { id:'sheet', icon:FileSpreadsheet, group:'数据与配置', label:'表格转换', alias:'xlsx Excel CSV JSON' },

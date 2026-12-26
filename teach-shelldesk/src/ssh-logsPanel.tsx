@@ -4,6 +4,9 @@ import {
   ArrowDownToLine,
   ArrowLeft,
   ArrowUpToLine,
+  Bookmark,
+  Download,
+  CornerDownLeft,
   ChevronDown,
   ChevronUp,
   CircleAlert,
@@ -19,7 +22,7 @@ import {
 } from 'lucide-react'
 import { demoFiles } from './ssh-demo-files.js'
 import { formatBytes, timeout } from './ssh-files.js'
-import { logLines, logMatches, tailChange } from './ssh-logs.js'
+import { logContext, logLines, logMatches, retainBookmarks, tailChange } from './ssh-logs.js'
 import './ssh-logs.module-view.css'
 
 export default deskUI.view(
@@ -32,6 +35,13 @@ export default deskUI.view(
     const view = deskUI.cell(null)
     const term = deskUI.cell('')
     const selected = deskUI.cell('all')
+    const radius = deskUI.cell(0)
+    const bookmarks = deskUI.handle(new Set<number>())
+    const markedOnly = deskUI.cell(false)
+    const jumping = deskUI.cell(false)
+    const jumpField = deskUI.handle(null)
+    const jumpError = deskUI.cell('')
+    const target = deskUI.cell(null)
     const cursor = deskUI.cell(0)
     const tail = deskUI.handle(null)
     const following = deskUI.cell(false)
@@ -39,7 +49,7 @@ export default deskUI.view(
     const error = deskUI.cell('')
     const notice = deskUI.cell('')
     const status = deskUI.cell('')
-    const copied = deskUI.cell('')
+    const feedback = deskUI.cell('')
     const refreshed = deskUI.cell('')
     const interval = 2000
     const labels = {
@@ -52,7 +62,14 @@ export default deskUI.view(
     }
     const frame = deskUI.derive(() => tail.value ?? props.source)
     const lines = deskUI.derive(() => logLines(frame.value.text, !!tail.value))
-    const matches = deskUI.derive(() => logMatches(lines.value.rows, term.value, selected.value))
+    const matches = deskUI.derive(() => {
+      const rows = lines.value.rows
+      const candidates = markedOnly.value ? rows.filter((row) => bookmarks.value.has(row.number)) : rows
+      return logMatches(candidates, term.value, selected.value)
+    })
+    const visible = deskUI.derive(() => logContext(lines.value.rows, matches.value, radius.value))
+    const currentNumber = deskUI.derive(() => target.value ?? matches.value[cursor.value]?.number)
+    const filtered = deskUI.derive(() => !!term.value || selected.value !== 'all' || markedOnly.value)
     const range = deskUI.derive(() => {
       const sample = frame.value
       if (!tail.value) return sample.truncated ? '开头 64 KiB' : '完整预览'
@@ -69,7 +86,7 @@ export default deskUI.view(
       const prefix = tail.value?.start ? '片段行号 ' : '行号 '
       return prefix + rows[0].number + '–' + rows.at(-1).number + (total > rows.length ? ' / ' + total : '')
     })
-    let activeId, poll, deadline, copyTimer
+    let activeId, poll, deadline, feedbackTimer
     let tick = 0
     let previous =
       !props.source.truncated && Number.isSafeInteger(props.source.size)
@@ -112,7 +129,10 @@ export default deskUI.view(
     })
     function closeOrPause(event) {
       if (event.isComposing) return
-      if (following.value || busy.value) pause('已暂停')
+      if (jumping.value) {
+        jumping.value = false
+        focus()
+      } else if (following.value || busy.value) pause('已暂停')
       else if (term.value) {
         term.value = ''
         focus()
@@ -152,6 +172,15 @@ export default deskUI.view(
         current.text !== result.text ||
         current.size !== result.size
       ) {
+        if (bookmarks.value.size) {
+          const kept = change ? new Set() : retainBookmarks(bookmarks.value, frame.value, result)
+          const lost = bookmarks.value.size - kept.size
+          if (lost) {
+            bookmarks.value = kept
+            notice.value = (change || '') + lost + ' 条书签已超出片段或内容发生变化，已移除。'
+          }
+        }
+        target.value = null
         tail.value = result
         cursor.value = Math.max(0, matches.value.length - 1)
         deskUI.afterPaint(() => {
@@ -201,23 +230,106 @@ export default deskUI.view(
       if (!props.active || document.hidden) return
       pause()
       error.value = ''
+      jumping.value = false
       following.value = follow
       load()
     }
     function showStart() {
       pause()
+      jumping.value = false
       error.value = notice.value = refreshed.value = ''
+      if (bookmarks.value.size) {
+        notice.value = '已返回打开时的预览，末尾片段的书签已清除。'
+        bookmarks.value = new Set()
+      }
+      target.value = null
       tail.value = null
       cursor.value = 0
       if (view.value) view.value.scrollTop = 0
     }
     function find(step) {
       const n = matches.value.length
-      if (!n) return
+      if (!filtered.value || !n) return
       cursor.value = (cursor.value + step + n) % n
-      view.value?.children[cursor.value]?.scrollIntoView({
-        block: 'nearest',
+      target.value = null
+      reveal(currentNumber.value)
+    }
+    function reveal(number, takeFocus = false) {
+      const line = view.value?.querySelector('[data-line="' + number + '"]')
+      if (takeFocus) line?.querySelector('button')?.focus({ preventScroll: true })
+      line?.scrollIntoView({ block: 'nearest' })
+    }
+    function moveLine(event, index) {
+      const rows = visible.value
+      const next = { ArrowUp: index - 1, ArrowDown: index + 1, Home: 0, End: rows.length - 1 }[event.key]
+      if (next == null) return
+      event.preventDefault()
+      if (rows[next]) reveal(rows[next].number, true)
+    }
+    function resetFilters() {
+      term.value = ''
+      selected.value = 'all'
+      markedOnly.value = false
+    }
+    function toggleBookmark(number) {
+      if (following.value || busy.value) pause('已暂停，正在标记日志')
+      const marks = new Set(bookmarks.value)
+      if (!marks.delete(number)) marks.add(number)
+      bookmarks.value = marks
+      if (markedOnly.value) {
+        cursor.value = Math.min(cursor.value, Math.max(0, matches.value.length - 1))
+        target.value = null
+        deskUI.afterPaint(() => {
+          if (currentNumber.value) reveal(currentNumber.value, true)
+          else focus()
+        })
+      }
+    }
+    function openJump() {
+      if (!lines.value.rows.length) return
+      if (following.value || busy.value) pause('已暂停，正在定位')
+      jumpError.value = ''
+      jumping.value = true
+      deskUI.afterPaint(() => jumpField.value?.select())
+    }
+    function jump(event) {
+      event.preventDefault()
+      const text = jumpField.value?.value.trim()
+      const number = Number(text)
+      const rows = lines.value.rows
+      if (!rows.length) return
+      if (!/^\d+$/.test(text) || !rows.some((row) => row.number === number)) {
+        jumpError.value = '请输入 ' + rows[0].number + '–' + rows.at(-1).number + ' 之间的行号'
+        jumpField.value?.select()
+        return
+      }
+      if (following.value || busy.value) pause('已暂停')
+      if (!visible.value.some((row) => row.number === number)) {
+        resetFilters()
+        flash('已清除筛选并定位到第 ' + number + ' 行')
+      }
+      jumping.value = false
+      deskUI.afterPaint(() => {
+        cursor.value = Math.max(
+          0,
+          matches.value.findIndex((row) => row.number === number),
+        )
+        target.value = number
+        reveal(number, true)
       })
+    }
+    function exportMarks() {
+      if (!markedOnly.value || !matches.value.length) return
+      if (following.value || busy.value) pause('已暂停')
+      const text = matches.value.map((row) => row.number + '\t' + row.text).join('\n')
+      const link = document.createElement('a')
+      link.href = URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' }))
+      link.download = 'shelldesk-bookmarks.txt'
+      try {
+        link.click()
+      } finally {
+        setTimeout(() => URL.revokeObjectURL(link.href), 1000)
+      }
     }
     function matchText() {
       return matches.value.map((row) => row.text).join('\n')
@@ -225,13 +337,16 @@ export default deskUI.view(
     async function copy() {
       try {
         await navigator.clipboard.writeText(matchText())
-        copied.value = '已复制匹配行'
+        flash('已复制匹配行')
       } catch {
-        copied.value = '无法复制，请选择文本手动复制。'
+        flash('无法复制，请选择文本手动复制。')
       }
-      clearTimeout(copyTimer)
-      copyTimer = setTimeout(() => {
-        copied.value = ''
+    }
+    function flash(message) {
+      feedback.value = message
+      clearTimeout(feedbackTimer)
+      feedbackTimer = setTimeout(() => {
+        feedback.value = ''
       }, 2200)
     }
     function inspect() {
@@ -247,13 +362,20 @@ export default deskUI.view(
       )
     }
     function shortcut(event) {
-      if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === 'f' && !event.isComposing) {
+      if (!(event.ctrlKey || event.metaKey) || event.isComposing) return
+      if (event.key.toLowerCase() === 'g') {
+        event.preventDefault()
+        event.stopPropagation()
+        openJump()
+      }
+      if (event.key.toLowerCase() === 'f') {
         event.preventDefault()
         event.stopPropagation()
         field.value?.select()
       }
     }
-    deskUI.track([term, selected], () => {
+    deskUI.track([term, selected, markedOnly], () => {
+      target.value = null
       cursor.value = 0
       if (view.value) view.value.scrollTop = 0
     })
@@ -271,7 +393,7 @@ export default deskUI.view(
     })
     deskUI.cleanupEffect(() => {
       pause()
-      clearTimeout(copyTimer)
+      clearTimeout(feedbackTimer)
       document.removeEventListener('visibilitychange', visibility)
       document.removeEventListener('focusin', focusChanged)
       window.removeEventListener('pagehide', suspend)
@@ -382,13 +504,13 @@ export default deskUI.view(
                   term.value = $event.target.value
                 }}
                 onKeyDown={($event: any) => {
-                  if ($event.key === 'Enter') {
+                  if ($event.key === 'Enter' && !$event.nativeEvent.isComposing) {
                     $event.preventDefault()
                     find($event.shiftKey ? -1 : 1)
                   }
                 }}
               />
-              {term.value ? (
+              {filtered.value ? (
                 <span data-ui-78400a2a={''}>
                   {deskUI.text(matches.value.length ? cursor.value + 1 : 0)}
                   {'/'}
@@ -399,7 +521,7 @@ export default deskUI.view(
             <button
               data-ui-78400a2a={''}
               title={'上一匹配行 (Shift + Enter)'}
-              disabled={!term.value || !matches.value.length}
+              disabled={!filtered.value || !matches.value.length}
               className={'tool'}
               onClick={($event: any) => {
                 find(-1)
@@ -410,7 +532,7 @@ export default deskUI.view(
             <button
               data-ui-78400a2a={''}
               title={'下一匹配行 (Enter)'}
-              disabled={!term.value || !matches.value.length}
+              disabled={!filtered.value || !matches.value.length}
               className={'tool'}
               onClick={($event: any) => {
                 find(1)
@@ -440,7 +562,7 @@ export default deskUI.view(
               <span data-ui-78400a2a={''}>{'数据查看器'}</span>
             </button>
           </div>
-          <div data-ui-78400a2a={''} role={'group'} aria-label={'日志级别'} className={'levels'}>
+          <div data-ui-78400a2a={''} role={'group'} aria-label={'日志筛选和上下文'} className={'levels'}>
             <ListFilter data-ui-78400a2a={''} size={15} />
             {deskUI.entries(labels).map(([label, key], $index0) => (
               <React.Fragment key={key}>
@@ -461,6 +583,62 @@ export default deskUI.view(
                 ) : null}
               </React.Fragment>
             ))}
+            <div className="log-options">
+              <label>
+                上下文
+                <select
+                  aria-label="上下文，匹配行前后各显示"
+                  value={radius.value}
+                  onChange={(event) => {
+                    radius.value = Number(event.target.value)
+                    if (!visible.value.some((row) => row.number === target.value)) target.value = null
+                    deskUI.afterPaint(() => reveal(currentNumber.value))
+                  }}
+                >
+                  <option value="0">关闭</option>
+                  {[1, 2, 5].map((n) => (
+                    <option value={n} key={n}>
+                      ±{n} 行
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <button
+                type="button"
+                data-ui-78400a2a=""
+                className="tool log-marks"
+                aria-pressed={markedOnly.value}
+                aria-label="只看书签"
+                title="只看书签 · 点击日志行号添加或移除书签"
+                disabled={!bookmarks.value.size && !markedOnly.value}
+                onClick={() => {
+                  if (following.value || busy.value) pause('已暂停，正在查看书签')
+                  markedOnly.value = !markedOnly.value
+                }}
+              >
+                <Bookmark size={13} fill={markedOnly.value ? 'currentColor' : 'none'} />
+                {bookmarks.value.size || markedOnly.value ? (
+                  <>
+                    书签 <b>{bookmarks.value.size}</b>
+                  </>
+                ) : (
+                  '点行号加书签'
+                )}
+              </button>
+              {markedOnly.value && (
+                <button
+                  className="tool"
+                  data-ui-78400a2a=""
+                  type="button"
+                  onClick={exportMarks}
+                  title="导出匹配书签的行号和原文，不包含上下文"
+                  disabled={!matches.value.length}
+                >
+                  <Download size={13} />
+                  导出书签
+                </button>
+              )}
+            </div>
           </div>
           <div
             data-ui-78400a2a={''}
@@ -476,7 +654,7 @@ export default deskUI.view(
             )}
             <span data-ui-78400a2a={''}>
               {deskUI.text(
-                copied.value ||
+                feedback.value ||
                   status.value ||
                   (busy.value ? '读取中…' : following.value ? '跟随中 · 每 2 秒' : '静态快照'),
               )}
@@ -487,6 +665,9 @@ export default deskUI.view(
                 {deskUI.text(refreshed.value)}
               </span>
             ) : null}
+            {visible.value.length > matches.value.length && (
+              <span className="context-count">上下文 +{visible.value.length - matches.value.length}</span>
+            )}
             <span data-ui-78400a2a={''}>
               {deskUI.text(matches.value.length)}
               {' / '}
@@ -530,53 +711,101 @@ export default deskUI.view(
             aria-label={'日志文本'}
             className={'log-body mono'}
           >
-            {deskUI.entries(matches.value).map(([row, i], $index1) => (
-              <div
-                data-ui-78400a2a={''}
-                key={row.number}
-                className={deskUI.classes('line', [
-                  row.level,
-                  {
-                    current: term.value && i === cursor.value,
-                  },
-                ])}
-              >
-                <span data-ui-78400a2a={''} aria-hidden={'true'} className={'ln'}>
-                  {deskUI.text(row.number)}
-                </span>
-                <span data-ui-78400a2a={''} className={'content'}>
-                  {deskUI.entries(row.parts).map(([part, j], $index2) => (
-                    <React.Fragment key={j}>
-                      {part.mark ? (
-                        <mark data-ui-78400a2a={''}>{deskUI.text(part.text)}</mark>
-                      ) : part.tone ? (
-                        <b data-ui-78400a2a={''}>{deskUI.text(part.text)}</b>
-                      ) : (
-                        <React.Fragment>{deskUI.text(part.text)}</React.Fragment>
-                      )}
-                    </React.Fragment>
-                  ))}
-                </span>
-              </div>
+            {deskUI.entries(visible.value).map(([row, i]) => (
+              <React.Fragment key={row.number}>
+                {row.skipped > 0 && <div className="log-gap">省略 {row.skipped} 行</div>}
+                <div
+                  data-ui-78400a2a={''}
+                  data-line={row.number}
+                  className={deskUI.classes('line', [
+                    row.level,
+                    {
+                      current: (filtered.value || target.value) && row.number === currentNumber.value,
+                      'is-context': row.matchIndex === -1,
+                      'is-marked': bookmarks.value.has(row.number),
+                    },
+                  ])}
+                >
+                  <button
+                    type="button"
+                    data-ui-78400a2a=""
+                    className="ln"
+                    tabIndex={row.number === currentNumber.value ? 0 : -1}
+                    aria-label={'第 ' + row.number + ' 行书签'}
+                    aria-pressed={bookmarks.value.has(row.number)}
+                    title={bookmarks.value.has(row.number) ? '移除书签' : '添加书签'}
+                    onKeyDown={(event) => moveLine(event, i)}
+                    onClick={() => toggleBookmark(row.number)}
+                  >
+                    <Bookmark size={12} aria-hidden="true" fill="currentColor" />
+                    {deskUI.text(row.number)}
+                  </button>
+                  <span data-ui-78400a2a={''} className={'content'}>
+                    {deskUI.entries(row.parts).map(([part, j], $index2) => (
+                      <React.Fragment key={j}>
+                        {part.mark ? (
+                          <mark data-ui-78400a2a={''}>{deskUI.text(part.text)}</mark>
+                        ) : part.tone ? (
+                          <b data-ui-78400a2a={''}>{deskUI.text(part.text)}</b>
+                        ) : (
+                          <React.Fragment>{deskUI.text(part.text)}</React.Fragment>
+                        )}
+                      </React.Fragment>
+                    ))}
+                  </span>
+                </div>
+              </React.Fragment>
             ))}
             {!matches.value.length ? (
               <div data-ui-78400a2a={''} className={'empty'}>
                 {deskUI.text(lines.value.total ? '没有匹配的日志行' : '文件为空')}{' '}
-                {term.value || selected.value !== 'all' ? (
-                  <button
-                    data-ui-78400a2a={''}
-                    className={'tool'}
-                    onClick={($event: any) => {
-                      term.value = ''
-                      selected.value = 'all'
-                    }}
-                  >
+                {filtered.value ? (
+                  <button data-ui-78400a2a={''} className={'tool'} onClick={resetFilters}>
                     {'重置筛选'}
                   </button>
                 ) : null}
               </div>
             ) : null}
           </div>
+          {jumping.value && (
+            <form className="log-jump" onSubmit={jump}>
+              <label>
+                跳到行{' '}
+                <input
+                  aria-label="跳到行"
+                  ref={deskUI.attach(jumpField)}
+                  type="text"
+                  maxLength={6}
+                  autoComplete="off"
+                  inputMode="numeric"
+                  aria-invalid={!!jumpError.value}
+                  onChange={() => {
+                    jumpError.value = ''
+                  }}
+                />
+              </label>
+              <button data-ui-78400a2a="" type="submit" className="tool">
+                <CornerDownLeft size={13} />
+                定位
+              </button>
+              <button
+                data-ui-78400a2a=""
+                type="button"
+                className="tool"
+                onClick={() => {
+                  jumping.value = false
+                  focus()
+                }}
+              >
+                取消
+              </button>
+              {jumpError.value ? (
+                <span role="alert">{jumpError.value}</span>
+              ) : (
+                <span>定位隐藏行将清除筛选</span>
+              )}
+            </form>
+          )}
           <footer data-ui-78400a2a={''}>
             <span data-ui-78400a2a={''}>{deskUI.text(range.value)}</span>
             {tail.value?.start ? <span data-ui-78400a2a={''}>{'首行可能不完整'}</span> : null}
@@ -584,7 +813,16 @@ export default deskUI.view(
               <span data-ui-78400a2a={''}>{'末尾字符待写完'}</span>
             ) : null}
             <span data-ui-78400a2a={''} className={'spacer'} />
-            <span data-ui-78400a2a={''}>{deskUI.text(lineRange.value)}</span>
+            <button
+              data-ui-78400a2a=""
+              type="button"
+              className="tool locate"
+              onClick={openJump}
+              title="跳到行 (Ctrl / ⌘ + G)"
+              disabled={!lines.value.rows.length}
+            >
+              {lineRange.value} <CornerDownLeft size={13} />
+            </button>
             {!tail.value ? (
               <span data-ui-78400a2a={''}>{deskUI.text(formatBytes(frame.value.size))}</span>
             ) : null}

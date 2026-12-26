@@ -1,0 +1,74 @@
+.api-flows {
+  margin: 14px 0 0;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  padding: 10px 14px 12px;
+  background: var(--panel);
+  font-size: 12px;
+  color: var(--muted);
+}
+.api-flows :is(.api-flow-title, button) {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.api-flows .api-flow-title,
+.api-flows button {
+  color: var(--accent);
+}
+.api-flow-title strong {
+  color: var(--text);
+  font-size: 13px;
+  font-weight: 600;
+}
+.api-flow-title small {
+  font-size: 11px;
+  border-radius: 4px;
+  padding: 2px 6px;
+  background: var(--tint);
+}
+.api-flows p { margin: 4px 0 0; line-height: 1.6; }
+.api-flows [role='alert'] { color: var(--red); margin-top: 10px; }
+.api-flows button {
+  border-radius: 6px;
+  margin-left: auto;
+  padding: 7px 6px;
+  font-weight: 550;
+}
+.api-flows button:hover { background: var(--tint); }
+.api-flow-rule {
+  margin-top: 12px;
+  border-top: 1px solid var(--line);
+  padding-top: 10px;
+  display: grid;
+  gap: 8px;
+  grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) auto minmax(0, 1.25fr) minmax(0, .92fr) auto;
+  align-items: end;
+}
+.api-flow-rule label { min-width: 0; display: block; }
+.api-flow-rule :is(input, select) {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  margin-top: 5px;
+  border: 1px solid var(--input-border);
+  border-radius: 6px;
+  height: 33px;
+  padding: 0 7px;
+  color: var(--text);
+  background: var(--surface);
+  text-overflow: ellipsis;
+}
+.api-flow-rule input { font-family: var(--mono); }
+.api-flow-rule button { min-height: 33px; color: var(--muted); }
+.api-flow-rule button:hover { color: var(--red); }
+.api-flow-arrow { margin-bottom: 9px; color: var(--accent); }
+.api-runner .api-link-count { color: var(--accent); margin-top: 2px; font-size: 12px; }
+@media (max-width: 760px) {
+  .api-flows { padding: 8px 10px; }
+  .api-flow-rule { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) 30px; }
+  .api-flow-arrow { transform: rotate(90deg); justify-self: center; }
+}
+@media (max-width: 690px) {
+  .api-runner .api-link-count { grid-column: 2 / -1; }
+}

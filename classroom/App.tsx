@@ -9,8 +9,11 @@ export default deskUI.view('App', ($input, $send) => {
   const Suites = deskUI.lazyView(() => import('./Suites.tsx'))
   const Home = deskUI.lazyView(() => import('./Home.tsx'))
   const Workspace = deskUI.lazyView(() => import('./Workspace.tsx'))
-  const id = location.pathname.split('/')[1]
-  const Portal = id === 'courses' ? Home : Suites
+  const Bench = deskUI.lazyView(() => import('./Bench.tsx'))
+  const [, route, panelId] = location.pathname.split('/')
+  const panel = route === 'panel' && window.parent !== window
+  const id = route === 'panel' ? panelId : route
+  const Portal = route === 'bench' ? Bench : id === 'courses' ? Home : Suites
   const course = Object.hasOwn(byId, id) ? byId[id] : null
   const pref = window.matchMedia('(prefers-color-scheme: dark)')
   const state = deskUI.cell(
@@ -53,21 +56,26 @@ export default deskUI.view('App', ($input, $send) => {
       flush: 'sync',
     },
   )
+  function syncProgress() {
+    if (!unsaved.value) state.value = readProgress({ getItem: (k) => localStorage.getItem(k) })
+  }
+  window.addEventListener('pageshow', (e) => {
+    if (e.persisted) syncProgress()
+  })
   window.addEventListener('storage', (e) => {
-    if (!unsaved.value && e.key === storeKey)
-      state.value = readProgress({
-        getItem: (k) => localStorage.getItem(k),
-      })
+    if (e.key === storeKey || e.key === null) syncProgress()
   })
   if (course) {
     document.title = course.name + ' · ' + course.title + ' | 墨圆实训室'
     document.documentElement.style.setProperty('--brand', course.color)
     deskUI.mountEffect(() => {
-      state.value.recent = ids([id, ...state.value.recent])
+      if (!panel) state.value.recent = ids([id, ...state.value.recent])
     })
   }
   function complete() {
-    if (!course || state.value.done.includes(id)) return
+    if (!course) return
+    if (panel) syncProgress()
+    if (state.value.done.includes(id)) return
     state.value.done = [...state.value.done, id]
     notice(course.name + ' 练习已完成 · ' + state.value.done.length + '/' + courses.length)
   }
@@ -77,6 +85,7 @@ export default deskUI.view('App', ($input, $send) => {
         <Workspace
           {...deskUI.attributeProps($input)}
           course={course}
+          panel={panel}
           progress={state.value}
           theme={theme.value}
           onToggle={toggle}

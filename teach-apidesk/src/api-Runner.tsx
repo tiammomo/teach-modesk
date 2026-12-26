@@ -20,6 +20,7 @@ import {
   Square,
   X,
 } from 'lucide-react'
+import { Links, type Transfer } from './api-Links'
 import { samples } from './api-model.mjs'
 import { exportReport, inspect, planRun, requestLimit } from './api-runner.mjs'
 import './api-Runner.module-view.css'
@@ -83,8 +84,14 @@ export default deskUI.view('api-Runner', ($input, $send) => {
   const stopOnFailure = deskUI.cell(true)
   const allowExternal = deskUI.cell(false)
   const allowWrite = deskUI.cell(false)
+  const links = deskUI.handle<Transfer[]>([])
+  const issue = deskUI.derive(() => reviewing.value ? plan.value?.validateLinks(links.value) : '')
+  function setLinks(next: Transfer[]) {
+    links.value = next
+    allowExternal.value = allowWrite.value = false
+  }
   const authorized = deskUI.derive(
-    () => (!plan.value?.external || allowExternal.value) && (!plan.value?.write || allowWrite.value),
+    () => !issue.value && (!plan.value?.external || allowExternal.value) && (!plan.value?.write || allowWrite.value),
   )
   const warning = deskUI.cell('')
   const stats = deskUI.derive(() => {
@@ -117,6 +124,7 @@ export default deskUI.view('api-Runner', ($input, $send) => {
   }
   function reset() {
     plan.value = null
+    links.value = []
     results.value = []
     allowExternal.value = allowWrite.value = false
     warning.value = ''
@@ -143,6 +151,11 @@ export default deskUI.view('api-Runner', ($input, $send) => {
       selected.value = []
     }
   }
+  function example() {
+    selected.value = [1, 0]
+    review()
+    if (reviewing.value) setLinks([{ from: 0, path: '/data/status', to: 1, key: 'status' }])
+  }
   function back() {
     reset()
     navigate('选择请求')
@@ -168,6 +181,8 @@ export default deskUI.view('api-Runner', ($input, $send) => {
     const order = [...selected.value]
     order.splice(j, 0, ...order.splice(i, 1))
     selected.value = order
+    const remap = n => n === i ? j : n === j ? i : n
+    setLinks(links.value.map(link => ({ ...link, from: remap(link.from), to: remap(link.to) })))
     plan.value.move(i, j)
     results.value = plan.value.read()
     allowExternal.value = allowWrite.value = false
@@ -196,12 +211,15 @@ export default deskUI.view('api-Runner', ($input, $send) => {
         allowExternal: allowExternal.value,
         allowWrite: allowWrite.value,
         stopOnFailure: stopOnFailure.value,
+        links: links.value,
         update(rows) {
           results.value = rows
         },
       })
-      if (!warning.value && stats.value.failed && stopOnFailure.value)
-        warning.value = '遇到失败，已按计划停止。'
+      if (!warning.value && stats.value.failed) {
+        if (stopOnFailure.value) warning.value = '遇到失败，已按计划停止。'
+        if (links.value.length) warning.value += '本次使用了响应传值，请重新选择并核对依赖关系。'
+      }
     } catch {
       warning.value = '运行中断，请重新选择请求。'
     }
@@ -329,6 +347,9 @@ export default deskUI.view('api-Runner', ($input, $send) => {
                           : '使用集合原始配置及默认校验。',
                       )}
                     </span>
+                    {source.value === 0 && environmentId.value === 'local' && demo.value.includes(0) && demo.value.includes(1) && (
+                      <button type="button" onClick={example}>试用订单传值</button>
+                    )}
                     {source.value === 0 ? (
                       <button
                         data-ui-a0ca52d5={''}
@@ -515,6 +536,7 @@ export default deskUI.view('api-Runner', ($input, $send) => {
                           >
                             {deskUI.text(row.target)}
                           </code>
+                          {row.linked ? <div className="api-link-count">已应用 {row.linked} 条传值</div> : null}
                           {row.reason ? (
                             <div data-ui-a0ca52d5={''} className={'failed'}>
                               {deskUI.text(row.reason)}
@@ -604,6 +626,9 @@ export default deskUI.view('api-Runner', ($input, $send) => {
                       </div>
                     ))}
                   </div>
+                  {reviewing.value && (
+                    <Links rows={results.value} links={links.value} issue={issue.value} onChange={setLinks} />
+                  )}
                   {reviewing.value ? (
                     <div data-ui-a0ca52d5={''} className={'approvals'}>
                       <label data-ui-a0ca52d5={''}>
@@ -692,7 +717,10 @@ export default deskUI.view('api-Runner', ($input, $send) => {
                     {'返回选择'}
                   </button>
                   <span data-ui-a0ca52d5={''} className={'spacer'} />
-                  {!authorized.value ? (
+                  {issue.value ? (
+                    <button type="button" className="approval-link" data-ui-a0ca52d5=""
+                      onClick={() => main.value?.querySelector('.api-flow-rule input')?.focus()}>检查传值</button>
+                  ) : !authorized.value ? (
                     <button data-ui-a0ca52d5={''} onClick={focusApproval} className={'approval-link'}>
                       {'核对授权 '}
                       <ArrowDown data-ui-a0ca52d5={''} size={13} />
@@ -724,7 +752,7 @@ export default deskUI.view('api-Runner', ($input, $send) => {
                   <button data-ui-a0ca52d5={''} onClick={back} className={'btn'}>
                     {'重新选择'}
                   </button>
-                  {stats.value.failed ? (
+                  {stats.value.failed && !links.value.length ? (
                     <button data-ui-a0ca52d5={''} onClick={retryFailed} className={'btn'}>
                       <RotateCcw data-ui-a0ca52d5={''} size={14} />
                       {'核对失败项'}

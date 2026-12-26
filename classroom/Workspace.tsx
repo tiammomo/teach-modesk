@@ -2,6 +2,7 @@ import * as React from 'react'
 import * as deskUI from '../packages/web/state'
 import {
   ArrowLeft,
+  ArrowUpRight,
   ArrowRight,
   ChevronRight,
   ChevronDown,
@@ -110,7 +111,12 @@ export default deskUI.view('Workspace', ($input, $send) => {
     applyTheme()
   }
   function frameMessage(e) {
-    if (id === 'lan' || !frame.value || e.source !== frame.value.contentWindow || e.origin !== address.value)
+    if (
+      id === 'lan' ||
+      !frame.value ||
+      e.source !== frame.value.contentWindow ||
+      e.origin !== address.value
+    )
       return
     if (e.data?.type === 'desk-ready') frameReady()
   }
@@ -173,31 +179,49 @@ export default deskUI.view('Workspace', ($input, $send) => {
         data-ui-4e707a74={''}
         onClick={dismissSwitch}
         onFocus={focusChanged}
-        className={'stage'}
+        className={props.panel ? 'stage in-bench' : 'stage'}
       >
         <header data-ui-4e707a74={''} className={'classhead'}>
-          <a data-ui-4e707a74={''} href={'/courses/'} aria-label={'返回实训室'} className={'back'}>
-            <ArrowLeft data-ui-4e707a74={''} size={17} />
-            <img data-ui-4e707a74={''} src={'/icon.svg'} alt={''} />
-            <span data-ui-4e707a74={''}>{'实训室'}</span>
-          </a>
-          <i data-ui-4e707a74={''} />
-          <button
-            data-ui-4e707a74={''}
-            ref={deskUI.attach(switchButton)}
-            aria-expanded={showSwitch.value}
-            aria-label={'切换工作台'}
-            className={'choose'}
-            onClick={($event: any) => {
-              $event.stopPropagation()
-              showSwitch.value = !showSwitch.value
-            }}
-          >
-            <Symbol data-ui-4e707a74={''} name={$input.course.icon} size={20} />
-            <b data-ui-4e707a74={''}>{deskUI.text($input.course.name)}</b>
-            <span data-ui-4e707a74={''}>{deskUI.text($input.course.title)}</span>
-            <ChevronDown data-ui-4e707a74={''} size={15} />
-          </button>
+          {props.panel ? (
+            <a
+              className="bench-pop"
+              href={'/' + id + '/'}
+              target="_blank"
+              rel="noopener noreferrer"
+              aria-label={'单独打开 ' + props.course.name}
+              title="在新标签页打开，不带入草稿"
+            >
+              <Symbol name={props.course.icon} size={16} />
+              {props.course.title}
+              <ArrowUpRight size={14} />
+            </a>
+          ) : (
+            <>
+              {' '}
+              <a data-ui-4e707a74={''} href={'/courses/'} aria-label={'返回实训室'} className={'back'}>
+                <ArrowLeft data-ui-4e707a74={''} size={17} />
+                <img data-ui-4e707a74={''} src={'/icon.svg'} alt={''} />
+                <span data-ui-4e707a74={''}>{'实训室'}</span>
+              </a>
+              <i data-ui-4e707a74={''} />
+              <button
+                data-ui-4e707a74={''}
+                ref={deskUI.attach(switchButton)}
+                aria-expanded={showSwitch.value}
+                aria-label={'切换工作台'}
+                className={'choose'}
+                onClick={($event: any) => {
+                  $event.stopPropagation()
+                  showSwitch.value = !showSwitch.value
+                }}
+              >
+                <Symbol data-ui-4e707a74={''} name={$input.course.icon} size={20} />
+                <b data-ui-4e707a74={''}>{deskUI.text($input.course.name)}</b>
+                <span data-ui-4e707a74={''}>{deskUI.text($input.course.title)}</span>
+                <ChevronDown data-ui-4e707a74={''} size={15} />
+              </button>
+            </>
+          )}
           <span data-ui-4e707a74={''} className={'spacer'} />
           {complete.value ? (
             <span data-ui-4e707a74={''} className={'finished'}>
@@ -209,7 +233,7 @@ export default deskUI.view('Workspace', ($input, $send) => {
               {deskUI.text(['compute', 'visual'].includes(track.id) ? '本机实验' : '课堂示例')}
             </span>
           )}
-          {id !== 'lan' ? (
+          {id !== 'lan' && !props.panel ? (
             <button
               data-ui-4e707a74={''}
               aria-label={'切换主题'}
@@ -371,6 +395,8 @@ export default deskUI.view('Workspace', ($input, $send) => {
                   <p data-ui-4e707a74={''}>{deskUI.text($input.course.reason)}</p>
                   <a
                     data-ui-4e707a74={''}
+                    target={props.panel ? '_blank' : undefined}
+                    rel={props.panel ? 'noopener noreferrer' : undefined}
                     href={next.value ? '/' + next.value.id + '/?lesson=1' : '/courses/'}
                     className={'primary'}
                   >

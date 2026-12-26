@@ -24,6 +24,14 @@
 {"format":"modesk-suite-1","name":"订单排查","list":["api","data","log"]}
 ```
 
+## 联查面板
+
+[联查入口](../classroom/Bench.tsx)读取 `/bench/?tools=api,data,log`。参数只接受 2 至 4 个不同的课堂 ID。页面用 [bench.mjs](../classroom/bench.mjs) 分离面板的挂载顺序、显示位置和焦点。拖动、换栏和切换标签时保留已挂载的面板，按需加载尚未使用的工具。删除面板会销毁对应页面。
+
+只有白名单内的 `/panel/<id>/` 子页面和静态 LanDesk 演示允许同源嵌入。主页、独立课堂页与联查入口均禁止嵌入。跨端口工具仍由课堂页校验来源与就绪消息，联查不启动开发服务。页面间共享学习记录、主题和最近使用。敏感输入和连接信息不写入联查链接。
+
+开发连接页在可见时定期刷新，确认窗口打开时暂停自动刷新。批量停止只操作勾选的服务，在操作前重新读取状态，核对控制会话、服务 ID、端口和运行状态。遇到部分失败时保留结果并提示用户检查，避免自动重放。
+
 ## 运行边界
 
 - 课堂入口是 `node classroom.mjs`。仅监听 IPv4 回环，独立来源隔离各演示工具。ApiDesk 只能请求当前演示服务，DataDesk 使用内存示例库。课堂没有本机启动凭证。计算任务按需创建短期 Python 进程。可选模型、转写服务需另行配置。
@@ -58,9 +66,9 @@ go test -race ./...
 ```sh
 python3 scripts/prepare-runtimes.py linux-amd64
 npm run packaging:full -- --target linux-amd64 --runtime bin/runtimes/linux-amd64
-python3 scripts/package-full.py --verify release/MoDesk-3.0.0-linux-amd64.zip
+python3 scripts/package-full.py --verify release/MoDesk-3.1.0-linux-amd64.zip
 ```
 
 - 便携包在 `release/`。分发 ZIP 与同名 SHA-256 文件。内置依赖的来源与校验见[便携运行时](runtimes.md)。省略 `--runtime` 时依赖目标机器上的 Node 和 Python，适合已有统一环境的教室。可用 `--output` 选择文件名。
 - 解压后用 `MODESK_ROOT=/path/to/MoDesk node scripts/check-live.mjs` 在同平台执行真实启停测试。增加 `MODESK_TEST_FALLBACK=1` 验证默认工具端口已被占用的情况。浏览器测试依赖由源码工作区提供。
-- `npm run packaging` 输出带源码和预构建课堂页面的 `releases/teach-projects-3.0.0.zip`，保留原交付目录与命名，包含课程源码但无已编译的开发服务。打包使用 Git 索引内的文件。仅在授权渠道发放。发布和课程网站版本切换单独处理。
+- `npm run packaging` 输出带源码和预构建课堂页面的 `releases/teach-projects-3.1.0.zip`，保留原交付目录与命名，包含课程源码但无已编译的开发服务。打包使用 Git 索引内的文件。仅在授权渠道发放。发布和课程网站版本切换单独处理。

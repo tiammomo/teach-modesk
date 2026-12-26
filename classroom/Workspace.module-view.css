@@ -316,3 +316,25 @@ code[data-ui-4e707a74] {
     left: 12px;
   }
 }
+.in-bench .classhead[data-ui-4e707a74] {
+  height: 40px;
+  padding: 0 12px;
+  gap: 8px;
+}
+.in-bench .body[data-ui-4e707a74] {
+  height: calc(100dvh - 40px);
+}
+.in-bench .taskbutton[data-ui-4e707a74] {
+  padding: 4px 8px;
+  font-size: 12px;
+}
+.in-bench .bench-pop {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 600;
+  font-size: 13px;
+}
+.in-bench .bench-pop svg {
+  color: var(--accent);
+}

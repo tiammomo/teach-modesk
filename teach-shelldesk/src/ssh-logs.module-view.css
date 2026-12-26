@@ -403,3 +403,141 @@ footer[data-ui-78400a2a] {
     gap: 3px;
   }
 }
+
+/* Log exploration stays within the pane, including split and mobile layouts. */
+.sf-log .log-options,
+.sf-log .log-options label,
+.sf-log .log-jump,
+.sf-log .log-jump label {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--sf-dim);
+  font-size: 11px;
+}
+.sf-log .log-options {
+  margin-left: auto;
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+.sf-log .log-options select,
+.sf-log .log-jump input {
+  padding: 4px 6px;
+  border-radius: 6px;
+  height: 27px;
+  background: var(--sf-field);
+  color: var(--sf-txt);
+  border: 1px solid var(--sf-edge);
+  font-variant-numeric: tabular-nums;
+}
+.sf-log .log-options select:focus-visible,
+.sf-log .log-jump input:focus-visible {
+  outline: 2px solid var(--sf-accent);
+  outline-offset: 1px;
+}
+.sf-log .log-options option {
+  background: var(--sf-field);
+  color: var(--sf-txt);
+}
+.sf-log .levels .log-options svg {
+  display: block;
+  color: currentColor;
+  margin: 0;
+}
+.sf-log .levels .log-marks[aria-pressed='true'] {
+  color: var(--sf-accent);
+}
+.sf-log .log-gap {
+  padding: 2px 12px;
+  border-block: 1px dashed var(--sf-edge);
+  background: var(--sf-layer);
+  font: 11px/1.7 var(--sans);
+  color: var(--sf-dim);
+  text-align: center;
+}
+.sf-log .line.is-context .content {
+  background: transparent;
+  color: var(--sf-dim);
+  box-shadow: none;
+}
+.sf-log .line.is-context.current .content {
+  color: var(--sf-txt);
+}
+.sf-log .line button.ln {
+  justify-content: flex-end;
+  align-items: flex-start;
+  gap: 2px;
+  padding: 3px 9px 0 0;
+  min-height: 26px;
+  min-width: 0;
+  border-radius: 0;
+}
+.sf-log button.ln svg {
+  margin-top: 3px;
+  color: var(--sf-accent);
+  opacity: 0;
+}
+.sf-log .line:is(:hover, .is-marked) .ln svg,
+.sf-log .line .ln:focus-visible svg {
+  opacity: 1;
+}
+.sf-log .line.is-marked .ln {
+  background: color-mix(in srgb, var(--sf-tint) 65%, transparent);
+  color: var(--sf-accent);
+}
+.sf-log .log-jump {
+  flex-wrap: wrap;
+  padding: 4px 12px;
+  background: var(--sf-layer);
+  border-top: 1px solid var(--sf-edge);
+}
+.sf-log .log-jump input {
+  width: 76px;
+}
+.sf-log .log-jump [role='alert'] {
+  color: var(--sf-err);
+}
+.sf-log footer button.locate {
+  min-height: 24px;
+  padding: 1px 5px;
+  color: var(--sf-accent);
+}
+.sf-log .strip {
+  flex-wrap: wrap;
+  row-gap: 3px;
+}
+@container (max-width:670px) {
+  .sf-log .log-options {
+    margin-left: 0;
+    gap: 5px;
+  }
+  .sf-log .line button.ln {
+    padding-right: 5px;
+    font-size: 10px;
+  }
+  .sf-log .line button.ln svg {
+    width: 9px;
+    height: 9px;
+    margin-top: 4px;
+  }
+  .sf-log .log-body .line {
+    grid-template-columns: 49px minmax(0, 1fr);
+  }
+}
+@container (max-width:455px) {
+  .sf-log .log-options {
+    width: 100%;
+    margin-top: 3px;
+  }
+  .sf-log .levels .log-options button {
+    padding-inline: 6px;
+  }
+  .sf-log .log-marks {
+    margin-left: auto;
+  }
+}
+
+.sf-log .log-options .log-marks:disabled {
+  color: var(--sf-dim);
+  opacity: 1;
+}
