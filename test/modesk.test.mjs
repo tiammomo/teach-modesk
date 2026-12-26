@@ -67,15 +67,24 @@ test('控制器输出只保留白名单，跨站、过大或错误会话的操�
 
 test('统一维护一个锁文件，迁移来源、工作区与版本保持同步',async()=>{
   const json=async file=>JSON.parse(await readFile(new URL('../'+file,import.meta.url),'utf8'))
-  const {workspaces,version}=await json('package.json')
+  const root=await json('package.json')
+  const {workspaces,version}=root
   const lock=await json('package-lock.json')
   const sources=await json('sources.json')
   assert.deepEqual(Object.keys(sources).sort(),[...workspaces].sort())
   assert.equal(workspaces.length,7)
-  for(const name of workspaces){
+  assert.equal(lock.version,version)
+  assert.deepEqual(lock.packages[''].workspaces,workspaces)
+  for(const name of ['',...workspaces]){
+    const manifest=name ? await json(name+'/package.json') : root
+    const entry=lock.packages[name]
+    assert.equal(manifest.version,version)
+    assert.equal(entry.version,version)
+    for(const key of ['dependencies','devDependencies','optionalDependencies','peerDependencies']){
+      assert.deepEqual(entry[key],manifest[key],(name||'.')+' '+key+' 与根锁文件不一致')
+    }
+    if(!name)continue
     assert.match(sources[name],/^[a-f0-9]{40}$/)
-    assert.equal((await json(name+'/package.json')).version,version)
-    assert.equal(lock.packages[name].version,version)
     await assert.rejects(json(name+'/package-lock.json'),{code:'ENOENT'})
   }
 })
