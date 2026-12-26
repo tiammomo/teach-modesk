@@ -1,0 +1,40 @@
+.stage[data-ui-6e9119e4] {
+  color: var(--accent);
+  flex: none;
+}
+.stage-dialog[data-ui-6e9119e4] {
+  border: 1px solid var(--line);
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.stage-dialog[data-ui-6e9119e4]::backdrop {
+  background: #10182e61;
+}
+h2[data-ui-6e9119e4] {
+  font-size: 16px;
+}
+p[data-ui-6e9119e4] {
+  margin: 10px 0;
+  color: var(--subtle);
+}
+code[data-ui-6e9119e4],
+pre[data-ui-6e9119e4] {
+  display: block;
+  background: var(--soft);
+  padding: 10px;
+  border-radius: 6px;
+  font-size: 12px;
+}
+pre[data-ui-6e9119e4] {
+  overflow: auto;
+  max-height: 26vh;
+}
+footer[data-ui-6e9119e4] {
+  display: flex;
+  justify-content: end;
+  gap: 10px;
+  margin-top: 18px;
+}
+[role='alert'][data-ui-6e9119e4] {
+  color: var(--red);
+}

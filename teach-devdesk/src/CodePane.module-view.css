@@ -1,0 +1,72 @@
+.dev-code {
+  min-width: 0;
+  min-height: 0;
+  flex: 1;
+  overflow: hidden;
+}
+.dev-code .cm-editor {
+  height: 100%;
+  font-size: 1rem;
+}
+.dev-code .cm-editor.cm-focused {
+  outline: none;
+}
+.dev-code .cm-scroller {
+  line-height: 1.85;
+  font-family: var(--mono);
+  font-variant-ligatures: none;
+}
+.dev-code .cm-cursor {
+  border-left-color: var(--text);
+}
+.dev-code .cm-content {
+  padding: 13px 0 60px;
+  caret-color: var(--text);
+}
+.dev-code .cm-activeLine {
+  background: color-mix(in srgb, var(--tint) 55%, transparent);
+}
+.dev-code .cm-gutters {
+  background: var(--surface);
+  color: var(--muted);
+  border: 0;
+  padding: 0 3px 0 5px;
+}
+.dev-code .cm-gutterElement {
+  font-size: 12px;
+}
+.dev-code .cm-lineNumbers .cm-gutterElement {
+  padding-right: 8px;
+}
+.dev-code .cm-placeholder {
+  color: var(--faint);
+}
+.dev-code .cm-foldPlaceholder {
+  background: var(--tint);
+  color: var(--accent);
+  border: 0;
+}
+.dev-code .cm-panels {
+  background: var(--panel);
+  color: var(--text);
+}
+.dev-code .cm-search button,
+.dev-code .cm-search input {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  color: var(--text);
+}
+.dev-code .cm-searchMatch {
+  background: color-mix(in srgb, var(--orange) 25%, transparent);
+}
+.dev-code .cm-searchMatch.cm-searchMatch-selected {
+  background: color-mix(in srgb, var(--orange) 45%, transparent);
+}
+.dev-code .cm-line.added {
+  color: var(--green);
+  background: color-mix(in srgb, var(--green) 9%, transparent);
+}
+.dev-code .cm-line.removed {
+  color: var(--red);
+  background: color-mix(in srgb, var(--red) 9%, transparent);
+}

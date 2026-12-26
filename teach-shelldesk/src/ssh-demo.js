@@ -26,7 +26,7 @@ const cube = [
 ].map(row => row.replace(/c+|b+|p+/g, cells => paint(facets[cells[0]], ' '.repeat(cells.length))))
 
 // Only report completed demo operations. No input text leaves the interpreter.
-export function demoShell(term, profile, exit, observe = () => {}) {
+export function demoShell(term, profile, exit, observe = (_event) => {}) {
   const { name, username, host } = profile
   const user = green(username + '@' + name)
   let path = '~', input = '', historyAt = 0

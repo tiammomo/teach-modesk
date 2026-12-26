@@ -1,3 +1,4 @@
+import { temporaryKey } from '../test/ssh-fixture.mjs'
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { on, once } from 'node:events'
@@ -12,8 +13,8 @@ const address = '127.0.0.1'
 // Short-lived loopback-only SSH server. Echo bytes back without ever starting
 // a shell. Generate all keys and passwords in memory for each test.
 async function fixture(t) {
-  const host = ssh2.utils.generateKeyPairSync('ed25519')
-  const user = ssh2.utils.generateKeyPairSync('ed25519')
+  const host = temporaryKey()
+  const user = temporaryKey()
   // Use the binary SSH key from the generated OpenSSH public line directly.
   const hostKey = Buffer.from(host.public.split(' ')[1], 'base64')
   const userKey = ssh2.utils.parseKey(user.private)

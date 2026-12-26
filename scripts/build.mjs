@@ -5,7 +5,7 @@ import { existsSync } from 'node:fs'
 const [major, minor] = process.versions.node.split('.').map(Number)
 if (major < 22 || (major === 22 && minor < 18)) throw Error('需要 Node.js 22.18 或更高版本。')
 const setup = process.argv.includes('--setup')
-const frames = ['api','data','shell','git','dock','dev'].map(id => 'teach-'+id+'desk')
+const frames = ['api','data','shell','git','dock','dev','lan'].map(id => 'teach-'+id+'desk')
 for (const dir of [...frames,'.']) {
   const cwd=fileURLToPath(new URL('../'+dir+'/',import.meta.url))
   console.log('▶',dir==='.'?'Desk 实训室':dir)

@@ -1,0 +1,108 @@
+.stats[data-ui-e9806673] {
+  flex: 1;
+  overflow: auto;
+  min-height: 168px;
+  padding: 0 18px 10px;
+  font-size: 12px;
+}
+.stats-head[data-ui-e9806673],
+.chart > div[data-ui-e9806673],
+.chart strong[data-ui-e9806673],
+.legend[data-ui-e9806673] {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+.stats-head[data-ui-e9806673] {
+  min-height: 44px;
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--surface);
+}
+.stats-head [aria-pressed='true'][data-ui-e9806673] {
+  color: var(--accent);
+  background: var(--tint);
+}
+.stats-grid[data-ui-e9806673] {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+}
+.chart[data-ui-e9806673] {
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: var(--panel);
+}
+.chart strong[data-ui-e9806673] {
+  font-weight: 500;
+  color: var(--subtle);
+  gap: 5px;
+}
+.chart > div[data-ui-e9806673] {
+  justify-content: space-between;
+}
+.legend[data-ui-e9806673] {
+  font-size: 11px;
+  gap: 4px;
+  color: var(--muted);
+}
+.legend i[data-ui-e9806673] {
+  width: 10px;
+  height: 2px;
+  background: var(--accent);
+}
+.legend i[data-ui-e9806673]:nth-child(2) {
+  background: var(--orange);
+  margin-left: 3px;
+}
+.chart b[data-ui-e9806673] {
+  display: block;
+  margin: 7px 0;
+  font-size: clamp(12px, 1.45cqw, 16px);
+  font-weight: 550;
+  overflow-wrap: anywhere;
+}
+.chart > svg[data-ui-e9806673],
+.plot-empty[data-ui-e9806673] {
+  display: block;
+  width: 100%;
+  height: 58px;
+  background: repeating-linear-gradient(0deg, var(--line) 0 1px, transparent 1px 19px);
+}
+.plot-empty[data-ui-e9806673] {
+  display: grid;
+  place-items: center;
+  color: var(--muted);
+  background: none;
+}
+.stats-caption[data-ui-e9806673] {
+  padding-top: 10px;
+  color: var(--muted);
+  font-size: 11px;
+}
+@container resources (max-width:940px) {
+  .stats-grid[data-ui-e9806673] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .chart > svg[data-ui-e9806673],
+  .plot-empty[data-ui-e9806673] {
+    height: 38px;
+  }
+  .chart[data-ui-e9806673] {
+    padding: 8px;
+  }
+}
+@container resources (max-width:560px) {
+  .stats[data-ui-e9806673] {
+    padding: 0 10px 8px;
+  }
+  .stats-head .optional[data-ui-e9806673] {
+    display: none;
+  }
+  .stats-grid[data-ui-e9806673] {
+    grid-template-columns: 1fr;
+  }
+}

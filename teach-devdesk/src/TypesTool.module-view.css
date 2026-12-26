@@ -1,0 +1,14 @@
+.types-tool label .input[data-ui-4fdcd3db] {
+  width: 132px;
+}
+.warning[data-ui-4fdcd3db] {
+  padding: 9px 14px;
+  color: var(--orange);
+  background: color-mix(in srgb, var(--orange) 7%, var(--surface));
+  font-size: 12px;
+}
+@container (max-width:710px) {
+  .types-tool .dev-grid[data-ui-4fdcd3db]:not(.uuid) {
+    min-height: 600px;
+  }
+}

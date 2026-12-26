@@ -1,6 +1,8 @@
 # DockDesk · 容器工作台
 
-> 学员请从[实训室](../README.md)启动课堂示例。下文介绍本工具独立运行时的功能，开发命令在本目录执行。
+> 从[实训室](../README.md)进入课堂。使用演示容器练习日志分析和服务排障。课堂不会连接 Docker 或修改本机容器。
+>
+> 本目录是课堂快照。文中涉及真实系统、连接参数、可写选项和独立运行的说明适用于[独立版](https://github.com/moyuan-teach/teach-dockdesk)。
 
 从一条订单告警追到停止的通知容器。初次打开会载入 7 个演示容器和 2 个 Compose 项目，在浏览器中练习启停和日志排障，无需安装 Docker。点击右上角「连接 Docker」才会访问本机引擎。
 
@@ -8,24 +10,9 @@
 
 ![DockDesk 容器工作台](docs/workspace.png)
 
-## 启动
+## 课堂启动
 
-需要 Node.js 22.18 或更高版本和 npm。在仓库根目录执行以下命令。
-
-```bash
-npm ci --ignore-scripts
-npm run dev
-```
-
-访问 [http://127.0.0.1:4316](http://127.0.0.1:4316/)。再次使用时执行 `npm start`。修改前端后用 `npm run build` 重新构建。端口冲突时可设置环境变量 `PORT`，按 Ctrl+C 退出。
-
-按 Alt + F1 或点击底栏「实训」，按提示在订单示例里完成三道题。可另开示例页，保留当前工作台。实训进度只在本机浏览器保存已答对的题号。点击底栏「专注模式」可收起导航，按 Esc 退出。
-
-在「界面设置 → 启动与迁移」可设置默认页面，复制只包含页面标识的本机链接，或导出 JSON 设置。导入时先预览再确认。跨工具导入仅应用外观。打开带页面标识的链接优先使用链接指定的页面。[直接查看 Compose](http://127.0.0.1:4316/#view=projects) 或[打开连接确认框](http://127.0.0.1:4316/#view=connect)。进入确认框时不会自动访问引擎。
-
-支持网页应用安装的浏览器可以将 DockDesk 添加到桌面。桌面入口仍需本机服务运行。服务启动后也可直接从浏览器收藏夹进入。
-
-在同级 `teach-workspace` 执行 `node desks.mjs --app=DockDesk` 可独立运行，使用原端口。需要三款开发工具联动时，在同级 `teach-workspace` 目录执行 `node desks.mjs --dev`，详见该仓库的 `docs/dev-desks.md`。
+从实训室根目录运行 `npm run setup` 和 `npm start`。学员包已包含构建结果，解压后只需运行 `node classroom.mjs`。
 
 ## 练习订单通知积压
 
@@ -63,13 +50,8 @@ DockDesk 服务需要能执行可信的 `docker` 命令并访问本机引擎。�
 - 若确实需要控制容器，可在隔离实验机的 Bash 中执行 `DOCKDESK_ALLOW_CONTROL=1 npm start`。此开关对本次服务进程的全部本机会话生效。界面每次要求确认，服务端核对完整 ID、名称、状态和允许的动作。启动或重启可能运行容器内代码、写入挂载卷，停止会中断服务。用默认设置重新启动 DockDesk 即可恢复只读。
 - 支持启动、停止和重启单个容器。服务不提供删除、运行任意命令、编辑 Compose 配置等接口。每个服务进程最多允许 4 个并发 Docker 请求。单条命令限 2 MiB 输出，读取超时 12 秒，控制超时 25 秒。发生超时或连接中断时请刷新核对结果，操作可能已经生效。
 
-## 验证
+## 开发与验收
 
-```bash
-npx playwright install chromium
-npm run review
-```
+从 [App.tsx](src/App.tsx) 查看页面逻辑。[Shell.tsx](src/Shell.tsx) 提供通用工作区和快捷操作。[连接状态面板](src/ServiceStatus.tsx) 支持重新检查、手动验证和复制诊断信息。
 
-已有 Chromium 时可指定 `CHROMIUM_EXECUTABLE_PATH`。测试使用静态演示、模拟命令回包和临时本机服务，无需连接真实 Docker。单独运行 `npm test` 可验证状态转换、CLI 参数、并发保护和会话边界。浏览器测试还覆盖窄屏、明暗主题、键盘交互、旧日志隔离、后台暂停、筛选导出和服务重连。
-
-[资源视图](src/App.vue) · [日志视图](src/DockLogs.vue) · [监控面板](src/DockStats.vue) · [轮询管理](src/poll.js) · [演示数据](src/demo.mjs) · [Docker CLI 适配](server/tool.mjs) · [本机服务](server/core.mjs)
+在实训室根目录执行 `npm run typecheck` 和 `npm run review`。课堂运行能力由[演示清单](../runtime/tools.mjs)限制。独立 Go 程序的构建、浏览器回归和真实连接测试见[独立版仓库](https://github.com/moyuan-teach/teach-dockdesk)。

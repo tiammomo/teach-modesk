@@ -1,3 +1,4 @@
+import { temporaryKey } from '../test/ssh-fixture.mjs'
 import { once } from 'node:events'
 import { randomUUID } from 'node:crypto'
 import { test, expect } from '@playwright/test'
@@ -53,7 +54,7 @@ test('同屏双 SSH 会话隔离输入与断线，重连需重新输入凭据', 
   const clients = new Map()
   const errors = []
   page.on('pageerror', error => errors.push(error.message))
-  const server = new ssh2.Server({ hostKeys: [ssh2.utils.generateKeyPairSync('ed25519').private] }, connection => {
+  const server = new ssh2.Server({ hostKeys: [temporaryKey().private] }, connection => {
     const session = { input: '', windows: [], end: () => connection.end() }
     connection.on('error', () => {})
     connection.on('authentication', ctx => {

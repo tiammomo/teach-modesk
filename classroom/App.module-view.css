@@ -1,0 +1,27 @@
+.hub-notice {
+  position: fixed;
+  bottom: 32px;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 12px 17px;
+  background: #1f293e;
+  color: white;
+  border-radius: 10px;
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  z-index: 9999;
+  box-shadow: 0 12px 40px #131f3933;
+  width: max-content;
+  max-width: 90vw;
+}
+.hub-notice.storage-alert {
+  bottom: 10px;
+  background: #812c26;
+}
+.storage-alert button {
+  font-weight: 650;
+  white-space: nowrap;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}

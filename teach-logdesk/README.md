@@ -36,7 +36,7 @@ LogDesk 的自动重试与 QueueDesk 的手动重投是两组独立样例。相�
 
 ## 阅读与测试
 
-从 [demo.mjs](demo.mjs) 的模拟订单入手，跟踪 [model.mjs](model.mjs) 中的读取、筛选、时间分桶和导出。再看 [App.vue](App.vue) 如何管理列表状态和验收步骤，以及 [Inspector.vue](Inspector.vue) 如何串联一条请求。
+从 [demo.mjs](demo.mjs) 的模拟订单入手，跟踪 [model.mjs](model.mjs) 中的读取、筛选、时间分桶和导出。再看 [App.tsx](App.tsx) 如何管理列表状态和验收步骤，以及 [Inspector.tsx](Inspector.tsx) 如何串联一条请求。
 
 在仓库根目录安装依赖后运行以下命令。浏览器测试使用 Chromium，已有浏览器时可用 `CHROMIUM_EXECUTABLE_PATH` 指定路径。
 

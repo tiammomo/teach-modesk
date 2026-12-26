@@ -1,0 +1,7 @@
+.note[data-ui-8623fce6] {
+  font-size: 12px;
+  color: var(--muted);
+  background: var(--panel);
+  padding: 9px 16px;
+  border-bottom: 1px solid var(--line);
+}

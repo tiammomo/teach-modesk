@@ -13,68 +13,8 @@
 <script defer src="demo.js"></script>
 <!-- teaching:end -->
 <script defer src="advisor.js"></script>
-<script defer src="desk.js"></script>
-<script defer src="visuals.js"></script>
-<script defer src="views.js"></script>
-<script defer src="app.js"></script>
+<script defer src="workspace.js"></script>
 </head>
 <body>
-<div id="shade" hidden></div>
-<aside class="rail" id="rail">
- <button class="brand" data-jump="home" aria-label="LanDesk 主页"><img alt="" src="mark.svg" width="36" height="36"><strong>LanDesk</strong></button>
- <button id="mode" data-action="profiles"></button>
- <nav aria-label="主菜单">
-  <span class="sectionLabel">监控</span>
-  <button data-tab="home">网络概览</button>
-  <button data-tab="devices">设备管理</button>
-  <button data-tab="topology">网络拓扑</button>
-  <span class="sectionLabel">分析</span>
-  <button data-tab="quality">网络诊断</button>
-  <button data-tab="events">事件记录</button>
-  <button data-tab="advisor">诊断助手</button>
- </nav>
- <div class="railFoot">
-  <button id="settings" data-action="settings"></button>
-  <button id="help"></button>
-  <div class="platformLine"><div id="platform"></div><button class="square" id="exit"></button></div>
- </div>
-</aside>
-<main id="main">
- <header class="topbar">
-  <button class="square" id="hamburger" aria-label="切换菜单" data-action="toggleNav"></button>
-  <div id="crumb"><span>工作台</span><b> / </b><strong></strong></div>
-  <button class="spotlight" data-action="spot" aria-label="搜索功能或设备"></button>
-  <button class="square" id="theme" data-action="theme" aria-label="切换主题"></button>
-  <button class="square" id="alerts" data-action="showPending" aria-label="待确认设备"></button>
-  <button id="identity" title="工作区设置" data-action="settings"></button>
- </header>
- <div class="wrap">
- <div id="warning" role="status" hidden></div>
- <div class="heading"><div><div class="lineTitle"><h1 id="pageTitle">网络概览</h1><span id="stateLabel"></span></div><p id="sub">正在同步工作区…</p></div><div class="actions" id="actions"></div></div>
- <div id="connectionBar" hidden></div>
- <section id="home"></section>
- <section id="topology" hidden></section>
- <section id="advisor" hidden></section>
- <section id="devices" hidden>
-  <div id="inventorySummary"></div>
-  <div class="card panel">
-   <div class="tools"><div class="filters" id="filters"></div><div class="controls">
-    <label class="search" id="searchBox"><input id="search" type="search" placeholder="搜索名称、IP、归属人" aria-label="搜索设备"></label>
-    <select id="group" aria-label="分组筛选"><option value="">全部分组</option></select>
-    <select id="connection" aria-label="连接状态"><option value="">全部状态</option><option value="online">报告在线</option><option value="offline">报告离线</option><option value="unknown">状态未知</option></select>
-   </div></div>
-   <div id="selection" hidden></div>
-   <div id="rows"></div>
-   <div class="foot"><span id="explain"></span><div id="pager"></div><button class="link" id="export">导出清单</button></div>
-  </div>
- </section>
- <section id="quality" hidden></section>
- <section id="events" hidden><div class="card panel">
-  <div class="tools"><label class="search" id="logLabel"><input id="logQuery" aria-label="搜索事件" type="search" placeholder="搜索事件内容"></label>
-  <select id="logPeriod" aria-label="事件时间范围"><option value="0">全部时间</option><option value="3600">最近一小时</option><option value="86400">最近一天</option><option value="604800">最近七天</option></select></div>
-  <div id="logs"></div></div></section>
- </div>
-</main>
-<dialog id="modal" aria-labelledby="modalTitle"><div id="body"></div></dialog>
-<div id="toast" role="status" hidden></div>
+<div id="workspace"><p role="status">正在打开 LanDesk…</p></div>
 </body></html>

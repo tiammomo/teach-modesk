@@ -1,5 +1,7 @@
 # ApiDesk 网页工作区
 
+> 课堂请先阅读[课堂入口](../README.md)。以下需要独立运行、真实连接或浏览器测试的步骤使用[独立版仓库](https://github.com/moyuan-teach/teach-apidesk)。
+
 [返回项目](../README.md) · [操作指南](guide.md) · [窄屏预览](mobile.png)
 
 ## 从 Postman 和 OpenAPI 创建请求

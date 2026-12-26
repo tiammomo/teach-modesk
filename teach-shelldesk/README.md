@@ -1,6 +1,8 @@
 # ShellDesk · 多会话 SSH 终端
 
-> 学员请从[实训室](../README.md)启动课堂示例。下文介绍本工具独立运行时的功能，开发命令在本目录执行。
+> 从[实训室](../README.md)进入课堂。在演示终端练习读取日志和查找 404。命令由模拟器解释，课堂不建立真实 SSH 会话。
+>
+> 本目录是课堂快照。文中涉及真实系统、连接参数、可写选项和独立运行的说明适用于[独立版](https://github.com/moyuan-teach/teach-shelldesk)。
 
 使用 xterm.js 和 SSH 交互式终端管理直连会话。首次打开是带有命令解释器的本地演示，输入不会交给系统或远程主机。
 
@@ -8,7 +10,7 @@
 
 ![ShellDesk 桌面工作区](docs/workspace.png)
 
-**0.4.0 网页端**　[日志阅读器](docs/logs.png) · [数据查看器](docs/viewer.png) · [只读 SFTP 文件浏览](docs/files.png) · [内容对比](docs/compare.png) · [示例订单联查](docs/order.png)
+**网页端**　[日志阅读器](docs/logs.png) · [数据查看器](docs/viewer.png) · [只读 SFTP 文件浏览](docs/files.png) · [内容对比](docs/compare.png) · [示例订单联查](docs/order.png)
 
 在演示会话点击「文件」，打开 `logs/orders.log`，选择「日志阅读」。搜索 `MO20261208111`，查看通知失败和重试成功的先后顺序。可按级别筛选，再用 Enter 和 Shift + Enter 前后跳转。
 
@@ -16,16 +18,9 @@
 
 点击会话中的「文件」，在本地演示中打开 `logs/access.log`。连接真实主机时，文件浏览器沿用已验证的 SSH 会话，支持目录筛选与排序、UTF-8 预览和下载。最多检查 500 项，预览前 64 KiB，普通文件下载上限 2 MiB。
 
-## 快速开始
+## 课堂启动
 
-需要 Node.js 22.18 或更新版本和 npm。在仓库根目录执行以下命令。
-
-```bash
-npm ci --ignore-scripts
-npm run dev
-```
-
-打开 [http://127.0.0.1:4313](http://127.0.0.1:4313/)。`npm run dev` 完成一次构建并启动本机服务。下次可直接执行 `npm start`。更改前端后请重新构建，用环境变量 `PORT` 可切换端口。按 Ctrl+C 停止。
+从实训室根目录运行 `npm run setup` 和 `npm start`。学员包已包含构建结果，解压后只需运行 `node classroom.mjs`。
 
 ## 常用操作
 
@@ -46,15 +41,6 @@ npm run dev
 
 ## 开发与验收
 
-安装依赖和 Chromium 后，执行 `npm run review` 可完成构建、Node 测试和网页回归。整套课堂的验证见[根目录说明](../README.md)。
+从 [App.tsx](src/App.tsx) 查看页面逻辑。[Shell.tsx](src/Shell.tsx) 提供通用工作区和快捷操作。[连接状态面板](src/ServiceStatus.tsx) 支持重新检查、手动验证和复制诊断信息。
 
-前端使用 Vue 3、Vite 和本地字体。入口为 [App.vue](src/App.vue)，[Shell.vue](src/Shell.vue) 提供导航、窄屏抽屉和偏好设置。[本机服务](server/core.mjs) 提供静态资源和会话校验。[终端组件](src/ssh-terminal.vue) 负责键盘输入、显示与尺寸同步。[演示会话](src/ssh-demo.js) 仅在浏览器中运行。[SSH 服务](server/tool.mjs) 校验主机公钥，并为每个 WebSocket 连接创建独立的 SSH 客户端和 PTY。
-
-```bash
-npm test
-npm run build
-npx playwright install chromium
-npm run test:ui
-```
-
-[Node 测试](test/) 和 [Playwright 测试](e2e/) 使用本地示例与临时服务。已有 Chromium 时可设置 `CHROMIUM_EXECUTABLE_PATH`，跳过浏览器下载。无需真实账户或生产网络。
+在实训室根目录执行 `npm run typecheck` 和 `npm run review`。课堂运行能力由[演示清单](../runtime/tools.mjs)限制。独立 Go 程序的构建、浏览器回归和真实连接测试见[独立版仓库](https://github.com/moyuan-teach/teach-shelldesk)。

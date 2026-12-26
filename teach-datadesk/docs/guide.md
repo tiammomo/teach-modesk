@@ -1,5 +1,7 @@
 # 用 DataDesk 阅读订单数据
 
+> 课堂请先阅读[课堂入口](../README.md)。以下需要独立运行、真实连接或浏览器测试的步骤使用[独立版仓库](https://github.com/moyuan-teach/teach-datadesk)。
+
 从项目根目录运行 `npm ci` 和 `npm run dev`，打开终端显示的本机地址。首次进入会连接内存中的 `moyuan_store`，运行「订单明细」。全部示例数据由程序生成，离开页面后不留数据库文件。
 
 ## 完成一次查询

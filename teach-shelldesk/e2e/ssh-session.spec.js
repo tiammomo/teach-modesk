@@ -1,3 +1,4 @@
+import { temporaryKey } from '../test/ssh-fixture.mjs'
 import { once } from 'node:events'
 import { randomUUID } from 'node:crypto'
 import { test, expect } from '@playwright/test'
@@ -7,7 +8,7 @@ test('从浏览器连接临时 SSH 服务，先核对指纹再认证，重连不
   const password = randomUUID()
   const attempts = []
   const server = new ssh2.Server({
-    hostKeys: [ssh2.utils.generateKeyPairSync('ed25519').private],
+    hostKeys: [temporaryKey().private],
   }, client => {
     client.on('error', () => {})
     client.on('authentication', ctx => {

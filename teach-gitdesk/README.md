@@ -1,6 +1,8 @@
 # GitDesk · 版本管理
 
-> 学员请从[实训室](../README.md)启动课堂示例。下文介绍本工具独立运行时的功能，开发命令在本目录执行。
+> 从[实训室](../README.md)进入课堂。使用示例仓库练习提交对照、文件历史和暂存。课堂不会载入真实仓库。
+>
+> 本目录是课堂快照。文中涉及真实系统、连接参数、可写选项和独立运行的说明适用于[独立版](https://github.com/moyuan-teach/teach-gitdesk)。
 
 在浏览器里查看本机 Git 仓库的提交图、分支、标签和逐文件差异，也能比较任意两次提交并导出改动。打开后默认展示订单服务示例，可以离线练习追溯退款修复与处理冲突。
 
@@ -8,24 +10,9 @@
 
 ![GitDesk 工作台](docs/workspace.png)
 
-## 运行
+## 课堂启动
 
-需要 Node.js 22.18 或更新版本和 npm。打开真实仓库时还需要在运行服务的环境里安装 Git，建议使用 Git 2.40 或更新版本。
-
-```bash
-npm ci --ignore-scripts
-npm run dev
-```
-
-访问 [http://127.0.0.1:4315](http://127.0.0.1:4315/)。下次运行可直接执行 `npm start`，前端源码有改动时先执行 `npm run build`。用 `PORT` 环境变量指定其他端口，按 Ctrl+C 关闭。
-
-按 Alt + F1 或点击底栏「实训」，按提示在订单示例里完成三道题。可另开示例页，保留当前工作台。实训进度只在本机浏览器保存已答对的题号。点击底栏「专注模式」可收起导航，按 Esc 退出。
-
-在「界面设置 → 启动与迁移」可设置默认页面，复制只包含页面标识的本机链接，或导出 JSON 设置。导入时先预览再确认。跨工具导入仅应用外观。打开带页面标识的链接优先使用链接指定的页面。[直接比较版本](http://127.0.0.1:4315/#view=compare) 或[打开仓库选择框](http://127.0.0.1:4315/#view=open)。进入仓库选择框后仍需手动输入目录。
-
-支持网页应用安装的浏览器可以将 GitDesk 添加到桌面。桌面入口仍需本机服务运行。服务启动后也可直接从浏览器收藏夹进入。
-
-在同级 `teach-workspace` 执行 `node desks.mjs --app=GitDesk` 可独立运行，使用原端口。需要三款开发工具联动时，在同级 `teach-workspace` 目录执行 `node desks.mjs --dev`，详见该仓库的 `docs/dev-desks.md`。
+从实训室根目录运行 `npm run setup` 和 `npm start`。学员包已包含构建结果，解压后只需运行 `node classroom.mjs`。
 
 ## 常用操作
 
@@ -56,12 +43,8 @@ GitDesk 仅监听本机回环地址。请在可信的单用户设备上运行，
 
 当前版本最多展示 200 条提交和 500 个变更项。合并提交与第一父提交比较。详见[读取范围与限制](docs/guide.md#读取范围与限制)。
 
-## 开发验证
+## 开发与验收
 
-```bash
-npm test
-npx playwright install chromium
-npm run review
-```
+从 [App.tsx](src/App.tsx) 查看页面逻辑。[Shell.tsx](src/Shell.tsx) 提供通用工作区和快捷操作。[连接状态面板](src/ServiceStatus.tsx) 支持重新检查、手动验证和复制诊断信息。
 
-已安装 Chromium 时，可设置 `CHROMIUM_EXECUTABLE_PATH` 指向可执行文件。测试只在新建的临时 Git 仓库里构造分支、提交和冲突。源码入口包括[仓库读取](server/tool.mjs)、[提交图与差异解析](src/history.mjs)、[文件预览](src/Changes.vue)和[冲突练习](src/ConflictLab.vue)。
+在实训室根目录执行 `npm run typecheck` 和 `npm run review`。课堂运行能力由[演示清单](../runtime/tools.mjs)限制。独立 Go 程序的构建、浏览器回归和真实连接测试见[独立版仓库](https://github.com/moyuan-teach/teach-gitdesk)。

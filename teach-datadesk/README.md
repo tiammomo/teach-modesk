@@ -1,6 +1,8 @@
 # DataDesk · 只读数据库工作台
 
-> 学员请从[实训室](../README.md)启动课堂示例。下文介绍本工具独立运行时的功能，开发命令在本目录执行。
+> 从[实训室](../README.md)进入课堂。在内存示例库运行订单查询。请用示例表练习筛选、关系图和执行计划。课堂禁止连接本机文件或外部数据库。
+>
+> 本目录是课堂快照。文中涉及真实系统、连接参数、可写选项和独立运行的说明适用于[独立版](https://github.com/moyuan-teach/teach-datadesk)。
 
 浏览数据库结构，编辑 SQL，按列排序、筛选和导出结果。首次打开会在内存中的 SQLite 商店数据库执行一条订单查询。
 
@@ -8,7 +10,7 @@
 
 ![DataDesk 桌面工作区](docs/workspace.png)
 
-**0.4.0 网页端**　[表关系图](docs/relations.png) · [数据查看器](docs/viewer.png) · [执行计划与列统计](docs/plan.png) · [内容对比](docs/compare.png) · [示例订单联查](docs/order.png)
+**网页端**　[表关系图](docs/relations.png) · [数据查看器](docs/viewer.png) · [执行计划与列统计](docs/plan.png) · [内容对比](docs/compare.png) · [示例订单联查](docs/order.png)
 
 打开「订单明细.sql」的「关系图」。点选从 orders 指向 customers 的连线，核对两端高亮字段。点击「生成 JOIN 草稿」会在新页签中打开 SQL，确认后再运行。复合外键会生成多项连接条件。
 
@@ -16,16 +18,9 @@
 
 选择「商品销量.sql」并点击「执行计划」。搜索 `PRIMARY KEY`，查看节点与属性。切回「订单明细.sql」点击[列统计](docs/stats.png)，查看不同状态、空值和占比，按值筛选。统计覆盖当前筛选后的全部已读页，超出读取上限的行不参与计算。
 
-## 快速开始
+## 课堂启动
 
-需要 Node.js 22.18 或更新版本和 npm。在仓库根目录执行以下命令。
-
-```bash
-npm ci --ignore-scripts
-npm run dev
-```
-
-打开 [http://127.0.0.1:4312](http://127.0.0.1:4312/)。`npm run dev` 完成一次构建并启动本机服务。下次可直接执行 `npm start`。更改前端后请重新构建，用环境变量 `PORT` 可切换端口。按 Ctrl+C 停止。
+从实训室根目录运行 `npm run setup` 和 `npm start`。学员包已包含构建结果，解压后只需运行 `node classroom.mjs`。
 
 ## 常用操作
 
@@ -46,15 +41,6 @@ npm run dev
 
 ## 开发与验收
 
-安装依赖和 Chromium 后，执行 `npm run review` 可完成构建、Node 测试和网页回归。整套课堂的验证见[根目录说明](../README.md)。
+从 [App.tsx](src/App.tsx) 查看页面逻辑。[Shell.tsx](src/Shell.tsx) 提供通用工作区和快捷操作。[连接状态面板](src/ServiceStatus.tsx) 支持重新检查、手动验证和复制诊断信息。
 
-前端使用 Vue 3、Vite 和本地字体。入口为 [App.vue](src/App.vue)，[Shell.vue](src/Shell.vue) 提供导航、窄屏抽屉和偏好设置。[本机服务](server/core.mjs) 提供静态资源和会话校验。[查询编辑器](src/dbEditor.vue) 与[结果表格](src/dbGrid.vue) 独立呈现。[列筛选面板](src/dbColumnFilter.vue) 管理尚未应用的条件，[结果处理模块](src/dbResults.js) 负责搜索、按列匹配、计数和排序。[连接服务](server/tool.mjs) 处理会话和任务限制。[查询进程](server/db-worker.mjs) 负责不同引擎的元数据、只读控制和结果限制。
-
-```bash
-npm test
-npm run build
-npx playwright install chromium
-npm run test:ui
-```
-
-[Node 测试](test/) 和 [Playwright 测试](e2e/) 使用本地示例与临时服务。已有 Chromium 时可设置 `CHROMIUM_EXECUTABLE_PATH`，跳过浏览器下载。无需真实账户或生产网络。
+在实训室根目录执行 `npm run typecheck` 和 `npm run review`。课堂运行能力由[演示清单](../runtime/tools.mjs)限制。独立 Go 程序的构建、浏览器回归和真实连接测试见[独立版仓库](https://github.com/moyuan-teach/teach-datadesk)。

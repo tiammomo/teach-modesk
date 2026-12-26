@@ -1,7 +1,7 @@
 import {
   Braces, FileCog, Table2, FileDiff, Binary, Link2, CalendarClock,
   Fingerprint, QrCode, ImageDown, AlignLeft, Database, Regex, CodeXml, CalendarDays, FileText, Palette, FileSpreadsheet, Dices, ListTree, FileType2, Route, ChartColumn
-} from '@lucide/vue'
+} from 'lucide-react'
 
 const order = `{
   "order_no":"MO20261208108","status":"completed",

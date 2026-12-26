@@ -1,3 +1,4 @@
+import { temporaryKey } from '../test/ssh-fixture.mjs'
 import { once } from 'node:events'
 import { randomUUID } from 'node:crypto'
 import ssh2 from 'ssh2'
@@ -25,7 +26,7 @@ export async function startFiles() {
   const entries = [...records.keys(), 'bad/path', '..', 'bad\u202efile'].map(name =>
     ({ filename: name, longname: name, attrs: attrs(name) }))
   const server = new ssh2.Server({
-    hostKeys: [ssh2.utils.generateKeyPairSync('ed25519').private],
+    hostKeys: [temporaryKey().private],
   }, client => {
     state.connections++
     client.setNoDelay(true)

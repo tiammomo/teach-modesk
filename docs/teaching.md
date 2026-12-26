@@ -4,7 +4,7 @@
 
 ## 课前五分钟
 
-给已授权学员发放发行附件和校验文件。老师可用 `sha256sum -c teach-projects-1.1.0.zip.sha256` 或 PowerShell 的 `Get-FileHash` 核对。每台电脑准备 Node.js 22.18 以上版本、现代浏览器和解压后的目录。按[启动指南](../README.md)在各自电脑上运行，断网也可以使用基础课。
+给已授权学员发放发行附件和校验文件。老师可用 `sha256sum -c teach-projects-2.0.0.zip.sha256` 或 PowerShell 的 `Get-FileHash` 核对。每台电脑准备 Node.js 22.18 以上版本、现代浏览器和解压后的目录。按[启动指南](../README.md)在各自电脑上运行，断网也可以使用基础课。
 
 教师先打开 ApiDesk 看一次响应，再在 DataDesk 查一次订单，确认内置服务正常。可使用投影演示。请不要让全班访问教师电脑的本机服务。没有源码仓访问权的学员可以通过获授权的课程渠道领取同一份学员包。
 
@@ -50,6 +50,6 @@
 
 ## 给助教的源码地图
 
-[课程清单](../classroom/catalog.mjs) 定义路线、题目与代码入口。[任务侧栏](../classroom/Workspace.vue) 接收操作完成事件，[学习记录](../classroom/progress.mjs) 负责清洗和合并。三个浏览器工作台均有独立的 `model.mjs`、`test/` 和 `e2e/`。改动后可按[开发说明](../README.md)验证。
+[课程清单](../classroom/catalog.mjs) 定义路线、题目与代码入口。[任务侧栏](../classroom/Workspace.tsx) 接收操作完成事件，[学习记录](../classroom/progress.mjs) 负责清洗和合并。三个浏览器工作台均有独立的 `model.mjs`、`test/` 和 `e2e/`。改动后可按[开发说明](../README.md)验证。
 
 课堂入口使用 [本机服务器](../classroom.mjs) 和 [课堂适配器](../runtime/tools.mjs)。HTTP 仅访问内置示例，SQL 使用内存数据库，SSH、Git、Docker 和局域网环节使用演示数据。六个独立目录的开发模式包含额外的连接能力，请将课堂作业限定在根目录的学员入口。

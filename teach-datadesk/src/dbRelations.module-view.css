@@ -1,0 +1,367 @@
+.db-relations[data-ui-b0711872] {
+  width: min(1330px, 96vw);
+  height: min(840px, 92dvh);
+  max-height: 96dvh;
+  max-width: 97vw;
+  padding: 0;
+  border: 1px solid var(--line);
+  color: var(--text);
+  overflow: hidden;
+}
+.db-relations[open][data-ui-b0711872] {
+  display: flex;
+  flex-direction: column;
+}
+.db-relations[data-ui-b0711872]::backdrop {
+  background: #10182e69;
+}
+.relations-head[data-ui-b0711872],
+.relations-nav[data-ui-b0711872],
+.lookup[data-ui-b0711872],
+.db-truncated[data-ui-b0711872],
+.relationship[data-ui-b0711872],
+.relation-name[data-ui-b0711872],
+.mapping[data-ui-b0711872],
+.column[data-ui-b0711872],
+.index-row > div[data-ui-b0711872],
+.draft header[data-ui-b0711872],
+h3[data-ui-b0711872] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+.relations-head[data-ui-b0711872] {
+  padding: 15px 20px;
+  gap: 14px;
+  border-bottom: 1px solid var(--line);
+}
+.graph-icon[data-ui-b0711872] {
+  display: grid;
+  place-items: center;
+  width: 39px;
+  height: 39px;
+  flex: none;
+  border-radius: 12px;
+  background: var(--tint);
+  color: var(--accent);
+}
+.graph-title[data-ui-b0711872] {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+  margin-right: auto;
+}
+.graph-title strong[data-ui-b0711872] {
+  font-size: 16px;
+  font-weight: 620;
+}
+.graph-title span[data-ui-b0711872],
+.feedback[data-ui-b0711872] {
+  font-size: 12px;
+  color: var(--muted);
+}
+.relations-nav[data-ui-b0711872] {
+  gap: 3px;
+}
+.lookup[data-ui-b0711872] {
+  position: relative;
+  background: var(--panel);
+  width: clamp(220px, 24vw, 320px);
+  border: 1px solid var(--input-border);
+  border-radius: 8px;
+  padding-inline: 11px;
+  color: var(--muted);
+  margin-left: 9px;
+}
+.lookup[data-ui-b0711872]:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--tint);
+}
+.lookup input[data-ui-b0711872] {
+  flex: 1;
+  height: 33px;
+  outline: none;
+  color: var(--text);
+}
+.options[data-ui-b0711872] {
+  position: absolute;
+  z-index: 4;
+  right: 0;
+  top: calc(100% + 6px);
+  width: max(100%, min(340px, 88vw));
+  padding: 5px;
+  box-shadow: 0 12px 24px #061f3830;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  max-height: min(45dvh, 360px);
+  overflow: auto;
+}
+.options button[data-ui-b0711872] {
+  height: 34px;
+  justify-content: flex-start;
+  padding: 0 10px;
+  width: 100%;
+  color: var(--text);
+  font-size: 12px;
+}
+.options button[aria-selected='true'][data-ui-b0711872] {
+  background: var(--tint);
+  color: var(--accent);
+}
+.options small[data-ui-b0711872],
+.column small[data-ui-b0711872] {
+  margin-left: auto;
+  max-width: 46%;
+  color: var(--muted);
+}
+.options p[data-ui-b0711872],
+.inspector-list > p[data-ui-b0711872] {
+  padding: 18px 10px;
+  text-align: center;
+  color: var(--muted);
+  font-size: 12px;
+}
+.relation-body[data-ui-b0711872] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) clamp(300px, 26vw, 355px);
+  grid-template-rows: minmax(0, 1fr);
+  min-height: 0;
+  flex: 1;
+}
+aside[data-ui-b0711872] {
+  display: flex;
+  flex-direction: column;
+  border-left: 1px solid var(--line);
+  min-height: 0;
+  overflow: auto;
+}
+h3[data-ui-b0711872] {
+  font-size: 15px;
+  padding: 18px 19px 9px;
+  font-weight: 620;
+}
+h3 svg[data-ui-b0711872],
+.relation-name svg[data-ui-b0711872],
+.draft header > svg[data-ui-b0711872],
+.index-row svg[data-ui-b0711872] {
+  color: var(--accent);
+}
+.switch[data-ui-b0711872] {
+  display: flex;
+  gap: 20px;
+  padding: 0 18px;
+  border-bottom: 1px solid var(--line);
+}
+.switch button[data-ui-b0711872] {
+  height: 36px;
+  color: var(--muted);
+  font-weight: 500;
+  border-radius: 0;
+}
+.switch button[data-ui-b0711872]:hover {
+  color: var(--accent);
+  background: transparent;
+}
+.switch button[aria-pressed='true'][data-ui-b0711872] {
+  color: var(--accent);
+  box-shadow: inset 0 -2px var(--accent);
+  font-weight: 600;
+}
+.switch span[data-ui-b0711872] {
+  font-size: 11px;
+}
+.inspector-list[data-ui-b0711872] {
+  padding: 12px;
+  min-height: 100px;
+  overflow: auto;
+  flex: 1;
+}
+.relationship[data-ui-b0711872] {
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 0 8px 0 12px;
+  gap: 4px;
+  margin-bottom: 8px;
+}
+.relationship.selected[data-ui-b0711872] {
+  background: var(--tint);
+  border-color: color-mix(in srgb, var(--accent) 48%, var(--line));
+}
+.relationship[data-ui-b0711872]:hover:not(.selected) {
+  background: var(--panel);
+}
+.inspect[data-ui-b0711872] {
+  flex: 1;
+  display: grid;
+  justify-content: stretch;
+  gap: 5px;
+  padding: 10px 0;
+  text-align: left;
+  background: transparent;
+}
+.relation-name b[data-ui-b0711872],
+.draft b[data-ui-b0711872],
+.index-row b[data-ui-b0711872] {
+  font-weight: 590;
+}
+.relation-name small[data-ui-b0711872] {
+  margin-left: auto;
+  color: var(--muted);
+}
+.mapping[data-ui-b0711872],
+.constraint[data-ui-b0711872] {
+  font-size: 11px;
+  color: var(--muted);
+  padding-left: 22px;
+}
+.selected .mapping[data-ui-b0711872],
+.selected small[data-ui-b0711872] {
+  color: var(--subtle);
+}
+.mapping span[data-ui-b0711872] {
+  max-width: 46%;
+}
+.constraint[data-ui-b0711872] {
+  display: block;
+}
+.column[data-ui-b0711872] {
+  padding: 0 10px;
+  justify-content: flex-start;
+  height: 34px;
+  width: 100%;
+}
+.column.selected[data-ui-b0711872] {
+  background: var(--tint);
+  color: var(--accent);
+}
+.index-row[data-ui-b0711872] {
+  border-bottom: 1px solid var(--line);
+  padding: 10px 7px 14px;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.index-row p[data-ui-b0711872] {
+  color: var(--muted);
+  margin-block: 6px;
+}
+.index-row b[data-ui-b0711872] {
+  min-width: 0;
+}
+.keys[data-ui-b0711872] {
+  flex-wrap: wrap;
+}
+.keys span[data-ui-b0711872] {
+  background: var(--soft);
+  border-radius: 5px;
+  padding: 3px 7px;
+}
+.draft[data-ui-b0711872] {
+  border-top: 1px solid var(--line);
+  padding: 10px 16px 14px;
+  font-size: 12px;
+}
+.draft pre[data-ui-b0711872] {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 9px;
+  padding: 10px 12px;
+  font-size: 11px;
+  line-height: 1.75;
+  margin: 6px 0 12px;
+  max-height: 160px;
+  overflow: auto;
+}
+.draft pre[data-ui-b0711872]:focus-visible {
+  outline: 2px solid var(--accent);
+}
+.draft .btn[data-ui-b0711872] {
+  width: 100%;
+  height: 34px;
+}
+.draft p[data-ui-b0711872] {
+  text-align: center;
+  color: var(--muted);
+  margin-top: 8px;
+  font-size: 11px;
+}
+@media (max-width: 880px) {
+  .db-relations[data-ui-b0711872] {
+    width: 96vw;
+    height: 96dvh;
+  }
+  .relation-body[data-ui-b0711872] {
+    display: flex;
+    flex-direction: column;
+    overflow: auto;
+  }
+  .db-diagram[data-ui-b0711872] {
+    flex: none;
+    height: clamp(285px, 46dvh, 445px);
+  }
+  aside[data-ui-b0711872] {
+    border-left: 0;
+    border-top: 1px solid var(--line);
+    overflow: visible;
+    flex: none;
+  }
+  h3[data-ui-b0711872] {
+    padding: 12px 16px 4px;
+  }
+  .inspector-list[data-ui-b0711872] {
+    flex: auto;
+    max-height: 300px;
+    min-height: 80px;
+  }
+  .relationship[data-ui-b0711872] {
+    margin-bottom: 5px;
+  }
+  .draft pre[data-ui-b0711872] {
+    font-size: 12px;
+  }
+}
+@media (max-width: 620px) {
+  .relations-head[data-ui-b0711872] {
+    padding: 10px 12px;
+    gap: 9px;
+    flex-wrap: wrap;
+  }
+  .relations-nav[data-ui-b0711872] {
+    order: 3;
+    width: 100%;
+  }
+  .graph-title[data-ui-b0711872] {
+    flex: 1;
+  }
+  .graph-icon[data-ui-b0711872] {
+    width: 33px;
+    height: 33px;
+  }
+  .graph-title strong[data-ui-b0711872] {
+    font-size: 14px;
+  }
+  .graph-title span[data-ui-b0711872] {
+    font-size: 11px;
+  }
+  .lookup[data-ui-b0711872] {
+    flex: 1;
+    margin-left: 3px;
+  }
+  .lookup input[data-ui-b0711872] {
+    height: 29px;
+  }
+  .options[data-ui-b0711872] {
+    width: calc(96vw - 26px);
+  }
+  .graph-close[data-ui-b0711872] {
+    margin-left: auto;
+  }
+}
+@media (max-width: 355px) {
+  .engine-caption[data-ui-b0711872] {
+    display: none;
+  }
+}

@@ -1,6 +1,6 @@
 {
   "name": "teach-projects",
-  "version": "1.1.0",
+  "version": "2.0.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -18,20 +18,31 @@
     "test:ui": "playwright test",
     "setup": "node scripts/build.mjs --setup",
     "build:hub": "vite build --mode classroom",
-    "review": "npm run build && npm test && npm run test:tools && npm run test:ui",
-    "packaging": "python3 scripts/package.py"
+    "review": "npm run typecheck && npm run build && npm test && npm run test:tools && npm run test:ui",
+    "packaging": "python3 scripts/package.py",
+    "typecheck": "tsc --noEmit && node scripts/check-types.mjs"
   },
   "dependencies": {
     "@fontsource-variable/inter": "^5.2.8",
     "@fontsource-variable/jetbrains-mono": "^5.2.0",
     "@fontsource-variable/noto-sans-sc": "^5.2.0",
-    "@lucide/vue": "^1.96.0",
-    "vue": "^3.5.13"
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "mobx": "^7.1.9",
+    "mobx-react-lite": "^5.1.4",
+    "lucide-react": "^1.96.0",
+    "@radix-ui/react-tooltip": "^1.5.2",
+    "@tanstack/react-query": "^5.108.10"
   },
   "devDependencies": {
     "@playwright/test": "^1.56.1",
-    "@vitejs/plugin-vue": "^6.0.1",
     "axe-core": "^4.11.4",
-    "vite": "^7.3.8"
+    "vite": "^7.3.8",
+    "@vitejs/plugin-react": "^5.2.0",
+    "typescript": "5.9",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "tailwindcss": "^4.3.5",
+    "@tailwindcss/vite": "^4.3.5"
   }
 }

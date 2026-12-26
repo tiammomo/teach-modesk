@@ -1,0 +1,39 @@
+.db-editor {
+  min-height: 0;
+  height: 100%;
+  overflow: hidden;
+}
+.db-editor .cm-editor {
+  height: 100%;
+  font-size: 1.05em;
+}
+.db-editor .cm-scroller {
+  font-family: var(--mono);
+  line-height: 1.72;
+}
+.db-editor .cm-gutters {
+  background: var(--surface);
+  color: var(--faint);
+  border: none;
+  padding-left: 12px;
+}
+.db-editor .cm-line {
+  padding: 0 14px;
+}
+.db-editor .cm-content {
+  padding-block: 12px;
+}
+.db-editor .cm-activeLine,
+.db-editor .cm-activeLineGutter {
+  background: var(--panel);
+}
+.db-editor .cm-focused {
+  outline: none;
+}
+.db-editor .cm-cursor {
+  border-color: var(--text);
+}
+.db-editor .cm-focused .cm-activeLine,
+.db-editor .cm-focused .cm-activeLineGutter {
+  background: var(--tint);
+}

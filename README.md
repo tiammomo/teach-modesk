@@ -2,13 +2,15 @@
 
 围绕一笔订单，练习调试接口、查询数据、读日志和恢复消息。每个工作台都能独立使用，附操作任务、验收方式、源码和示例。课堂数据相互独立，相同的订单号便于对照。
 
-[下载学员包 v1.1.0](https://github.com/moyuan-teach/teach-projects/releases/download/v1.1.0/teach-projects-1.1.0.zip) · [SHA-256 校验文件](https://github.com/moyuan-teach/teach-projects/releases/download/v1.1.0/teach-projects-1.1.0.zip.sha256) · [教师手册](docs/teaching.md) · [深色界面](docs/dark.png) · [手机界面](docs/mobile.png)
+[旧版学员包 v1.1.0](https://github.com/moyuan-teach/teach-projects/releases/download/v1.1.0/teach-projects-1.1.0.zip) · [SHA-256 校验文件](https://github.com/moyuan-teach/teach-projects/releases/download/v1.1.0/teach-projects-1.1.0.zip.sha256) · [教师手册](docs/teaching.md) · [深色界面](docs/dark.png) · [手机界面](docs/mobile.png)
+
+**当前源码为 2.0.0。** 17 个工作台均使用 React 19 和 TypeScript。教师可从源码构建新包。上面的 v1.1.0 链接仍供原班级使用，包含旧版前端。
 
 ![实训室首页](docs/workspace.png)
 
 ## 学员从这里开始
 
-1. 从老师处领取完整的 `teach-projects-1.1.0.zip`，或使用有权限的 GitHub 账号下载上方附件。请先解压。GitHub 自动生成的 Source code 只含源码。
+1. 从老师处领取完整的 `teach-projects-2.0.0.zip`，或使用有权限的 GitHub 账号下载上方附件。请先解压。GitHub 自动生成的 Source code 只含源码。
 2. 电脑上需要 Node.js 22.18 或更新版本。进入包含 `classroom.mjs` 的目录，Windows 可以双击 `start.bat`，macOS 和 Linux 可以运行 `sh start.command`。各平台也可以直接运行下面的命令。
 
    ```sh
@@ -59,10 +61,19 @@ npm run setup
 npm start
 ```
 
-- `npm run setup` 根据锁文件安装根目录及六个独立项目的依赖，构建课堂页面。日常修改后执行 `npm run build`。若只改统一入口和内嵌 Vue 组件，可执行 `npm run build:hub`。
-- `npm run dev` 启动首页和 Vue 组件的开发预览。检查独立工具和课堂服务时使用完整构建与 `npm start`。
+- `npm run setup` 根据锁文件安装根目录及七个独立项目的依赖，构建课堂页面。日常修改后执行 `npm run build`。若只改统一入口和内嵌 React 组件，可执行 `npm run build:hub`。
+- `npm run dev` 启动首页和 React 组件的开发预览。检查独立工具和课堂服务时使用完整构建与 `npm start`。
 - `npm test` 检查课程、进度、课堂服务和练习逻辑，需已有构建。`npm run test:tools` 运行六个独立项目的单元测试。
-- 首次运行浏览器测试先执行 `npx playwright install chromium`，也可设置 `CHROMIUM_EXECUTABLE_PATH`。`npm run test:ui` 启动独立的本机课堂进行测试。`npm run review` 依次重建并运行以上检查。
+- 首次运行浏览器测试先执行 `npx playwright install chromium`，也可设置 `CHROMIUM_EXECUTABLE_PATH`。`npm run test:ui` 启动独立的本机课堂进行测试。`npm run review` 先执行 `npm run typecheck`，再重建并运行以上检查。
 - 发布前检查待提交文件，完成构建后在干净的 Git 工作区运行 `npm run packaging`。打包使用 Python 3，输出在 `releases/`。分发 ZIP 和同名 SHA-256 文件，保留包中的依赖声明。
 
 [sources.json](sources.json) 记录独立仓库的源版本，课堂目录是可直接阅读的源码快照，包含课堂模式适配。DevDesk 沿用早期 DdevDesk 的源码并统一名称。LanDesk 只包含离线教学界面和练习。统一入口、内嵌工作台与打包脚本在本仓库维护。
+
+
+## 开发版的运行边界
+
+- 首页、任务侧栏和十个内嵌练习从 [classroom/main.tsx](classroom/main.tsx) 启动。收藏、最近使用、完成记录和导入导出沿用原数据格式。
+- 六个工具的网页由实训室提供独立的本机地址。[课堂能力清单](runtime/tools.mjs) 只开放站内演示接口和内存示例库。SSH、Git、Docker 与 LanDesk 使用合成数据。课堂不启动独立版 Go 进程。
+- DataDesk 按连接复用只读示例数据库。最多同时运行 4 个查询进程，单次限 12 秒，空闲 30 秒回收进程。取消、断开、出错会释放对应进程。连接空闲 15 分钟后失效。
+- 七个进阶工具共用[任务客户端](accelerator/lab.ts)。可选 Python 计算环境和 CPU 路线见[实训指南](docs/compute.md)。LanDesk 独立编译静态演示，课堂不加载设备适配器。
+- 维护共享组件请参阅 [Desk 组件与验收](https://github.com/moyuan-teach/teach-workspace/tree/main/desk-kit)。连接真实服务的验收在各独立仓库进行。

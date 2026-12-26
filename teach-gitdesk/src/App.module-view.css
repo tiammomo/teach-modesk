@@ -1,0 +1,15 @@
+.switch-notice[data-ui-2ffc32c5] {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex: none;
+  padding: 8px 12px;
+  background: var(--tint);
+  color: var(--subtle);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+.switch-notice .btn[data-ui-2ffc32c5] {
+  flex: none;
+}

@@ -1,0 +1,40 @@
+.reader[data-ui-38b0d270] {
+  container-type: inline-size;
+}
+.reader a[data-ui-38b0d270] {
+  color: var(--accent);
+  font-size: 13px;
+  margin-left: auto;
+}
+.reader [role='alert'][data-ui-38b0d270] {
+  color: var(--red);
+  font-size: 13px;
+}
+.reader [aria-pressed='true'][data-ui-38b0d270] {
+  color: var(--accent);
+  background: var(--tint);
+  border-color: var(--accent);
+}
+.sample[data-ui-38b0d270] {
+  display: flex;
+  align-items: center;
+  gap: 20px;
+  flex-wrap: wrap;
+}
+.sample canvas[data-ui-38b0d270] {
+  width: 110px;
+  height: 110px;
+  image-rendering: pixelated;
+  border-radius: 9px;
+}
+.sample div.lab-fields[data-ui-38b0d270] {
+  flex: 1 1 300px;
+  gap: 9px;
+}
+.sample strong[data-ui-38b0d270] {
+  color: var(--accent);
+}
+.sample label[data-ui-38b0d270] {
+  font-size: 13px;
+  color: var(--muted);
+}

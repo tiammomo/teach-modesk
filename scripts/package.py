@@ -30,9 +30,17 @@ apps = [f.parent for f in paths if f.name=='package-lock.json']
 notices = {}
 for app in apps:
     dist = app / 'dist'
-    if not (dist / 'index.html').is_file():
-        raise SystemExit(f'请先构建 {app}')
-    for f in sorted(dist.rglob('*')):
+    if app == Path('teach-landesk'):
+        # A classic script also works from an offline file:// demo.
+        bundle = app / 'web' / 'workspace.js'
+        if not bundle.is_file() or bundle.is_symlink() or not bundle.stat().st_size:
+            raise SystemExit(f'请先构建 {app}')
+        assets = [bundle]
+    else:
+        if not (dist / 'index.html').is_file():
+            raise SystemExit(f'请先构建 {app}')
+        assets = sorted(dist.rglob('*'))
+    for f in assets:
         if f.is_symlink():
             raise SystemExit(f'构建目录包含符号链接 {f}')
         if not f.is_file():

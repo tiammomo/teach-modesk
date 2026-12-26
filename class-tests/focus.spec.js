@@ -92,7 +92,7 @@ test.describe('课堂子页面', () => {
   })
 
   test('LanDesk 静态页脚本缺失时给出恢复入口', async ({ page }) => {
-    await page.route('**/lan-demo/app.js', route => route.abort())
+    await page.route('**/lan-demo/workspace.js', route => route.abort())
     await page.goto('/lan/')
     await expect(page.getByRole('button', { name: '重新加载' })).toBeVisible()
   })

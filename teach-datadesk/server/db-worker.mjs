@@ -47,17 +47,23 @@ function result(fields, iterable) {
   return output.data
 }
 
+// The parent reserves each demo process for one authenticated connection.
+let store
 async function sqlite(config, sql) {
   const { DatabaseSync } = await import('node:sqlite')
   const demo = config.engine === 'demo'
   if (!demo && !statSync(config.path).isFile()) throw new Error('请选择一个 SQLite 数据库文件。')
-  const db = new DatabaseSync(demo ? ':memory:' : config.path, {readOnly:!demo, allowExtension:false})
+  const db = store ?? new DatabaseSync(demo ? ':memory:' : config.path, {readOnly:!demo, allowExtension:false})
   try {
-    db.exec('PRAGMA trusted_schema=OFF; PRAGMA temp_store=MEMORY; PRAGMA hard_heap_limit=100663296;')
-    if (demo) seedDemo(db)
-    db.exec('PRAGMA query_only=ON')
+    if (!store) {
+      db.exec('PRAGMA trusted_schema=OFF; PRAGMA temp_store=MEMORY; PRAGMA hard_heap_limit=100663296;')
+      if (demo) seedDemo(db)
+      db.exec('PRAGMA query_only=ON')
+      if (demo) store = db
+    }
     if (!sql) {
-      db.exec('BEGIN')
+      // A private immutable demo needs no transaction spanning catalog reads.
+      if (!demo) db.exec('BEGIN')
       return await readSchema(config.engine, text => {
         const stmt=db.prepare(text)
         stmt.setReturnArrays(true)
@@ -69,7 +75,7 @@ async function sqlite(config, sql) {
     stmt.setReadBigInts(true)
     return result(stmt.columns(),stmt.iterate())
   } finally {
-    db.close()
+    if (!store) db.close()
   }
 }
 
@@ -147,8 +153,10 @@ async function mysql(config, sql, plan) {
   }
 }
 
-process.once('message', async ({config,sql,plan}) => {
+process.on('disconnect', () => process.exit())
+process.on('message', async ({config,sql,plan}) => {
   try {
+    if (store && config.engine !== 'demo') throw new Error('示例库连接无效。')
     const start = performance.now()
     const execute = config.engine === 'postgres' ? postgres : config.engine === 'mysql' ? mysql : sqlite
     const data = await execute(config,sql,plan)

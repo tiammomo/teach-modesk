@@ -3,12 +3,22 @@ import { randomUUID, X509Certificate } from 'node:crypto'
 import { isAbsolute } from 'node:path'
 
 const connections = new Map()
-const jobs = new Set()
+const jobs = new Map()
+const idle = new Map()
+const maxWorkers = 4
 const idleMs = 15 * 60 * 1000
+
+function disconnect(id, item) {
+  connections.delete(id)
+  idle.get(item)?.close()
+  for (const task of jobs.values()) {
+    if (task.item === item) task.abort()
+  }
+}
 
 function expire() {
   for (const [id, item] of connections) {
-    if (Date.now() - item.seen >= idleMs) connections.delete(id)
+    if (Date.now() - item.seen >= idleMs) disconnect(id, item)
   }
 }
 const sweep = setInterval(expire, 30000)
@@ -17,7 +27,8 @@ sweep.unref()
 export function dispose() {
   clearInterval(sweep)
   connections.clear()
-  for (const job of jobs) job.kill('SIGKILL')
+  for (const task of jobs.values()) task.abort()
+  for (const worker of idle.values()) worker.close()
 }
 
 function fault(message, status = 400) {
@@ -91,32 +102,85 @@ function configFor(body) {
   return { engine, host, port, user, database, password, tls: tls !== false, ca }
 }
 
-// A separate process lets us bound synchronous SQLite work as well as network
-// jobs. Credentials travel over the IPC pipe, never via argv or the environment.
-function run(config, sql, signal, plan=false) {
+// Only the synthetic, read-only database can stay warm. Key by the private
+// connection object, never by engine name or an ID supplied by the browser.
+function acquire(item) {
+  const cached = idle.get(item)
+  if (cached) {
+    if (cached.job.connected && !cached.job.killed) {
+      cached.detach()
+      cached.job.ref()
+      cached.job.channel.ref()
+      return cached.job
+    }
+    cached.close()
+  }
+  if (jobs.size + idle.size >= maxWorkers) idle.values().next().value.close()
+  return fork(new URL('./db-worker.mjs', import.meta.url), [], {
+    execArgv: ['--max-old-space-size=128'], env: { NODE_NO_WARNINGS: '1' },
+    stdio: ['ignore','ignore','ignore','ipc'],
+  })
+}
+
+function park(item, job) {
+  // Concurrent reads of the same connection may finish in either order.
+  // Retain just one idle worker and let the application exit without waiting.
+  if (idle.has(item) || !job.connected) return job.kill('SIGKILL')
+  const timer = setTimeout(close, 30000).unref()
+  function detach() {
+    clearTimeout(timer)
+    idle.delete(item)
+    job.off('exit', detach)
+    job.off('error', close)
+  }
+  function close() {
+    detach()
+    job.kill('SIGKILL')
+  }
+  idle.set(item, {job, detach, close})
+  job.once('exit', detach)
+  job.once('error', close)
+  job.unref()
+  job.channel.unref()
+}
+
+// Synchronous SQLite work remains interruptible by terminating its process.
+// Every job exclusively owns its worker until exactly one reply or cancellation.
+function run(item, sql, signal, plan=false) {
   if (signal?.aborted) throw fault('已取消。', 499)
-  if (jobs.size >= 4) throw fault('已有 4 个任务运行中，请稍后再试。', 429)
+  if (jobs.size >= maxWorkers) throw fault('已有 4 个任务运行中，请稍后再试。', 429)
   return new Promise((resolve, reject) => {
-    const job = fork(new URL('./db-worker.mjs', import.meta.url), [], {
-      execArgv: ['--max-old-space-size=128'], env: { NODE_NO_WARNINGS: '1' },
-      stdio: ['ignore','ignore','ignore','ipc'],
-    })
-    jobs.add(job)
+    const {config} = item
+    const job = acquire(item)
     const abort = () => finish(fault('已取消。', 499))
+    const reply = packet => finish(packet.error ? fault(packet.error) : null, packet.data)
+    const exited = () => finish(fault('查询进程提前退出，请检查查询规模。', 502))
+    const failed = () => finish(fault('无法启动查询进程。', 502))
     const timer = setTimeout(() => finish(fault('执行超时（12 秒），请缩小查询范围。', 504)), 12000)
     function finish(error, result) {
-      if (!jobs.delete(job)) return
+      // A late IPC send callback belongs to this task, never to a later one.
+      if (jobs.get(job)?.abort !== abort) return
+      jobs.delete(job)
       clearTimeout(timer)
       signal?.removeEventListener('abort', abort)
-      job.kill('SIGKILL')
+      job.off('message', reply)
+      job.off('exit', exited)
+      job.off('error', failed)
+      if (!error && config.engine === 'demo') park(item, job)
+      else job.kill('SIGKILL')
       if (error) reject(error)
       else resolve(result)
     }
+    jobs.set(job, {item, abort})
     signal?.addEventListener('abort', abort, { once: true })
-    job.once('message', packet => finish(packet.error ? fault(packet.error) : null, packet.data))
-    job.once('exit', () => finish(fault('查询进程提前退出，请检查查询规模。', 502)))
-    job.once('error', () => finish(fault('无法启动查询进程。', 502)))
-    job.send({ config, sql, plan })
+    job.once('message', reply)
+    job.once('exit', exited)
+    job.once('error', failed)
+    try {
+      job.send({ config, sql, plan }, error => { if (error) failed() })
+    } catch {
+      failed()
+    }
   })
 }
 
@@ -126,21 +190,25 @@ export async function handle({path,body,signal,session}) {
   expire()
   if (path === '/api/connect') {
     if (connections.size >= 64) throw fault('连接过多，请先断开暂时不用的连接。', 429)
-    const config = configFor(body)
-    const schema = await run(config, null, signal)
+    const item = { config:configFor(body), session, seen:Date.now() }
     const id = randomUUID()
-    connections.set(id, { config, session, seen:Date.now() })
-    return { id, schema }
+    connections.set(id, item)
+    try {
+      return { id, schema:await run(item, null, signal) }
+    } catch (error) {
+      disconnect(id, item)
+      throw error
+    }
   }
   const item = connections.get(body.id)
   if (!item || item.session !== session) throw fault('连接不存在或已超过 15 分钟未使用，请重新连接。', 410)
   if (path === '/api/disconnect') {
-    connections.delete(body.id)
+    disconnect(body.id, item)
     return { disconnected:true }
   }
   item.seen = Date.now()
-  if (path === '/api/schema') return { schema: await run(item.config, null, signal) }
+  if (path === '/api/schema') return { schema: await run(item, null, signal) }
   const plan=path==='/api/plan'
   const sql=plan ? planStatement(item.config.engine,body.sql) : readStatement(body.sql)
-  return run(item.config,sql,signal,plan)
+  return run(item,sql,signal,plan)
 }

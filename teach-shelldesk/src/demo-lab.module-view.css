@@ -1,0 +1,85 @@
+.lab[data-ui-c83ae838] {
+  background: #1a2236;
+  border-top: 1px solid #33425e;
+  padding: 7px 18px 12px;
+  font-size: 12px;
+}
+header[data-ui-c83ae838],
+.exercise[data-ui-c83ae838],
+.track[data-ui-c83ae838],
+.answers[data-ui-c83ae838],
+.success[data-ui-c83ae838] {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+header[data-ui-c83ae838] {
+  margin-bottom: 4px;
+}
+header strong[data-ui-c83ae838] {
+  color: #e4eaf8;
+  font-size: 13px;
+  font-weight: 600;
+}
+header .icon-btn[data-ui-c83ae838] {
+  margin-left: auto;
+  color: #acb8d3;
+}
+.track[data-ui-c83ae838] {
+  gap: 3px;
+  margin-left: 5px;
+}
+.track i[data-ui-c83ae838] {
+  width: 18px;
+  height: 4px;
+  background: #394664;
+  border-radius: 2px;
+}
+.track .current[data-ui-c83ae838] {
+  background: #9caaff;
+}
+.track .done[data-ui-c83ae838] {
+  background: #61d8b2;
+}
+.exercise[data-ui-c83ae838] {
+  justify-content: space-between;
+  flex-wrap: wrap;
+  color: #c3cee5;
+}
+.action[data-ui-c83ae838],
+.answer[data-ui-c83ae838] {
+  padding: 5px 10px;
+  color: #eef1ff;
+  background: #303e60;
+  border: 1px solid #465981;
+}
+.action[data-ui-c83ae838] {
+  background: #505bd2;
+  border-color: #6976e7;
+}
+.action[data-ui-c83ae838]:hover:enabled {
+  background: #626fe0;
+}
+.answer[data-ui-c83ae838]:hover:enabled {
+  background: #3f4e72;
+}
+.answer[aria-pressed='true'][data-ui-c83ae838] {
+  border-color: #f0bc7c;
+  color: #f0bc7c;
+}
+.success[data-ui-c83ae838] {
+  color: #75dcbc;
+  overflow-wrap: anywhere;
+}
+@media (max-width: 660px) {
+  .lab[data-ui-c83ae838] {
+    padding: 6px 10px 10px;
+  }
+  .answers[data-ui-c83ae838] {
+    gap: 4px;
+    flex-wrap: wrap;
+  }
+  .answer[data-ui-c83ae838] {
+    padding: 5px 8px;
+  }
+}

@@ -1,0 +1,16 @@
+.note[data-ui-50c2976a] {
+  font-size: 12px;
+  color: var(--muted);
+  padding: 9px 16px;
+  background: var(--panel);
+  border-bottom: 1px solid var(--line);
+}
+.warning[data-ui-50c2976a] {
+  color: var(--text);
+  border-left: 3px solid var(--accent);
+  background: var(--tint);
+}
+.truncate[data-ui-50c2976a] {
+  max-width: 35%;
+  color: var(--subtle);
+}

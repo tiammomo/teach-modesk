@@ -1,5 +1,7 @@
 # GitDesk 操作与练习
 
+> 课堂请先阅读[课堂入口](../README.md)。以下需要独立运行、真实连接或浏览器测试的步骤使用[独立版仓库](https://github.com/moyuan-teach/teach-gitdesk)。
+
 ## 追溯订单实收金额
 
 首次打开时使用浏览器内置的 `order-service` 示例。提交标识和文件片段均为教学数据。

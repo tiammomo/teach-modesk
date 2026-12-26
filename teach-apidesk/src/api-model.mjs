@@ -96,7 +96,7 @@ export function compile(spec, variables) {
   return result
 }
 
-export function curl({ url, method, headers, body, timeoutMs }) {
+export function curl({ url, method, headers, body = undefined, timeoutMs }) {
   const quote = text => "'" + text.replaceAll("'", "'\\''") + "'"
   const parts = ['curl -i --globoff', method === 'HEAD' ? '--head' : '-X ' + method, '--max-time ' + timeoutMs / 1000]
   for (const h of headers) parts.push('-H ' + quote(h.key + ': ' + h.value))

@@ -1,0 +1,55 @@
+svg[data-ui-4ed89ef1] {
+  display: block;
+  margin: 0 auto;
+  width: 100%;
+  max-width: 720px;
+}
+text[data-ui-4ed89ef1] {
+  font: 12px var(--mono);
+  fill: var(--muted);
+}
+polyline[data-ui-4ed89ef1] {
+  stroke-width: 2.5;
+  fill: none;
+  stroke-linejoin: round;
+}
+circle[data-ui-4ed89ef1] {
+  stroke: var(--surface);
+  stroke-width: 1.5;
+}
+.legend[data-ui-4ed89ef1] {
+  display: flex;
+  justify-content: center;
+  flex-wrap: wrap;
+  gap: 6px 20px;
+  font-size: 12px;
+  color: var(--muted);
+}
+.legend span[data-ui-4ed89ef1]::before {
+  content: '';
+  display: inline-block;
+  width: 12px;
+  height: 3px;
+  background: var(--accent);
+  vertical-align: middle;
+  margin-right: 6px;
+  border-radius: 2px;
+}
+.legend span + span[data-ui-4ed89ef1]::before {
+  background: var(--green);
+}
+summary[data-ui-4ed89ef1] {
+  color: var(--accent);
+  font-size: 12px;
+  text-align: right;
+}
+.values[data-ui-4ed89ef1] {
+  max-height: 170px;
+  overflow: auto;
+}
+table[data-ui-4ed89ef1] {
+  width: 100%;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+}

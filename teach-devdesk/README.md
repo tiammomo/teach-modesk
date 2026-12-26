@@ -1,6 +1,8 @@
 # DevDesk · 开发者工具箱
 
-> 学员请从[实训室](../README.md)启动课堂示例。下文介绍本工具独立运行时的功能，开发命令在本目录执行。
+> 从[实训室](../README.md)进入课堂。使用内置样例练习格式转换、查找和导出。数据处理在浏览器中完成。
+>
+> 本目录是课堂快照。文中涉及真实系统、连接参数、可写选项和独立运行的说明适用于[独立版](https://github.com/moyuan-teach/teach-devdesk)。
 
 把订单 JSON、配置、SQL 或日志粘贴到浏览器，立即查看转换结果。可以从本机打开 UTF-8 文本、生成二维码和压缩图片。首次打开自带一笔订单示例，编译完成后可离线使用。
 
@@ -8,24 +10,9 @@
 
 ![DevDesk 的 JSON 格式化与结果对照](docs/workspace.png)
 
-## 在本机运行
+## 课堂启动
 
-使用 Node.js 22.18 或更新版本与 npm，在仓库根目录执行以下命令。
-
-```bash
-npm ci --ignore-scripts
-npm run dev
-```
-
-打开 [http://127.0.0.1:4317](http://127.0.0.1:4317/)。第一次启动会构建网页，之后可运行 `npm start`。修改源码后请再次构建。通过环境变量 `PORT` 可以改端口。按 Ctrl+C 停止服务。
-
-按 Alt + F1 或点击底栏「实训」，按提示在订单示例里完成三道题。可另开示例页，保留当前工作台。实训进度只在本机浏览器保存已答对的题号。点击底栏「专注模式」可收起导航，按 Esc 退出。
-
-在「界面设置 → 启动与迁移」可设置默认页面，复制只包含页面标识的本机链接，或导出 JSON 设置。导入时先预览再确认。跨工具导入仅应用外观。打开带页面标识的链接优先使用链接指定的页面。[直接浏览 JSON 树](http://127.0.0.1:4317/#view=tree) 或[生成 TypeScript 类型](http://127.0.0.1:4317/#view=types)。
-
-支持网页应用安装的浏览器可以将 DevDesk 添加到桌面。桌面入口仍需本机服务运行。服务启动后也可直接从浏览器收藏夹进入。
-
-在同级 `teach-workspace` 执行 `node desks.mjs --app=DevDesk` 可独立运行，使用原端口。需要三款开发工具联动时，在同级 `teach-workspace` 目录执行 `node desks.mjs --dev`，详见该仓库的 `docs/dev-desks.md`。
+从实训室根目录运行 `npm run setup` 和 `npm start`。学员包已包含构建结果，解压后只需运行 `node classroom.mjs`。
 
 ## 先试一遍
 
@@ -102,12 +89,6 @@ Node 服务仅监听 `127.0.0.1`，提供静态资源及本地会话状态检查
 
 ## 开发与验收
 
-[工具清单](src/catalog.js)维护中文名称、检索词和样例。[文本工具页](src/TextTool.vue)控制输入、模式和文件读写。[转换模块](src/transforms.mjs)通过 [Worker](src/convert.worker.js) 运行。[编辑器](src/CodePane.vue)使用 CodeMirror 6。正则、Markdown 和 XML 使用[独立转换模块](src/text-extras.mjs)和[工作线程](src/extras.worker.js)。[时间计划](src/cron.mjs)和[颜色转换](src/color.mjs)均在浏览器内完成。[表格预览](src/TableView.vue)由表格转换和模拟数据共用。[工作线程](src/workbook.worker.js)仅在处理 XLSX 时加载 ExcelJS。二维码和图片处理分别位于 [QrTool.vue](src/QrTool.vue) 与 [ImageTool.vue](src/ImageTool.vue)。
+从 [App.tsx](src/App.tsx) 查看页面逻辑。[Shell.tsx](src/Shell.tsx) 提供通用工作区和快捷操作。[连接状态面板](src/ServiceStatus.tsx) 支持重新检查、手动验证和复制诊断信息。
 
-```bash
-npm test
-npx playwright install chromium
-npm run review
-```
-
-已有 Chromium 时可设置 `CHROMIUM_EXECUTABLE_PATH` 跳过下载。运行 `npm run review` 会构建前端、执行 Node 单元测试和 Playwright 交互测试。测试使用本机示例，无需账号。
+在实训室根目录执行 `npm run typecheck` 和 `npm run review`。课堂运行能力由[演示清单](../runtime/tools.mjs)限制。独立 Go 程序的构建、浏览器回归和真实连接测试见[独立版仓库](https://github.com/moyuan-teach/teach-devdesk)。

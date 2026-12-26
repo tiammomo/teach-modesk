@@ -1,0 +1,123 @@
+.find-row[data-ui-8d89ff67],
+.lookup[data-ui-8d89ff67],
+.node[data-ui-8d89ff67],
+.selection div[data-ui-8d89ff67] {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.find-row[data-ui-8d89ff67] {
+  flex: 1 1 235px;
+  background: var(--surface);
+  border: 1px solid var(--input-border);
+  padding: 2px 4px 2px 9px;
+  color: var(--muted);
+  border-radius: 7px;
+}
+.find-row input[data-ui-8d89ff67],
+.lookup input[data-ui-8d89ff67] {
+  flex: 1;
+  color: var(--text);
+}
+.find-row input[data-ui-8d89ff67]:focus {
+  outline: none;
+}
+.find-row[data-ui-8d89ff67]:focus-within {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--tint);
+}
+.find-row span[data-ui-8d89ff67] {
+  font-size: 12px;
+}
+.lookup[data-ui-8d89ff67] {
+  flex: none;
+  padding: 10px;
+  border-bottom: 1px solid var(--line);
+}
+.lookup select[data-ui-8d89ff67] {
+  width: 91px;
+}
+.path-error[data-ui-8d89ff67] {
+  padding: 6px 12px;
+  color: var(--red);
+  overflow-wrap: anywhere;
+}
+.nodes[data-ui-8d89ff67] {
+  position: relative;
+  overflow: auto;
+  flex: 1;
+  padding: 6px 0;
+}
+.node[data-ui-8d89ff67] {
+  gap: 0;
+  min-width: 0;
+  color: var(--subtle);
+}
+.node[data-ui-8d89ff67]:hover {
+  background: var(--soft);
+}
+.node.chosen[data-ui-8d89ff67],
+.node.chosen[data-ui-8d89ff67]:hover {
+  background: var(--tint);
+}
+.node-pad[data-ui-8d89ff67],
+.node .icon-btn[data-ui-8d89ff67] {
+  width: 23px;
+  flex: none;
+}
+.node-content[data-ui-8d89ff67] {
+  flex: 1;
+  height: 31px;
+  justify-content: flex-start;
+  text-align: left;
+  gap: 12px;
+  padding-right: 12px;
+  font-size: 12px;
+}
+.node-content[data-ui-8d89ff67]:hover {
+  background: transparent;
+}
+.node-key[data-ui-8d89ff67] {
+  max-width: 60%;
+  flex: none;
+  color: var(--blue);
+}
+.kind-number[data-ui-8d89ff67] {
+  color: var(--orange);
+}
+.kind-string[data-ui-8d89ff67] {
+  color: var(--green);
+}
+.kind-boolean[data-ui-8d89ff67],
+.kind-null[data-ui-8d89ff67] {
+  color: var(--accent);
+}
+.selection[data-ui-8d89ff67] {
+  padding: 12px;
+  border-top: 1px solid var(--line);
+  background: var(--panel);
+  min-width: 0;
+}
+.selection div code[data-ui-8d89ff67] {
+  color: var(--accent);
+  font-size: 12px;
+}
+.selection pre[data-ui-8d89ff67]:focus-visible {
+  outline: 2px solid var(--accent);
+}
+.selection pre[data-ui-8d89ff67] {
+  margin-top: 8px;
+  max-height: 95px;
+  overflow: auto;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+@container (max-width:710px) {
+  .json-explorer .dev-grid[data-ui-8d89ff67]:not(.uuid) {
+    grid-template-rows: minmax(230px, 0.7fr) minmax(390px, 1.3fr);
+    min-height: 620px;
+  }
+  .lookup[data-ui-8d89ff67] {
+    padding: 7px;
+  }
+}

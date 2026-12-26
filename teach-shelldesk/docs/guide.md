@@ -1,5 +1,7 @@
 # ShellDesk 使用与实训
 
+> 课堂请先阅读[课堂入口](../README.md)。以下需要独立运行、真实连接或浏览器测试的步骤使用[独立版仓库](https://github.com/moyuan-teach/teach-shelldesk)。
+
 ## 先用演示环境练习
 
 启动后，浏览器打开 `web-01` 演示终端。左侧切换到 `api-01` 或 `db-01`，每个标签有自己的工作目录和输入历史。三个演示地址都是文档示例地址，输入由浏览器内的模拟器处理，不会发起 SSH 连接，也不会启动本机命令行。
@@ -77,15 +79,15 @@
 
 | 模块 | 关注点 |
 | --- | --- |
-| [会话管理](../src/App.vue) | 主机分组、标签、快捷命令和可信主机记录 |
+| [会话管理](../src/App.tsx) | 主机分组、标签、快捷命令和可信主机记录 |
 | [窗格布局](../src/ssh-layout.js) 和 [工作区状态](../src/ssh-workspace.js) | 固定窗格身份、输入目标和终端生命周期 |
-| [终端偏好](../src/ssh-preferences.vue) 和 [配色配置](../src/ssh-themes.js) | 校验偏好，区分全局设置与单个会话缩放 |
-| [连接表单](../src/ssh-profile.vue) | 保存公开字段，单次传递凭据 |
-| [终端组件](../src/ssh-terminal.vue) | xterm.js、尺寸变化、指纹确认、WebSocket 消息 |
+| [终端偏好](../src/ssh-preferences.tsx) 和 [配色配置](../src/ssh-themes.js) | 校验偏好，区分全局设置与单个会话缩放 |
+| [连接表单](../src/ssh-profile.tsx) | 保存公开字段，单次传递凭据 |
+| [终端组件](../src/ssh-terminal.tsx) | xterm.js、尺寸变化、指纹确认、WebSocket 消息 |
 | [演示解释器](../src/ssh-demo.js) | 仅在浏览器内处理有限的命令集合 |
-| [日志练习](../src/demo-lab.vue) | 按模拟器报告的目录变化、路径确认和日志读取事件推进，直接复用示例日志校验答案 |
-| [文件面板](../src/ssh-files.vue) 和 [只读 SFTP](../server/ssh-files.mjs) | 每个会话独立处理文件请求、限长读取、超时和取消 |
-| [日志阅读器](../src/ssh-logs.vue) 和 [片段分析](../src/ssh-logs.js) | 跟随与暂停、UTF-8 边界、重叠比较、行号和筛选 |
+| [日志练习](../src/demo-lab.tsx) | 按模拟器报告的目录变化、路径确认和日志读取事件推进，直接复用示例日志校验答案 |
+| [文件面板](../src/ssh-filesPanel.tsx) 和 [只读 SFTP](../server/ssh-files.mjs) | 每个会话独立处理文件请求、限长读取、超时和取消 |
+| [日志阅读器](../src/ssh-logsPanel.tsx) 和 [片段分析](../src/ssh-logs.js) | 跟随与暂停、UTF-8 边界、重叠比较、行号和筛选 |
 | [SSH 网关](../server/tool.mjs) | 每个连接独立管理状态，检查主机公钥后认证并创建 PTY |
 | [本机服务](../server/core.mjs) | 校验 Host、Origin、会话 Cookie 和页面令牌 |
 

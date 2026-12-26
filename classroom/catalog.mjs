@@ -44,7 +44,7 @@ export const courses = [
     goal:'找出修复退款统计的提交和回归测试',
     steps:['在 order-service 的提交图中选择退款修复 b842a90。','对照 src/orders/summary.ts 修改前后的判断。','查看 tests/summary.test.ts，找出新增测试覆盖的情形。'],
     question:'统计实收金额时，应保留哪类订单？',options:['只要有支付时间即可','已支付且未退款','已退款或未支付'],answer:1,
-    reason:'需要同时满足支付条件、排除退款。修复业务逻辑后还应验证退款场景的测试。',source:'src/App.vue'
+    reason:'需要同时满足支付条件、排除退款。修复业务逻辑后还应验证退款场景的测试。',source:'src/App.tsx'
   },
   {
     id:'dock',name:'DockDesk',icon:'Container',color:'#156bba',title:'容器管理',tag:'Docker',
@@ -75,21 +75,21 @@ export const courses = [
     summary:'用时间分布、服务筛选和请求链路追踪异常。',minutes:7,live:true,
     goal:'追踪通知依赖的失败与重试',
     steps:['在示例日志中查找订单 MO20261208108 或 tr-order-108。','找到通知依赖返回 503 的错误，打开请求链路。','沿着同一个追踪标识查看后续重试成功的记录。'],
-    reason:'同一条请求链路串起失败与后续成功。跨工具的示例彼此独立，本次练习只使用 LogDesk 的日志。',source:'App.vue'
+    reason:'同一条请求链路串起失败与后续成功。跨工具的示例彼此独立，本次练习只使用 LogDesk 的日志。',source:'App.tsx'
   },
   {
     id:'cache',name:'CacheDesk',icon:'Layers3',color:'#b7383c',title:'缓存与过期',tag:'Redis',
     summary:'编辑多种类型的缓存键，拨动虚拟时钟验证过期。',minutes:6,live:true,
     goal:'为订单缓存设置生存时间',
     steps:['选择 order:MO20261208108，查看哈希字段。','点击「设置过期时间」，选择 10 秒并应用。','将虚拟时钟推进 10 秒，检查这个键是否已经过期。'],
-    reason:'过期时间由虚拟时钟驱动，推进时间后，达到过期时刻的键会被移除。',source:'App.vue'
+    reason:'过期时间由虚拟时钟驱动，推进时间后，达到过期时刻的键会被移除。',source:'App.tsx'
   },
   {
     id:'queue',name:'QueueDesk',icon:'Workflow',color:'#7845d0',title:'消息队列',tag:'MQ',
     summary:'发布并消费消息，处理重试、死信和手动确认。',minutes:8,live:true,
     goal:'恢复投递失败的订单通知',
     steps:['在通知队列中找出死信 QD-0108，核对 503 原因。','恢复模拟邮件服务，将死信重新入队。','模拟消费这条消息，确认处理成功后发送 ACK。'],
-    reason:'消息重新入队后仍需消费和确认。重试前应排除依赖故障，并考虑重复投递的影响。',source:'App.vue'
+    reason:'消息重新入队后仍需消费和确认。重试前应排除依赖故障，并考虑重复投递的影响。',source:'App.tsx'
   },
   gpu, vector, train, llm, vision, video, orbit
 ]

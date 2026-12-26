@@ -1,0 +1,83 @@
+.list-head[data-ui-9b238293],
+.name[data-ui-9b238293],
+.place[data-ui-9b238293] {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.list-head[data-ui-9b238293] {
+  margin: 12px 0 6px;
+  border-top: 1px solid var(--line);
+  padding: 10px 5px 0 8px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.list-head strong[data-ui-9b238293],
+.name strong[data-ui-9b238293] {
+  font-weight: 570;
+}
+.list-head button[data-ui-9b238293] {
+  font-size: 11px;
+  padding: 5px;
+  color: var(--subtle);
+}
+ul[data-ui-9b238293] {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+li[data-ui-9b238293] {
+  position: relative;
+  margin-bottom: 4px;
+}
+.recent-repo[data-ui-9b238293] {
+  flex-direction: column;
+  align-items: stretch;
+  gap: 4px;
+  width: 100%;
+  padding: 9px 10px;
+  text-align: left;
+}
+.recent-repo[aria-pressed='true'][data-ui-9b238293] {
+  background: var(--tint);
+}
+.recent-repo[aria-pressed='true'] .name[data-ui-9b238293] {
+  color: var(--accent);
+}
+.name[data-ui-9b238293] {
+  padding-right: 24px;
+}
+.icon-btn[data-ui-9b238293] {
+  position: absolute;
+  top: 5px;
+  right: 4px;
+}
+.icon-btn[data-ui-9b238293]:hover {
+  color: var(--red);
+}
+.loader[data-ui-9b238293] {
+  animation: spin-9b238293 1s linear infinite;
+}
+@keyframes spin-9b238293 {
+  to {
+    transform: rotate(360deg);
+  }
+}
+.path[data-ui-9b238293],
+.place[data-ui-9b238293],
+p[data-ui-9b238293] {
+  font-size: 11px;
+  color: var(--subtle);
+}
+.place code[data-ui-9b238293] {
+  margin-left: auto;
+  font-size: 10.5px;
+}
+p[data-ui-9b238293] {
+  margin: 12px 7px;
+  font-size: 12px;
+}
+.privacy[data-ui-9b238293] {
+  line-height: 1.7;
+  color: var(--muted);
+}
