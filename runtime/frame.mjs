@@ -67,8 +67,21 @@ export async function startFrame({ app, tool, parent, dist, port = 0 }) {
   const host = '127.0.0.1'
   const connections = new Set()
   const server = createServer({ requestTimeout: 30_000, headersTimeout: 10_000 })
-  server.listen(port, host)
-  await once(server, 'listening')
+  // Standalone tool previews can already own a classroom port. Only serve
+  // origins bound by this process, never an unrelated local listener.
+  const candidates = port ? [port, ...(port <= 49535 ? [port + 16000] : []), 0] : [0]
+  for (const candidate of candidates) {
+    try {
+      server.listen(candidate, host)
+      await once(server, 'listening')
+      break
+    } catch (error) {
+      if (!candidate || !['EADDRINUSE','EACCES'].includes(error.code)) throw error
+    }
+  }
+  if (port && server.address().port !== port) {
+    console.warn(app+' 的首选端口 '+port+' 不可用，已切换至 '+server.address().port+'。工具内的本地存档按端口隔离，请及时导出。')
+  }
   const local = host + ':' + server.address().port
   const origin = 'http://' + local
   const auth = sessions(server.address().port)

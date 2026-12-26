@@ -2,13 +2,13 @@
 
 围绕一笔订单，练习调试接口、查询数据、读日志和恢复消息。每个工作台都能独立使用，附操作任务、验收方式、源码和示例。课堂数据相互独立，相同的订单号便于对照。
 
-[下载基础课学员包](https://github.com/moyuan-teach/teach-projects/releases/download/v1.0.0/teach-projects-1.0.0.zip) · [教师手册](docs/teaching.md) · [深色界面](docs/dark.png) · [手机界面](docs/mobile.png)
+[下载基础课学员包](https://github.com/moyuan-teach/teach-projects/releases/download/v1.0.1/teach-projects-1.0.1.zip) · [教师手册](docs/teaching.md) · [深色界面](docs/dark.png) · [手机界面](docs/mobile.png)
 
 ![实训室首页](docs/workspace.png)
 
 ## 学员从这里开始
 
-1. 从老师处领取完整的 `teach-projects-1.0.0.zip`，或使用有权限的 GitHub 账号下载上方附件。请先解压。GitHub 自动生成的 Source code 只含源码。
+1. 从老师处领取完整的 `teach-projects-1.0.1.zip`，或使用有权限的 GitHub 账号下载上方附件。请先解压。GitHub 自动生成的 Source code 只含源码。
 2. 电脑上需要 Node.js 22.18 或更新版本。进入包含 `classroom.mjs` 的目录，Windows 可以双击 `start.bat`，macOS 和 Linux 可以运行 `sh start.command`。各平台也可以直接运行下面的命令。
 
    ```sh
@@ -37,7 +37,7 @@
 
 - 进度、最近使用、收藏和界面选择保存在当前浏览器。导出的学习记录只含完成项和收藏。切换浏览器、地址或端口前先导出。若保存失败，可在页面底部直接下载进度。
 - 编辑内容和练习数据不随学习记录迁移。页面内存中的修改会随刷新丢失。各工具单独保存的内容由该工具管理。公用电脑建议使用临时浏览器配置，并在关闭前导出记录。
-- 本机默认使用 `4310` 和 `14311–14316`。端口冲突时可关闭旧实例，或在启动前更换 `PORT`。macOS / Linux 用 `PORT=4320 node classroom.mjs`，Windows PowerShell 先运行 `$env:PORT=4320`。使用终端显示的新地址。
+- 本机默认使用 `4310` 和 `14311–14316`。工具端口被占用时会自动改用备用端口，原端口的本地存档仍在原处。若入口 4310 被占用，可关闭旧实例，或在启动前更换 `PORT`。macOS / Linux 用 `PORT=4320 node classroom.mjs`，Windows PowerShell 先运行 `$env:PORT=4320`。使用终端显示的新地址。
 - 若子页面加载失败，确认完整解压、课堂服务仍在运行，使用 `127.0.0.1` 打开主页并允许本机页面使用 Cookie，随后点击「重新加载」。
 - 不要把课堂服务暴露到公网。课堂版只接受本机地址，连接能力受限。请勿导入生产日志、客户资料或账号凭据。
 
