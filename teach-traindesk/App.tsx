@@ -80,7 +80,6 @@ export default deskUI.view('App', ($input, $send) => {
     }
     versions.value = [record, ...versions.value].slice(0, 8)
     choose(record)
-    if (comparison.value) lab.finish()
   }
   function choose(record) {
     current.value = record
@@ -138,7 +137,7 @@ export default deskUI.view('App', ($input, $send) => {
         data-ui-14999b6f={''}
         lab={lab}
         title={'训练图形分类器'}
-        subtitle={'让网络识别偏移、带噪声的图形。用同一份预训练权重比较全量更新与 LoRA。'}
+        subtitle={'对比全量更新与 LoRA 的耗时、准确率和误差，导出模型权重用于识别。'}
       >
         <div data-ui-14999b6f={''} className={'lab-grid'}>
           <form

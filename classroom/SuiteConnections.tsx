@@ -40,9 +40,10 @@ interface Confirmation {
   service: LocalService
   status: Parameters<typeof operate>[0]
   close: () => void
+  opened: () => void
   finish: (message?: string) => void
 }
-export function ServiceDialog({ service, action, status, close, finish }: Confirmation) {
+export function ServiceDialog({ service, action, status, close, finish, opened }: Confirmation) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [busy, setBusy] = useState(false)
   const [error, fail] = useState('')
@@ -72,6 +73,7 @@ export function ServiceDialog({ service, action, status, close, finish }: Confir
     try {
       const url = await operate(status, id, action)
       if (!url) return finish(name + ' 已停止')
+      opened()
       if (!tab || tab.closed) {
         setManual(url)
         return
@@ -159,7 +161,7 @@ export function StopSelection({
   status,
   close,
   finish,
-}: Omit<Confirmation, 'action' | 'service'> & { services: LocalService[] }) {
+}: Omit<Confirmation, 'action' | 'service' | 'opened'> & { services: LocalService[] }) {
   const dialog = useRef<HTMLDialogElement>(null)
   const [checked, select] = useState<string[]>([])
   const [busy, wait] = useState(false)

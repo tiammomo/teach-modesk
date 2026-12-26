@@ -42,7 +42,7 @@ import {
   CircleAlert,
 } from 'lucide-react'
 import Shell from '../../packages/core/Shell.tsx'
-import { orderExample, api, notify, closeSidebar } from '../../packages/shared/client'
+import { managed, orderExample, api, notify, closeSidebar } from '../../packages/shared/client'
 import Grid from './dbGrid.tsx'
 import Relations from './dbRelationsPanel.tsx'
 import { tableId, tableLabel as key } from './dbRelations'
@@ -489,7 +489,8 @@ WHERE o.order_no = 'MO20261208108';`
     event.returnValue = true
   }
   deskUI.mountEffect(() => {
-    initDemo()
+    if (managed) dialog.value.open()
+    else initDemo()
     compact.addEventListener('change', adaptWrap)
     window.addEventListener('keydown', keyShortcut)
     window.addEventListener('beforeunload', beforeUnload)
@@ -515,7 +516,7 @@ WHERE o.order_no = 'MO20261208108';`
     }
     connections.value = connections.value.filter((c) => c !== source)
     if (connection.value === source) select(connections.value[0])
-    if (!connection.value) initDemo()
+    if (!connection.value && !managed) initDemo()
   }
   async function reconnect(source: Connection) {
     if (source.engine !== 'demo') return dialog.value.open(source)
@@ -1310,7 +1311,9 @@ WHERE o.order_no = 'MO20261208108';`
           </React.Fragment>
         ) : (
           <div className="db-placeholder">
-            {deskUI.text(loadingError.value || '准备本地示例…')}{' '}
+            {managed ? (
+              <button className="btn primary" onClick={() => dialog.value.open()}>连接数据库</button>
+            ) : deskUI.text(loadingError.value || '准备本地示例…')}{' '}
             {loadingError.value ? (
               <button
                 className="btn"

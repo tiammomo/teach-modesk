@@ -22,7 +22,7 @@ class DeviceError(RuntimeError):
 
 def _check(code):
     if code == 2:
-        raise DeviceError("显存不足，请缩小实验规模或改用 CPU。")
+        raise DeviceError("显存不足，请缩小计算规模或改用 CPU。")
     if code:
         raise DeviceError(f"CUDA 驱动返回错误 {code}。请检查驱动或切换到 CPU。")
 
@@ -33,7 +33,7 @@ def _driver():
         _check(lib.cuInit(0))
         return lib
     except (OSError, AttributeError) as exc:
-        raise DeviceError("没有找到 CUDA 驱动，可使用 CPU 练习。") from exc
+        raise DeviceError("没有找到 CUDA 驱动，可使用 CPU 运行。") from exc
 
 
 def probe():
@@ -68,7 +68,7 @@ class Cuda:
         free, total = C.c_size_t(), C.c_size_t()
         _check(self.driver.cuMemGetInfo_v2(C.byref(free), C.byref(total)))
         if size <= 0 or sum(self.buffers.values()) + size > 3 * 1024**3 or size + 256 * 1024**2 > free.value:
-            raise DeviceError("超过本次实验可用显存，请缩小规模或使用 CPU。")
+            raise DeviceError("超过本次任务可用显存，请缩小规模或使用 CPU。")
         ptr = C.c_void_p()
         _check(self.driver.cuMemAlloc_v2(C.byref(ptr), C.c_size_t(size)))
         self.buffers[ptr.value] = size

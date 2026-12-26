@@ -70,7 +70,7 @@ test('按时间分桶时不丢失端点，选择区间与柱状图计数一致',
   assert.deepEqual(histogram(readLogs('DEBUG testing').rows),[])
 })
 
-test('练习可由订单号、级别或链路 ID 定位到通知失败与重试成功', () => {
+test('示例可由订单号、级别或链路 ID 定位到通知失败与重试成功', () => {
   const rows = sampleLogs()
   const chain = byTime(filterRows(rows,{query:'MO20261208108'}),false)
   assert.equal(chain.length,6)

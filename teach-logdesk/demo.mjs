@@ -23,7 +23,7 @@ export function sampleLogs() {
       timestamp:new Date(time).toISOString(), level, service, traceId, message, ...fields
     }))
   }
-  // Stable fixtures make the classroom troubleshooting steps reproducible.
+  // Stable fixtures make the troubleshooting examples reproducible.
   const at = Date.parse('2026-12-08T16:42:18+08:00')
   for (let minute = 0; minute < 59; minute++) {
     const count = 2 + (minute*13)%5 + (minute%12 <= 5 ? minute%6 : 5-minute%6) + (minute === 36 ? 6 : 0)

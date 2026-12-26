@@ -5,4 +5,4 @@ if ! command -v node >/dev/null 2>&1; then
     read -r close
     exit 1
 fi
-node classroom.mjs || read -r close
+node scripts/run-full.mjs --auto || read -r close

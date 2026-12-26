@@ -16,7 +16,7 @@ import (
 	"time"
 )
 
-const version = "3.2.0"
+const version = "3.3.0"
 
 type options struct {
 	Port     int
@@ -37,7 +37,7 @@ func parseOptions(args []string) (options, error) {
 	}
 	f.IntVar(&c.Port, "port", 4314, "回环端口，范围 1024 到 65535")
 	f.IntVar(&c.Idle, "idle", idle, "无页面访问后退出的分钟数，0 表示保持运行")
-	f.BoolVar(&c.Demo, "demo", false, "只提供独立教学页面，不访问本机台账或网卡")
+	f.BoolVar(&c.Demo, "demo", false, "只提供离线示例页面，不访问本机台账或网卡")
 	f.BoolVar(&c.Headless, "no-open", false, "只输出地址，不打开默认浏览器")
 	f.BoolVar(&c.Readonly, "readonly", false, "只读查看已保存的台账")
 	f.BoolVar(&c.MoDesk, "modesk", false, "由墨圆工作台管理，只读查看已保存的台账")
@@ -62,7 +62,7 @@ func parseOptions(args []string) (options, error) {
 		c.Idle = 0
 	}
 	if c.Demo && c.Readonly {
-		return c, errors.New("教学模式与只读模式请单独启动")
+		return c, errors.New("示例模式与只读模式请单独启动")
 	}
 	return c, nil
 }

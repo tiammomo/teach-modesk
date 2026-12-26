@@ -15,7 +15,7 @@ import {
   previewKey,
 } from '../classroom/suites.mjs'
 
-test('三个内置组合覆盖全部稳定工具 ID，默认顺序面向开发基础', () => {
+test('三个内置组合覆盖全部稳定工具 ID，默认展示常用开发工具', () => {
   assert.deepEqual(
     presets.map((s) => s.list.length),
     [4, 6, 7],
@@ -48,8 +48,8 @@ test('迁移预览版记录，仅保留已知工具、合法名称、有效 ID',
   )
 })
 
-test('课程组合只读名称和工具 ID，导入导出保留跨组顺序', () => {
-  const draft = { name: '数据课', list: ['api', 'data', 'queue', 'gpu'] }
+test('自定义组合只读名称和工具 ID，导入导出保留跨组顺序', () => {
+  const draft = { name: '数据排查', list: ['api', 'data', 'queue', 'gpu'] }
   const exported = exportSuite({
     ...draft,
     url: 'secret',
@@ -69,6 +69,15 @@ test('课程组合只读名称和工具 ID，导入导出保留跨组顺序', ()
   for (const list of [null, [], ['unknown'], ['api', 'api'], ['__proto__'], ['constructor'], [7]]) {
     assert.throws(() => importSuite(JSON.stringify({ ...malicious, list })))
   }
-  assert.throws(() => validateDraft({ ...draft, name: ' 开发基础 ' }, builtins))
+  assert.throws(() => validateDraft({ ...draft, name: ' 开发工具 ' }, builtins))
   assert.throws(() => validateDraft({ ...draft, name: '  ' }))
+})
+
+test('内置组合改名后仍保留同名的原有组合、工具顺序和当前选择', () => {
+  const id = 'user-' + crypto.randomUUID()
+  const custom = { id, name: '开发工具', list: ['git', 'api'] }
+  const other = { id: 'user-' + crypto.randomUUID(), name: '开发工具(自定义)', list: ['log'] }
+  const result = restoreSuites({ current: id, mine: [custom, other] })
+  assert.deepEqual(result, { current: id, mine: [{ ...custom, name: '开发工具（自定义 2）' }, other] })
+  assert.deepEqual(restoreSuites(result), result)
 })

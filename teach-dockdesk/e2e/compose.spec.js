@@ -11,7 +11,7 @@ async function selectProject(page,name) {
 
 test('Compose 异常优先、单服务过滤、恢复与返回项目列表',async({page})=>{
   await page.setViewportSize({width:320,height:750})
-  await page.goto('/')
+  await page.goto('/#view=containers')
   await selectProject(page,'moyuan-store')
   await expect(members(page)).toHaveCount(5)
   await expect(members(page).first()).toContainText('notify-worker')
@@ -48,7 +48,7 @@ test('Compose 多副本定位沿用已载入快照，避免重开日志或发起
     if (url.endsWith('/list')) return route.fulfill({json:{containers, images:[], control:false,host:'test'}})
     return route.fulfill({json:{text:'fixture'}})
   })
-  await page.goto('/')
+  await page.goto('/#view=containers')
   await btn(page,'连接 Docker').click()
   await btn(page,'确认连接').click()
   await btn(page,'日志').click()

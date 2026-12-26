@@ -73,7 +73,6 @@ function failed(lab, message, reason) {
 export function act(lab, id, action) {
   const message = lab.messages.find(m => m.id === id)
   if (!message) throw Error('该消息不存在。')
-  let earned = false
   if (action === 'deliver' && message.stage === 'ready') {
     const worker = queues.find(queue => queue.id === message.queue).worker
     message.attempts++
@@ -85,9 +84,6 @@ export function act(lab, id, action) {
     }
   } else if (action === 'ack' && message.stage === 'pending') {
     record(lab, message, 'acked', '确认 ACK', '处理完成，保留在演示记录中')
-    if (message.id === incident && message.rounds > 0 && !lab.completed) {
-      earned = lab.completed = true
-    }
   } else if (action === 'nack' && message.stage === 'pending') {
     failed(lab, message, '手动拒绝 NACK')
   } else if (action === 'requeue' && ['retry', 'dead'].includes(message.stage)) {
@@ -99,11 +95,11 @@ export function act(lab, id, action) {
     record(lab, message, 'ready', replay ? '死信重新入队' : '重试入队',
       replay ? '新一轮投递，沿用原消息 ID' : '保留本轮投递次数')
   } else throw Error('当前状态不能执行此操作。')
-  return { earned }
+  return message
 }
 
 export function makeLab() {
-  const lab = { messages: [], clock: 14*3600 + 12*60, ids: 100, mailDown: false, completed: false }
+  const lab = { messages: [], clock: 14*3600 + 12*60, ids: 100, mailDown: false }
   const seed = (queue, number, extra, name) => publish(lab, queue.id, name ?? queue.event,
     JSON.stringify({ orderId:'MO20261208' + number, ...extra, traceId:'tr-order-' + number }))
   for (let i = 1; i <= 12; i++) {
@@ -143,4 +139,10 @@ export function filterMessages(messages, stage, search) {
     const text = [m.id, m.name, JSON.stringify(m.body)].join(' ').toLowerCase()
     return terms.every(term => text.includes(term))
   }).sort((a,b) => b.time - a.time)
+}
+
+// Most recent dead letters first, then retryable messages. Scan all queues.
+export function exceptions(messages) {
+  return messages.filter(m => m.stage === 'dead' || m.stage === 'retry')
+    .sort((a,b) => a.stage === b.stage ? b.time-a.time : a.stage === 'dead' ? -1 : 1)
 }

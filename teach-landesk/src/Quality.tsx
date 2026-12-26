@@ -170,7 +170,7 @@ export const Quality = observer(function Quality({ desk }: Props) {
           <p>{guide}</p>
           <p>
             {demo
-              ? '课堂演示采用合成样本。'
+              ? '离线示例采用合成样本。'
               : `仅向三个固定目标各发送 10 次 ping。${n.tunnel ? '检测到虚拟网卡 ' + n.tunnel + '，公网结果可能受代理影响。' : ''}`}
           </p>
           <p className="sysNote">

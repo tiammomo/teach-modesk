@@ -1,4 +1,4 @@
-// Check a complete lesson against the embedded MoDesk apps. The three Go services
+// Check a sample order against the embedded MoDesk apps. The three Go services
 // own separate sessions, and the browser starts with an empty profile.
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
@@ -108,7 +108,7 @@ try {
       problems.push('非演示请求已拦截 ' + url.pathname)
       return route.abort()
     }
-    // Intercept lesson links inside the test browser only.
+    // Intercept sample links inside the test browser only.
     // Existing workspaces on the publicized ports must receive no requests.
     const index = links.indexOf(url.origin)
     if (index >= 0 && request.isNavigationRequest() && url.pathname === '/' && !url.search) {
@@ -156,7 +156,7 @@ try {
   await log.waitFor()
   assert.ok((await log.textContent()).includes('/orders/' + order + ' 200'))
   assert.match(await log.textContent(), /unknown 404/)
-  // All three reviews operate on state which the lesson already loaded.
+  // All three reviews operate on state which the sample has loaded.
   // The only permitted traffic here is local assets and service heartbeats.
   const unexpected = []
   context.on('request', (request) => {

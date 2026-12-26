@@ -1,7 +1,6 @@
 import * as React from 'react'
 import * as deskUI from '../packages/web/state'
-import { CircleCheck, Clipboard, ClipboardCheck, GitFork, Lightbulb, X } from 'lucide-react'
-import { TRACE } from './model.mjs'
+import { Activity, Clipboard, ClipboardCheck, GitFork, X } from 'lucide-react'
 import './Inspector.module-view.css'
 
 export default deskUI.view(
@@ -18,6 +17,15 @@ export default deskUI.view(
       Object.entries(props.row.data).filter(([, value]) => value !== undefined),
     )
     const first = deskUI.derive(() => props.chain[0]?.time)
+    const stats = deskUI.derive(() => {
+      const services = new Set<string>()
+      let errors = 0
+      for (const row of props.chain) {
+        services.add(row.service)
+        if (row.level === 'ERROR') errors++
+      }
+      return { services: services.size, errors }
+    })
     const windowSize = 40
     const page = deskUI.cell(0)
     const offset = deskUI.derive(() => page.value * windowSize)
@@ -115,29 +123,17 @@ export default deskUI.view(
             <strong data-ui-7493f83d={''}>{deskUI.text($input.row.service)}</strong>
             <p data-ui-7493f83d={''}>{deskUI.text($input.row.message)}</p>
           </div>
-          {$input.demo && $input.row.traceId === TRACE ? (
-            <section
-              data-ui-7493f83d={''}
-              className={deskUI.classes('exercise', {
-                done: $input.complete,
-              })}
-            >
-              <deskUI.Dynamic
-                data-ui-7493f83d={''}
-                as={$input.complete ? CircleCheck : Lightbulb}
-                size={17}
-              />
-              {$input.complete ? (
-                <span data-ui-7493f83d={''}>{'已核对通知重试结果。首次请求返回 503，重试返回 200。'}</span>
-              ) : $input.found ? (
-                <span data-ui-7493f83d={''}>
-                  {'已找到 503。沿同一链路选择重试成功的日志，确认邮件服务是否恢复。'}
-                </span>
-              ) : (
-                <span data-ui-7493f83d={''}>{'订单已创建，通知为什么延迟？选择链路中返回 503 的日志。'}</span>
-              )}
-            </section>
-          ) : null}
+          {$input.chain.length > 0 && (
+            <div data-ui-7493f83d="" className="trace-stats" role="group" aria-label="链路统计">
+              <Activity size={16} />
+              <span>
+                {stats.value.services} 个服务 · {stats.value.errors} 条错误
+                {first.value != null && $input.chain.at(-1).time != null && (
+                  <> · 跨度 {delta($input.chain.at(-1).time).slice(1)}</>
+                )}
+              </span>
+            </div>
+          )}
           <div data-ui-7493f83d={''} className={'tabs'}>
             <button
               data-ui-7493f83d={''}
@@ -251,5 +247,4 @@ export default deskUI.view(
       </>
     )
   },
-  () => ({ demo: false, found: false, complete: false }),
 )

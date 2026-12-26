@@ -275,7 +275,7 @@ def match(vectors, device):
 
 def run(params, device):
     if not isinstance(params, dict) or device not in ('cpu', 'cuda'):
-        raise ValueError("请选择 CPU 或 CUDA 并提供有效实验参数")
+        raise ValueError("请选择 CPU 或 CUDA 并提供有效检索参数")
     action = params.get("action", "benchmark")
     if action == "match" and set(params) <= {"action", "vectors"}:
         return match(params.get("vectors"), device)

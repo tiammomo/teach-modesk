@@ -66,21 +66,21 @@ export default function ComputeStatus() {
   const message = busy
     ? '正在检测本机环境…'
     : error
-      ? '尚未检测到计算服务。请确认已启动本机实训室。'
+      ? '尚未检测到计算服务。请确认已启动MoDesk。'
       : !data
         ? ''
         : !data.ready
-          ? '当前缺少 Python 或 NumPy。请按实训指南执行 npm run setup:compute，重启后再检测。'
+          ? '当前缺少 Python 或 NumPy。请执行 npm run setup:compute，重启后再检测。'
           : data.cuda
-            ? 'Python、NumPy 和 CUDA 可用，可在实验里切换 CPU 与 GPU。'
-            : 'Python 与 NumPy 可用。当前使用 CPU，基础实验无需独立显卡。'
+            ? 'Python、NumPy 和 CUDA 可用，可在工具中切换 CPU 与 GPU。'
+            : 'Python 与 NumPy 可用。当前使用 CPU，无需独立显卡。'
   const jobs = data?.history ?? []
   return (
     <section className="md-environment md-compute" aria-label="计算环境">
       <MonitorCheck size={19} />
       <div>
         <strong>本机计算环境</strong>
-        <p>图像和视频基础实验可在浏览器内运行。其余五项需要 Python 与 NumPy，支持 CPU 模式。</p>
+        <p>图像和视频处理可在浏览器内运行。其余五项需要 Python 与 NumPy，支持 CPU 模式。</p>
         <p role="status">{message}</p>
       </div>
       <button className="md-light" disabled={busy} onClick={() => refresh()}>

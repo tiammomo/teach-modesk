@@ -123,7 +123,7 @@ func inferLocal(ctx context.Context, client *http.Client, model string, m metric
 		return "", errors.New("请选择本机已安装的非云端模型")
 	}
 	numeric, _ := json.Marshal(m)
-	prompt := fmt.Sprintf("你是网络运维助教。只依据以下本机聚合数值，以中文给出不超过180字的观察、局限和两个下一步对照实验。三列依次是网关、公网甲、公网乙，最新检测在前，时间单位为毫秒。未响应不能直接判定线路故障。无测试数据时先建议测量。虚拟网卡可能影响公网结果。不生成命令，不建议修改安全设置，不编造在线设备和带宽。数据 %s", numeric)
+	prompt := fmt.Sprintf("你是网络运维助手。只依据以下本机聚合数值，以中文给出不超过180字的观察、局限和两条排查建议。三列依次是网关、公网甲、公网乙，最新检测在前，时间单位为毫秒。未响应不能直接判定线路故障。无测试数据时先建议测量。虚拟网卡可能影响公网结果。不生成命令，不建议修改安全设置，不编造在线设备和带宽。数据 %s", numeric)
 	var out struct {
 		Response string
 		Done     bool

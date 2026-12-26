@@ -11,7 +11,6 @@ import {
   Copy,
   Eraser,
   FolderOpen,
-  GraduationCap,
   Maximize,
   Minimize,
   Minus,
@@ -28,7 +27,6 @@ import { notify, socket } from '../../packages/shared/client'
 import { demoShell } from './ssh-demo.js'
 import { palettes, xtermOptions } from './ssh-themes.js'
 import { tailInterval } from './ssh-logs.js'
-import DemoLab from './demo-lab.tsx'
 
 export default deskUI.view(
   'ssh-terminal',
@@ -53,8 +51,6 @@ export default deskUI.view(
       nextTailAt = now + tailInterval + 100
       return 0
     }
-    const lab = deskUI.cell(null)
-    const labOpen = deskUI.cell(false)
     const searchOpen = deskUI.cell(false)
     const searchInput = deskUI.cell(null)
     const query = deskUI.cell('')
@@ -119,7 +115,6 @@ export default deskUI.view(
       challenge.value?.close()
       demoInput = null
       filesOpen.value = false
-      labOpen.value = false
       const ws = socketClient
       socketClient = null
       if (ws) {
@@ -174,7 +169,7 @@ export default deskUI.view(
       } else if (msg.type === 'closed') disconnect('远程主机已结束会话。')
     }
     function launchDemo() {
-      demoInput = demoShell(term, props.profile, disconnect, (event) => lab.value?.observe(event))
+      demoInput = demoShell(term, props.profile, disconnect)
     }
     function start(credentials = undefined) {
       nextTailAt = 0
@@ -280,7 +275,6 @@ export default deskUI.view(
       if (state.value !== 'ready') return notify('请先连接终端。', 'info')
       filesOpen.value = open
       searchOpen.value = false
-      labOpen.value = false
       if (open && !filePanel.value) {
         try {
           const panel = await import('./ssh-filesPanel.tsx')
@@ -531,21 +525,7 @@ export default deskUI.view(
               {deskUI.text(address.value)}
             </button>
             <span className={deskUI.classes('ssh-label', state.value)}>{deskUI.text(label.value)}</span>
-            {$input.profile.demo && state.value === 'ready' ? (
-              <button
-                aria-expanded={labOpen.value}
-                className={'ssh-practice'}
-                onClick={($event: any) => {
-                  labOpen.value = !labOpen.value
-                  searchOpen.value = false
-                  filesOpen.value = false
-                  deskUI.afterPaint(focus)
-                }}
-              >
-                <GraduationCap size={15} />
-                {'日志练习'}
-              </button>
-            ) : null}
+
             <span className={'spacer'} />
             {state.value === 'ready' ? (
               <button
@@ -767,17 +747,7 @@ export default deskUI.view(
               </button>
             </div>
           ) : null}
-          {$input.profile.demo && state.value === 'ready' ? (
-            <DemoLab
-              ref={deskUI.attach(lab)}
-              onInsert={quickInsert}
-              style={deskUI.styles(labOpen.value ? {} : { display: 'none' })}
-              onClose={($event: any) => {
-                labOpen.value = false
-                focus()
-              }}
-            />
-          ) : null}
+
           {state.value === 'closed' ? (
             <div className={'ssh-disconnected'}>
               <span role={'status'}>{deskUI.text(reason.value)}</span>

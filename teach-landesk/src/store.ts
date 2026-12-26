@@ -324,7 +324,7 @@ export class Desk {
           })
       }
       await this.sync()
-      if (command === 'reset') this.notice('已重置课堂演示')
+      if (command === 'reset') this.notice('已重置离线示例')
       if (command === 'load') this.notice('已模拟持续上传，请在诊断助手查询带宽。')
       if (command === 'disconnect') this.notice('已更新模拟连接状态')
     })

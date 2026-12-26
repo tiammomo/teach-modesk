@@ -5,7 +5,7 @@ async function launchSettings(page) {
   await button(page,'界面设置').click()
   await button(page,'启动与迁移').click()
 }
-test('启动设置可导出、预览后确认导入，实训始终从初始页打开',async({page})=>{
+test('启动设置可导出、预览后确认导入，显式入口可临时覆盖启动页',async({page})=>{
   await page.goto('/')
   await launchSettings(page)
   const choice=page.getByRole('combobox',{name:'启动页面'})
@@ -32,10 +32,8 @@ test('启动设置可导出、预览后确认导入，实训始终从初始页�
   await launchSettings(page)
   await expect(button(page,'使用当前页')).toBeDisabled()
   await page.keyboard.press('Escape')
-  await button(page,'订单实训').click()
-  const popup=page.waitForEvent('popup')
-  await page.getByRole('link',{name:'另开示例页'}).click()
-  const other=await popup
+  const other=await page.context().newPage()
+  await other.goto('/#view=json')
   await launchSettings(other)
   await expect(button(other,'使用当前页')).toBeEnabled()
   await other.close()

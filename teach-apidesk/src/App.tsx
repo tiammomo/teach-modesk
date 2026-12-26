@@ -46,7 +46,7 @@ import Documents from './api-Documents.tsx'
 import Runner from './api-Runner.tsx'
 import Checks from './api-Checks.tsx'
 import { createChecks } from './response-checks.mjs'
-import { orderExample, closeSidebar, notify } from '../../packages/shared/client'
+import { managed, orderExample, closeSidebar, notify } from '../../packages/shared/client'
 import {
   compile,
   curl,
@@ -93,7 +93,7 @@ export default deskUI.view('App', ($input, $send) => {
   const runner = deskUI.cell()
   function showRunner() {
     closeSidebar()
-    runner.value.open()
+    runner.value.open(managed ? activeEnvId.value : undefined)
   }
   const documents = deskUI.cell()
   function showDocuments() {
@@ -192,7 +192,7 @@ export default deskUI.view('App', ($input, $send) => {
   const groups = deskUI.derive(() => {
     const result = new Map()
     const match = query.value.trim().toLowerCase()
-    for (const item of [...saved.value, ...samples]) {
+    for (const item of managed ? saved.value : [...saved.value, ...samples]) {
       if (![item.name, item.method, item.url, item.group].join(' ').toLowerCase().includes(match)) continue
       if (!result.has(item.group)) result.set(item.group, [])
       result.get(item.group).push(item)
@@ -207,14 +207,14 @@ export default deskUI.view('App', ($input, $send) => {
   const clone = (item) => JSON.parse(JSON.stringify(item))
   const localHost = location.host
   const baseUrl = location.origin + '/demo'
-  const defaults = initialEnvironments(baseUrl)
+  const defaults = initialEnvironments(baseUrl, managed)
   const environments = deskUI.cell([...defaults])
   try {
     environments.value.push(...restoreTemplates(localStorage.getItem(templateKey), defaults))
   } catch {
     /* Keep built-in environments if browser storage is unavailable. */
   }
-  const activeEnvId = deskUI.cell('local')
+  const activeEnvId = deskUI.cell(defaults[0].id)
   const env = deskUI.derive(() => environments.value.find((item) => item.id === activeEnvId.value))
   const envDraft = deskUI.cell(null)
   const draftBefore = deskUI.cell('')
@@ -242,7 +242,9 @@ export default deskUI.view('App', ($input, $send) => {
       checks: createChecks(spec.id),
     }
   }
-  const tabs = deskUI.cell([makeTab(samples[orderExample ? 1 : 0]), makeTab(samples[2])])
+  const tabs = deskUI.cell(
+    managed ? [makeTab(request())] : [makeTab(samples[orderExample ? 1 : 0]), makeTab(samples[2])],
+  )
   const active = deskUI.cell(tabs.value[0].id)
   const tab = deskUI.derive(() => tabs.value.find((t) => t.id === active.value))
   const switchTabs = deskUI.derive(() =>
@@ -466,13 +468,13 @@ export default deskUI.view('App', ($input, $send) => {
     const item = environments.value[draftIndex.value]
     if (!item || item.builtin) return
     const active = item.id === activeEnvId.value
-    const fallback = active ? '将切换至本地示例，已有响应仍会保留。' : ''
+    const fallback = active ? '将切换至' + defaults[0].name + '，已有响应仍会保留。' : ''
     if (!confirm('确认删除「' + item.name + '」及其本机模板吗？本次编辑也会丢弃。' + fallback)) return
     const next = environments.value.filter((e) => e.id !== item.id)
     if (!replaceEnvironments(next)) return
-    if (active) activeEnvId.value = 'local'
+    if (active) activeEnvId.value = defaults[0].id
     modal.value.close()
-    notify(active ? '已删除环境，已切换至本地示例。' : '已删除环境。')
+    notify(active ? '已删除环境，已切换至' + defaults[0].name + '。' : '已删除环境。')
   }
   function commitEnv() {
     const draft = envDraft.value
@@ -737,7 +739,8 @@ export default deskUI.view('App', ($input, $send) => {
     observeSize.observe(editor.value)
     window.addEventListener('keydown', keyboard)
     window.addEventListener('beforeunload', beforeUnload)
-    send()
+    if (managed) urlInput.value?.focus()
+    else send()
   })
   deskUI.cleanupEffect(() => {
     observeSize.disconnect()
@@ -906,24 +909,36 @@ export default deskUI.view('App', ($input, $send) => {
                       ) : null}
                     </section>
                   ))}
-                  {!groups.value.size ? <div className={'api-empty'}>{'没有匹配的请求'}</div> : null}
+                  {!groups.value.size ? (
+                    <div className="api-empty">
+                      {query.value.trim() ? '没有匹配的请求' : (
+                        <>
+                          <FolderOpen size={28} strokeWidth={1.4} />
+                          <strong>还没有保存的请求</strong>
+                          <span>保存请求或导入接口文档后，可在这里按集合查找。</span>
+                        </>
+                      )}
+                    </div>
+                  ) : null}
                 </div>
-                <div className={'api-demo'}>
-                  <Server size={17} />
-                  <div>
-                    <strong>{'本地示例服务'}</strong>
-                    <span className={'mono'}>{deskUI.text(localHost)}</span>
+                {!managed && (
+                  <div className={'api-demo'}>
+                    <Server size={17} />
+                    <div>
+                      <strong>{'本地示例服务'}</strong>
+                      <span className={'mono'}>{deskUI.text(localHost)}</span>
+                    </div>
+                    <button
+                      title={'复制示例服务地址'}
+                      className={'icon-btn'}
+                      onClick={($event: any) => {
+                        copy(baseUrl)
+                      }}
+                    >
+                      <Copy size={14} />
+                    </button>
                   </div>
-                  <button
-                    title={'复制示例服务地址'}
-                    className={'icon-btn'}
-                    onClick={($event: any) => {
-                      copy(baseUrl)
-                    }}
-                  >
-                    <Copy size={14} />
-                  </button>
-                </div>
+                )}
               </React.Fragment>
             ) : panel.value === 'history' ? (
               <React.Fragment>
@@ -1773,7 +1788,7 @@ export default deskUI.view('App', ($input, $send) => {
                 <p className={'api-hint'}>
                   {'通过 '}
                   <code>{'{{变量名}}'}</code>
-                  {' 引用。变量值仅在本页生效。刷新后从本地示例开始，请重新填写模板中的空值。'}
+                  {' 引用。变量值仅在本页生效。刷新后从' + defaults[0].name + '开始，请重新填写模板中的空值。'}
                 </p>
               </React.Fragment>
             )}

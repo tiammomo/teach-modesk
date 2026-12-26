@@ -5,7 +5,8 @@ export type ServiceState = 'checking' | 'online' | 'offline' | 'expired'
 const meta = (name: string) => document.querySelector<HTMLMetaElement>('meta[name="' + name + '"]')
 export const appName = meta('desk-app').content
 export const suite = meta('desk-suite').content === 'on'
-// A fixed local lesson only. Never pass URL data to a request, query or session.
+export const managed = meta('desk-managed')?.content === 'on'
+// A fixed local example only. Never pass URL data to a request, query or session.
 export const orderExample = suite && location.hash === '#example-order'
 let token = meta('desk-token').content
 

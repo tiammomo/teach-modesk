@@ -9,7 +9,7 @@ test('实际重启本机服务后重新验证，保留页面编辑，不重放�
   })
   let local = await start()
   try {
-    await page.goto(local.origin)
+    await page.goto(local.origin+'/#view=containers')
     await expect(page.locator('.desk-main').first()).toBeVisible()
     const editor = page.locator('.side-search input')
     await editor.fill('保留本页输入')

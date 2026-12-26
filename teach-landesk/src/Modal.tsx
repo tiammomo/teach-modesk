@@ -108,7 +108,7 @@ const Settings = observer(function Settings({ desk }: Props) {
       <div className="settingsRow">
         <span>程序版本</span>
         <b>
-          {demo ? '静态教学版' : data.platform} · {data.version}
+          {demo ? '离线示例版' : data.platform} · {data.version}
         </b>
       </div>
       <h3>快捷键</h3>
@@ -120,7 +120,7 @@ const Settings = observer(function Settings({ desk }: Props) {
         Esc 关闭面板
       </p>
       {demo ? (
-        <p>教学数据只保留在当前页面。</p>
+        <p>示例数据只保留在当前页面。</p>
       ) : (
         <p>
           {desk.read ? '观察模式只显示已保存的记录。' : '局域网数据仅保存在本机。'}
@@ -163,7 +163,7 @@ const Body = observer(function Body({ desk, dialog }: ModalProps) {
         <>
           <p>
             {desk.demo
-              ? '当前演练数据将恢复到初始状态。'
+              ? '当前模拟数据将恢复到初始状态。'
               : '将停止本机采集并关闭本地服务。已保存的设备资料会保留。'}
           </p>
           <div className="rowActions">
@@ -187,7 +187,7 @@ export const Modal = observer(function Modal({ desk, dialog }: ModalProps) {
     remove: '移除这条记录？',
     bulk: '批量编辑',
     spot: '快速查找',
-    help: desk.demo ? '课堂练习' : '使用说明',
+    help: '使用说明',
     settings: '显示设置',
     exit: desk.demo ? '重置演示？' : '退出 LanDesk？',
     profiles: '网络工作区',

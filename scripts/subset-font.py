@@ -5,6 +5,8 @@ only independent horizontal glyphs, preserving their original weight deltas.
 The full font remains available as the next fallback for arbitrary input.
 """
 from pathlib import Path
+import re
+import sys
 from fontTools.ttLib import TTFont
 from fontTools.fontBuilder import FontBuilder
 
@@ -12,6 +14,15 @@ root = Path(__file__).resolve().parent.parent
 dest = root / 'packages/web/fonts'
 src = root / 'node_modules/@fontsource-variable/noto-sans-sc'
 codes = set(map(ord, (dest / 'characters.txt').read_text(encoding='utf8').strip()))
+# LanDesk also works when opened from a local file, without the Vite host.
+lan = '--lan' in sys.argv
+if lan:
+    folder = root / 'teach-landesk'
+    codes = {ord(c) for file in [*folder.glob('src/*.ts*'), *folder.glob('web/*.html'),
+                                  folder / 'web/demo.js', folder / 'web/advisor.js', *folder.glob('*.go')]
+             if not file.name.endswith('_test.go')
+             for c in re.findall(r'[一-鿿]', file.read_text(encoding='utf8'))}
+    codes.update(map(ord, '　，。、！？（）：【】「」'))
 base = TTFont(src / 'files/noto-sans-sc-119-wght-normal.woff2', recalcTimestamp=False)
 glyphs = {'.notdef': base['glyf']['.notdef']}
 metrics = {'.notdef': base['hmtx']['.notdef']}
@@ -48,6 +59,6 @@ for record in builder.font['name'].names:
         record.string = name.encode(record.getEncoding())
 builder.font.recalcTimestamp = False
 builder.font.flavor = 'woff2'
-builder.save(dest / 'MoDeskHan.woff2')
+builder.save(folder / 'web/MoDeskHan.woff2' if lan else dest / 'MoDeskHan.woff2')
 (dest / 'LICENSE').write_bytes((src / 'LICENSE').read_bytes())
 print(f'{len(mapping)} glyphs')

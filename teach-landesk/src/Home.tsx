@@ -120,7 +120,7 @@ const Traffic = observer(function Traffic({ desk }: Props) {
     <section className="trafficHero">
       <div className="line">
         <h2>
-          实时流量 <small>{desk.demo ? '教学样本' : '本机网卡'}</small>
+          实时流量 <small>{desk.demo ? '示例数据' : '本机网卡'}</small>
         </h2>
         <div className="segment">
           {[12, 36, 60].map((s) => (
@@ -255,7 +255,7 @@ export const Home = observer(function Home({ desk }: Props) {
           </div>
           <div className="gateNote">
             <div>
-              <h3>{demo ? '实验室网关' : !n.gateway ? '当前网关' : data.access?.site || '局域网网关'}</h3>
+              <h3>{demo ? '示例网关' : !n.gateway ? '当前网关' : data.access?.site || '局域网网关'}</h3>
               <p>{n.gateway || '未连接目标网关'}</p>
             </div>
             <span className={'status ' + (connected ? 'online' : 'unknown')}>

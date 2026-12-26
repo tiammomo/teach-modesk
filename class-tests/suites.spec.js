@@ -2,32 +2,34 @@ import { test, expect } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
 import axe from 'axe-core'
 import { courses } from '../classroom/catalog.mjs'
+import { storeKey } from '../classroom/progress.mjs'
 
 const button = (scope, name) => scope.getByRole('button', { name, exact: typeof name === 'string' })
 const open = (scope, name) => scope.getByRole('link', { name: '打开 ' + name, exact: true })
 
-test('课堂默认开发基础，三个组合覆盖所有工具，搜索与课程收藏共用原数据', async ({ page }) => {
+test('工作台直接打开工具，支持搜索、收藏和刷新，不包含课程入口', async ({ page }) => {
   await page.goto('/')
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('开发基础')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('开发工具')
   await expect(page.getByRole('article')).toHaveCount(4)
   await expect(button(page, '开发连接')).toHaveCount(0)
-  await open(page, 'ApiDesk 练习').focus()
-  await expect(page.getByRole('tooltip')).toHaveText(courses.find((c) => c.id === 'api').goal)
+  await expect(page.locator('a[href*="lesson"],a[href*="courses"],progress')).toHaveCount(0)
+  await expect(page.locator('body')).not.toContainText(/课堂|练习|课程|实训|学习进度/)
+  await button(page, '收藏 ApiDesk').focus()
+  await expect(page.getByRole('tooltip')).toHaveText('收藏工具')
   await page.keyboard.press('Escape')
   await expect(page.getByRole('tooltip')).toHaveCount(0)
   await button(page, /^系统工程/).click()
   await expect(page.getByRole('article')).toHaveCount(6)
-  await button(page, '计算实验').click()
+  await button(page, '智能计算').click()
   await expect(page.getByRole('article')).toHaveCount(7)
-  await button(page, '课堂演示').click()
+  await button(page, '工作台').click()
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('系统工程')
   await button(page, /^全部工具/).click()
   await expect(page.getByRole('article')).toHaveCount(courses.length)
   for (const course of courses) {
     await expect(open(page, course.name)).toHaveAttribute('href', '/' + course.id + '/')
-    await expect(open(page, course.name + ' 练习')).toHaveAttribute('href', '/' + course.id + '/?lesson=1')
   }
-  await button(page, /^开发基础/).click()
+  await button(page, /^开发工具/).click()
   const search = page.getByRole('searchbox', { name: '搜索工具' })
   await page.keyboard.press('Control+k')
   await expect(search).toBeFocused()
@@ -36,12 +38,10 @@ test('课堂默认开发基础，三个组合覆盖所有工具，搜索与课�
   await button(page, '收藏 DataDesk').click()
   await search.press('Escape')
   await expect(page.getByRole('article')).toHaveCount(4)
-  await page.locator('main').getByRole('link', { name: '课程与进度' }).click()
-  await expect(page).toHaveURL('/courses/')
-  await button(page, /^我的收藏/).click()
+  await page.reload()
+  await button(page, '已收藏').click()
   await expect(page.getByRole('article')).toHaveCount(1)
   await expect(open(page, 'DataDesk')).toBeVisible()
-  await page.getByRole('link', { name: '返回 MoDesk 工作台' }).click()
   await expect(button(page, '取消收藏 DataDesk')).toBeVisible()
 })
 
@@ -86,12 +86,12 @@ test('自定义跨组组合支持排序、刷新、文件共享、重命名与�
   await button(editor, '取消').click()
   await button(editor, '删除组合').click()
   await button(editor, '确认删除组合').click()
-  await expect(page.getByRole('heading', { level: 1 })).toHaveText('开发基础')
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText('开发工具')
   await button(page, /^第一周/).click()
   await expect(page.getByRole('article')).toHaveCount(3)
 })
 
-test('计算可按需检测；无 Python 时保留浏览器实验和 CPU 引导', async ({ page }) => {
+test('计算可按需检测；无 Python 时保留浏览器工具和 CPU 引导', async ({ page }) => {
   let requests = 0
   await page.route('**/accelerator/status', (route) => {
     requests++
@@ -157,11 +157,48 @@ test('本机服务仅在确认后操作，拒绝外部跳转，状态刷新和�
   const tab = await windowOpened
   await expect(tab).toHaveURL('http://127.0.0.1:4311/')
   await tab.close()
+  await button(page, '再次打开 ApiDesk').click()
+  await expect(page.getByRole('dialog')).toContainText('打开本机 ApiDesk')
+  await button(page, '取消').click()
   await button(page, '刷新状态').click()
   await button(page, '停止 ApiDesk').click()
   await button(page, '确认停止').click()
   await expect(button(page, '停止 ApiDesk')).toHaveCount(0)
+  await button(page, '工作台').click()
+  await page.getByRole('link', { name: '查看 ApiDesk 示例环境' }).click()
+  await page.getByRole('link', { name: '返回 MoDesk 工作台' }).click()
+  await expect(button(page, '再次打开 ApiDesk')).toHaveCount(0)
+  await button(page, '开发连接').click()
+  await button(page, '再次打开 ApiDesk 示例环境').click()
+  await expect(page).toHaveURL('/api/')
+  await expect(page.locator('.classhead')).toContainText('示例环境')
   expect(calls).toEqual(['open', 'open', 'stop'].map((action) => [action, 'test-only', { id: 'api' }]))
+})
+
+test('DevDesk 本机入口不可用时禁用，浏览器版在开发连接页仍可直接再次打开', async ({ page }) => {
+  let state = 'unavailable'
+  await page.route('**/api/modesk/status', (route) =>
+    route.fulfill({
+      json: { mode: 'full', token: 'test-only', services: [{ id: 'dev', port: 4317, state }] },
+    }),
+  )
+  await page.goto('/')
+  await page.evaluate((key) => {
+    localStorage.setItem(key, JSON.stringify({ recent: ['dev'], recentLocal: ['dev'] }))
+  }, storeKey)
+  await page.reload()
+  await button(page, '开发连接').click()
+  const recent = button(page, '再次打开 DevDesk')
+  await expect(recent).toBeDisabled()
+  state = 'starting'
+  await button(page, '刷新状态').click()
+  await expect(page.getByRole('article', { name: 'DevDesk' })).toContainText('启动中')
+  await expect(recent).toBeDisabled()
+  await page.goto('/dev/')
+  await page.getByRole('link', { name: '返回 MoDesk 工作台' }).click()
+  await button(page, '开发连接').click()
+  await recent.click()
+  await expect(page).toHaveURL('/dev/')
 })
 
 test('组合页和编辑器适配深浅主题、手机与桌面，支持键盘操作', async ({ page }) => {
@@ -229,7 +266,7 @@ test('多标签页共享组合，保留各页选择并避免覆盖其他页面�
   await button(page, '编辑组合').click()
   await button(editor, '删除组合').click()
   await button(editor, '确认删除组合').click()
-  await expect(other.getByRole('heading', { level: 1 })).toHaveText('开发基础')
+  await expect(other.getByRole('heading', { level: 1 })).toHaveText('开发工具')
   await other.close()
 })
 

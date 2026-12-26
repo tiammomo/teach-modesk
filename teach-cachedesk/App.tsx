@@ -4,7 +4,6 @@ import {
   ArrowRight,
   Braces,
   Check,
-  CheckCircle2,
   Clock3,
   Copy,
   Database,
@@ -40,7 +39,6 @@ export default deskUI.view('App', ($input, $send) => {
   const host = deskUI.cell()
   const mobile = deskUI.cell(false)
   const observer = new ResizeObserver(([{ contentRect }]) => {
-    // The lesson panel also consumes space at tablet widths.
     if (contentRect.width > 760) drawer.value?.close()
     mobile.value = contentRect.width <= 760
   })
@@ -63,8 +61,10 @@ export default deskUI.view('App', ($input, $send) => {
   const format = deskUI.cell('table')
   const actions = deskUI.cell('')
   const tombstone = deskUI.cell('')
-  const armed = deskUI.derive(
-    () => [...state.keys].filter(([, v]) => v.practice).sort(([, a], [, b]) => a.expiresAt - b.expiresAt)[0],
+  const expiring = deskUI.derive(() =>
+    [...state.keys]
+      .filter(([, item]) => item.expiresAt !== null)
+      .sort(([, a], [, b]) => a.expiresAt - b.expiresAt),
   )
   const rows = deskUI.derive(() => {
     const data = entry.value
@@ -72,11 +72,6 @@ export default deskUI.view('App', ($input, $send) => {
     return data.type === 'hash' ? data.value : data.value.map((value, index) => [index, value])
   })
   const view = deskUI.derive(() => (entry.value ? JSON.stringify(asJSON(entry.value), null, 2) : ''))
-  const prompt = deskUI.derive(() => {
-    if (state.completed) return '实验完成，过期的键已不可读取。'
-    if (armed.value) return '推进 ' + remaining(state, armed.value[0]) + ' 秒，观察到期后的键。'
-    return '选择一个键，设置 10 秒有效期。'
-  })
   const ticks = Array.from(
     {
       length: 31,
@@ -121,21 +116,13 @@ export default deskUI.view('App', ($input, $send) => {
     deskUI.afterPaint(() => modal.value.querySelector('input')?.select())
   }
   function move(step) {
-    const before = state.completed
     const expired = advance(state, step)
     const summary = expired.length
       ? '已过期 ' + expired.length + ' 个键 · ' + expired.join('、')
       : '没有键过期'
     terminal.value.record('虚拟时钟 +' + step + ' 秒', summary)
     if (expired.includes(selected.value)) tombstone.value = '键已过期'
-    if (!before && state.completed) {
-      window.dispatchEvent(
-        new CustomEvent('desk-complete', {
-          detail: 'cache',
-        }),
-      )
-      notice('过期实验已完成')
-    } else if (expired.length) notice('已过期 ' + expired.length + ' 个键')
+    if (expired.length) notice('已过期 ' + expired.length + ' 个键')
   }
   function confirm() {
     const key = selected.value
@@ -537,54 +524,28 @@ export default deskUI.view('App', ($input, $send) => {
                     <FastForward data-ui-fc4a695f={''} size={14} />
                   </button>
                 </div>
-                <div data-ui-fc4a695f={''} className={'practice'}>
-                  <h3 data-ui-fc4a695f={''}>
-                    {'过期实验'}
-                    <span data-ui-fc4a695f={''}>
-                      {deskUI.text(state.completed ? '2' : armed.value ? '1' : '0')}
-                      {' / 2'}
-                    </span>
+                <section data-ui-fc4a695f="" className="expiry-list" aria-label="即将过期">
+                  <h3 data-ui-fc4a695f="">
+                    即将过期
+                    <span data-ui-fc4a695f="">{expiring.value.length} 个键</span>
                   </h3>
-                  <div
-                    data-ui-fc4a695f={''}
-                    className={deskUI.classes('step', {
-                      done: armed.value || state.completed,
-                    })}
-                  >
-                    {armed.value || state.completed ? (
-                      <CheckCircle2 data-ui-fc4a695f={''} size={17} />
-                    ) : (
-                      <b data-ui-fc4a695f={''}>{'1'}</b>
-                    )}
-                    {'设置键的有效期'}
-                  </div>
-                  <div
-                    data-ui-fc4a695f={''}
-                    className={deskUI.classes('step', {
-                      done: state.completed,
-                    })}
-                  >
-                    {state.completed ? (
-                      <CheckCircle2 data-ui-fc4a695f={''} size={17} />
-                    ) : (
-                      <b data-ui-fc4a695f={''}>{'2'}</b>
-                    )}
-                    {'推进时间，等待键过期'}
-                  </div>
-                  <p data-ui-fc4a695f={''}>{deskUI.text(prompt.value)}</p>
-                  {armed.value && !state.completed ? (
+                  {expiring.value.slice(0, 5).map(([key]) => (
                     <button
-                      data-ui-fc4a695f={''}
-                      className={'link'}
-                      onClick={($event: any) => {
-                        select(armed.value[0], true)
-                      }}
+                      data-ui-fc4a695f=""
+                      key={key}
+                      className="link"
+                      title={key}
+                      onClick={() => select(key, true)}
                     >
-                      <span data-ui-fc4a695f={''}>{deskUI.text(armed.value[0])}</span>
-                      <ArrowRight data-ui-fc4a695f={''} size={13} />
+                      <span data-ui-fc4a695f="">{key}</span>
+                      <small>{remaining(state, key)} 秒</small>
+                      <ArrowRight size={13} />
                     </button>
-                  ) : null}
-                </div>
+                  ))}
+                  <p data-ui-fc4a695f="">
+                    {expiring.value.length ? '按剩余时间排列，显示最近 5 个。' : '当前没有设置有效期的键。'}
+                  </p>
+                </section>
                 <button
                   data-ui-fc4a695f={''}
                   aria-label={'重置示例'}
@@ -648,7 +609,7 @@ export default deskUI.view('App', ($input, $send) => {
                   {' 及其全部内容，无法撤销。'}
                 </p>
               ) : task.value === '重置示例' ? (
-                <p data-ui-fc4a695f={''}>{'将恢复内置示例，清空本页修改、实验进度和命令记录。'}</p>
+                <p data-ui-fc4a695f={''}>{'将恢复内置示例，清空本页修改和命令记录。'}</p>
               ) : (
                 <React.Fragment>
                   {task.value === '设置过期时间' ? (

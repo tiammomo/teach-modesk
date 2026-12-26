@@ -36,7 +36,7 @@ test('曝光加一档翻倍，饱和度归零得到灰度值',()=>{
   assert.deepEqual([...filterPixels(data,1,1,{exposure:1})],[0,255,0,255])
 })
 
-test('单图学习从水平与垂直梯度中学出不同的四相位残差，平坦图像保持不变',async()=>{
+test('单图自适应放大从水平与垂直梯度中拟合出不同的四相位残差，平坦图像保持不变',async()=>{
   const {train2x,upscalePixels}=await import('../super-resolution.mjs')
   const gradient=(fx,fy)=>{
     const input=new Uint8ClampedArray(24*24*4)

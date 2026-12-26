@@ -24,7 +24,7 @@ import (
 	"time"
 )
 
-//go:embed dist/workspace.js web/index.html web/demo.js web/advisor.js web/workspace.js web/mark.svg web/style.css web/desk.css
+//go:embed dist/workspace.js web/index.html web/demo.js web/advisor.js web/workspace.js web/mark.svg web/style.css web/desk.css web/MoDeskHan.woff2
 var files embed.FS
 
 var address = "127.0.0.1:4314"
@@ -58,7 +58,7 @@ func (d *Desk) handler(key string, touched *atomic.Int64) http.Handler {
 				fmt.Fprint(w, buildStamp(d.readOnly))
 				return
 			}
-			mime := map[string]string{"/": "text/html; charset=utf-8", "/workspace.js": "text/javascript; charset=utf-8", "/advisor.js": "text/javascript; charset=utf-8", "/desk.css": "text/css; charset=utf-8", "/style.css": "text/css; charset=utf-8", "/mark.svg": "image/svg+xml"}[route]
+			mime := map[string]string{"/": "text/html; charset=utf-8", "/workspace.js": "text/javascript; charset=utf-8", "/advisor.js": "text/javascript; charset=utf-8", "/desk.css": "text/css; charset=utf-8", "/style.css": "text/css; charset=utf-8", "/mark.svg": "image/svg+xml", "/MoDeskHan.woff2": "font/woff2"}[route]
 			if mime == "" {
 				http.NotFound(w, r)
 				return

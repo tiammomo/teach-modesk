@@ -1,4 +1,4 @@
-"""Offline character attention lesson plus explicitly configured loopback inference."""
+"""Offline character attention model plus explicitly configured loopback inference."""
 import http.client
 import json
 import os
@@ -60,7 +60,7 @@ def external_run(cfg):
         model = os.getenv('DESK_LLM_GATEWAY_MODEL')
         port_text = os.getenv('DESK_LLM_GATEWAY_PORT', '')
         if not model or not port_text.isdecimal() or not 1024 <= int(port_text) <= 65535:
-            raise ValueError('请在课堂服务环境设置 DESK_LLM_GATEWAY_MODEL 和 DESK_LLM_GATEWAY_PORT。')
+            raise ValueError('请在 MoDesk 启动环境中设置 DESK_LLM_GATEWAY_MODEL 和 DESK_LLM_GATEWAY_PORT。')
         port = int(port_text)
         key = os.getenv('DESK_LLM_GATEWAY_KEY')
         if key:

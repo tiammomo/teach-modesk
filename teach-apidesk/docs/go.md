@@ -9,9 +9,9 @@ npm run setup:full
 npm run start:full
 ```
 
-在首页进入「开发连接」，选择 ApiDesk 并确认启动。修改代码后先退出服务，再执行 `npm run build:full` 和 `npm run start:full`。Vite 输出的 `dist-full` 由 [Go 入口](../main.go)嵌入程序。
+在完整版 MoDesk「工作台」的「开发工具」中找到 ApiDesk，点击「启动并打开」，再点击「确认打开」。修改代码后先退出服务，再执行 `npm run build:full` 和 `npm run start:full`。Vite 输出的 `dist-full` 由 [Go 入口](../main.go)嵌入程序。
 
-若需单独运行，请先在首页停止该工具，避免端口冲突。可直接运行 `./bin/teach-apidesk`，Windows 文件名带 `.exe`。默认入口为 `http://127.0.0.1:4311`。附加 `-port 0` 可临时分配空闲端口，按终端输出的地址访问。程序重启后需要在页面中重新验证本机会话。
+若需单独运行，请先在工作台停止该工具，避免端口冲突。可直接运行 `./bin/teach-apidesk`，Windows 文件名带 `.exe`。默认入口为 `http://127.0.0.1:4311`。附加 `-port 0` 可临时分配空闲端口，按终端输出的地址访问。程序重启后需要在页面中重新验证本机会话。
 
 ## 一次请求如何处理
 

@@ -7,7 +7,7 @@ const filter = page => page.getByRole('dialog', { name: '筛选提交' })
 test('提交条件预览、取消、组合与无结果恢复，隐藏不连续图谱并清理跨分支状态', async ({ page }) => {
   const requests = []
   page.on('request', req => { if (req.url().includes('/api/git/')) requests.push(req.url()) })
-  await page.goto('/')
+  await page.goto('/#view=history')
   const launch = button(page, '筛选提交')
   const form = filter(page)
   const rows = page.locator('button.commit-row')
@@ -52,7 +52,7 @@ test('提交条件预览、取消、组合与无结果恢复，隐藏不连续�
 })
 
 test('历史固定基准，隐藏基准仍可比较完整提交并交换方向', async ({ page }) => {
-  await page.goto('/')
+  await page.goto('/#view=history')
   await page.locator('button.commit-row').filter({ hasText: '合并配送' }).click()
   await button(page, '设为比较基准').click()
   const compare = button(page, '比较选中提交')
@@ -75,7 +75,7 @@ test('历史固定基准，隐藏基准仍可比较完整提交并交换方向',
 test('320px 亮暗主题下筛选弹窗、基准栏可操作且无横向溢出', async ({ page }) => {
   await page.addInitScript({ content: axe.source })
   await page.setViewportSize({ width: 320, height: 688 })
-  await page.goto('/')
+  await page.goto('/#view=history')
   await button(page, '设为比较基准').click()
   for (const colorScheme of ['light', 'dark']) {
     await page.emulateMedia({ colorScheme })
@@ -123,7 +123,7 @@ test('引用名与完整提交标识同名时，比较仍使用历史中选中�
         return route.abort()
     }
   })
-  await page.goto('/')
+  await page.goto('/#view=history')
   await button(page, '打开仓库').click()
   await page.getByLabel('仓库根目录的绝对路径').fill('/lesson/demo')
   await button(page, '只读打开').click()

@@ -45,14 +45,6 @@ export function useLab(id: Experiment) {
     device: 'cpu',
     last: null as Timing | null,
     online: true,
-    finish() {
-      if (!disposed)
-        window.dispatchEvent(
-          new CustomEvent('desk-complete', {
-            detail: id,
-          }),
-        )
-    },
     cancel() {
       controller?.abort()
     },
@@ -124,7 +116,7 @@ export function useLab(id: Experiment) {
           }),
         })
         const out = await response.json()
-        if (!response.ok || !out.result) throw Error(out.error || '实验返回空结果。')
+        if (!response.ok || !out.result) throw Error(out.error || '计算服务返回空结果。')
         lab.last = {
           ms: out.ms,
           waitMs: out.waitMs,
@@ -135,9 +127,9 @@ export function useLab(id: Experiment) {
       } catch (error) {
         if (!disposed)
           lab.error = signal.aborted
-            ? '本次实验已取消。'
+            ? '本次计算已取消。'
             : error instanceof TypeError || error instanceof SyntaxError
-              ? '无法连接计算服务，请检查本机实训室。'
+              ? '无法连接计算服务，请检查 MoDesk 是否正在运行。'
               : error.message
         return null
       } finally {

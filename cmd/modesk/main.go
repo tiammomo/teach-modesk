@@ -75,7 +75,7 @@ func doctor(root string, hub selection) error {
 	}
 	for _, cli := range []string{"git", "docker"} {
 		if _, err := exec.LookPath(cli); err != nil {
-			fmt.Printf("未找到 %s 命令，仍可使用课堂示例。\n", cli)
+			fmt.Printf("未找到 %s 命令，仍可使用离线工具。\n", cli)
 		}
 	}
 	if !ok {

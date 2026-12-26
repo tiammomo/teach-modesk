@@ -218,25 +218,22 @@ test('通过命令面板进入标签，查找区分大小写，未命中时有�
   await expect(target.getByPlaceholder('查找终端文本')).toHaveCount(0)
 })
 
-test('两个演示窗格独立推进日志练习，自动预览不计入进度', async ({ page }) => {
+test('分屏切换方向后保持各自的工作目录，工具栏没有答题入口', async ({ page }) => {
   await page.goto('/')
   await layout(page, '左右分屏').click()
   const left = pane(page, 'web-01')
   const right = pane(page, 'api-01')
   await expect(right.locator('.xterm-rows')).toContainText('unknown 404')
-  for (const target of [left, right]) {
-    await target.getByText('日志练习').click()
-    await expect(target.locator('.lab')).toContainText('1 / 4')
-  }
-  await left.getByRole('button', { name: /填入/ }).click()
+  await expect(page.getByText('日志练习')).toHaveCount(0)
+  await left.locator('.xterm').click()
+  await page.keyboard.type('cd logs')
   await page.keyboard.press('Enter')
-  await expect(left.locator('.lab')).toContainText('2 / 4')
-  await expect(right.locator('.lab')).toContainText('1 / 4')
   await layout(page, '上下分屏').click()
-  await expect(left.locator('.lab')).toContainText('2 / 4')
-  await expect(right.locator('.lab')).toContainText('1 / 4')
-  await right.getByRole('button', { name: /填入/ }).click()
-  await page.keyboard.press('Enter')
-  await expect(right.locator('.lab')).toContainText('2 / 4')
-  await expect(left.locator('.lab')).toContainText('2 / 4')
+  for (const pane of [left,right]) {
+    await pane.locator('.xterm').click()
+    await page.keyboard.type('pwd')
+    await page.keyboard.press('Enter')
+  }
+  await expect(left.locator('.xterm-rows')).toContainText('/home/demo/logs')
+  await expect(right.locator('.xterm-rows')).not.toContainText('/home/demo/logs')
 })

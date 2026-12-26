@@ -1,8 +1,8 @@
 {
   "name": "teach-landesk",
-  "version": "3.2.0",
+  "version": "3.3.0",
   "private": true,
-  "description": "MoDesk 网络设备台账、只读服务和课堂演示",
+  "description": "MoDesk 网络设备台账、只读服务和离线示例",
   "scripts": {
     "build": "npm run build:classroom && npm run build:web",
     "build:classroom": "vite build --mode classroom",

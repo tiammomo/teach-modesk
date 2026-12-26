@@ -1,4 +1,4 @@
-.lab[data-ui-83ce49ae] {
+.merge-editor[data-ui-83ce49ae] {
   padding: 24px;
   overflow: auto;
 }
@@ -58,7 +58,14 @@ textarea[data-ui-83ce49ae] {
   margin: 12px 0;
 }
 @media (max-width: 600px) {
-  .lab[data-ui-83ce49ae] {
+  .merge-editor[data-ui-83ce49ae] {
     padding: 14px;
   }
+}
+
+.versions textarea[data-ui-83ce49ae] {
+  height: clamp(126px, 22vh, 280px);
+}
+.merge-editor > header[data-ui-83ce49ae] {
+  flex-wrap: wrap;
 }

@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
 test('按分支追溯提交，校验搜索、文件选择与差异下载',async ({page})=>{
-  await page.goto('/')
+  await page.goto('/#view=history')
   await expect(page.locator('.links circle').first()).toBeVisible()
   await page.getByRole('button',{name:'tests/summary.test.ts A'}).click()
   await expect(page.locator('.raw')).toContainText('excludes refunded orders')
@@ -37,7 +37,7 @@ test('只读打开本机临时仓库，查看工作区、暂存和未跟踪项�
     git('add','report.txt')
     await writeFile(file,'final report\n')
     await writeFile(join(cwd,'private.txt'),'untracked material')
-    await page.goto('/')
+    await page.goto('/#view=history')
     await page.getByRole('button',{name:'打开仓库'}).click()
     const path=page.getByRole('textbox',{name:'仓库根目录的绝对路径'})
     await path.fill('not-an-absolute-path')
@@ -62,25 +62,39 @@ test('只读打开本机临时仓库，查看工作区、暂存和未跟踪项�
   }
 })
 
-test('手机端冲突练习在切换标签后保留修改，带冲突标记时不能导出',async ({page})=>{
+test('手机端文本合并在切换标签后保留修改，带冲突标记时不能导出',async ({page})=>{
   await page.setViewportSize({width:375,height:780})
-  await page.goto('/')
-  await page.getByRole('button',{name:'冲突练习',exact:true}).click()
+  await page.goto('/#view=history')
+  await page.getByRole('button',{name:'文本合并',exact:true}).click()
   const save=page.getByRole('button',{name:'导出结果'})
   await expect(save).toBeDisabled()
-  await page.getByRole('button',{name:'采用当前分支'}).click()
+  const ours=page.getByRole('textbox',{name:'当前版本'})
+  const theirs=page.getByRole('textbox',{name:'合入版本'})
+  await expect(ours).toHaveValue('')
+  await ours.fill('first copy\n')
+  await theirs.fill('second copy')
+  await page.getByRole('button',{name:'采用当前版本'}).click()
   const field=page.getByRole('textbox',{name:'合并结果'})
-  const combined = (await field.inputValue()).replace('o.paidAt',"o.paidAt && o.status !== 'refunded'")
+  await expect(field).toHaveValue('first copy\n')
+  await page.getByRole('button',{name:'依次拼接'}).click()
+  const combined='first copy\nsecond copy'
+  await expect(field).toHaveValue(combined)
+  await field.fill('<<<<<<< HEAD\n'+combined+'\n>>>>>>> incoming')
+  await expect(save).toBeDisabled()
   await field.fill(combined)
   await page.getByRole('button',{name:'提交历史'}).click()
-  await page.getByRole('button',{name:'冲突练习',exact:true}).click()
+  await page.getByRole('button',{name:'文本合并',exact:true}).click()
   await expect(field).toHaveValue(combined)
   const promise=page.waitForEvent('download')
   await save.click()
   const download = await promise
   expect(await readFile(await download.path(),'utf8')).toBe(combined)
-  await page.getByRole('button',{name:'重置练习'}).click()
+  expect(download.suggestedFilename()).toBe('merged.txt')
+  await page.getByRole('button',{name:'清空结果'}).click()
   await expect(save).toBeDisabled()
+  await page.getByRole('button',{name:'撤销替换'}).click()
+  await expect(field).toHaveValue(combined)
+  expect(await page.evaluate(()=>JSON.stringify(localStorage))).not.toContain('first copy')
 })
 
 test('真实合并冲突可查看并导出副本，索引与文件保留原样',async ({page})=>{
@@ -104,7 +118,7 @@ test('真实合并冲突可查看并导出副本，索引与文件保留原样',
     expect(()=>git('merge','other')).toThrow()
     const before=await readFile(path,'utf8')
     const index=git('ls-files','--unmerged')
-    await page.goto('/')
+    await page.goto('/#view=history')
     await page.getByRole('button',{name:'打开仓库'}).click()
     await page.getByRole('textbox',{name:'仓库根目录的绝对路径'}).fill(cwd)
     await page.getByRole('button',{name:'只读打开'}).click()
@@ -125,8 +139,8 @@ test('真实合并冲突可查看并导出副本，索引与文件保留原样',
   } finally {await rm(cwd,{recursive:true,force:true})}
 })
 
-test('比较教学分支，交换方向，导出全部差异',async ({page})=>{
-  await page.goto('/')
+test('比较示例分支，交换方向，导出全部差异',async ({page})=>{
+  await page.goto('/#view=history')
   await page.locator('.tab').filter({hasText:'比较版本'}).click()
   await expect(page.locator('.stats')).toContainText('3 个文件')
   await expect(page.locator('.raw')).toContainText('refunded')
@@ -142,8 +156,8 @@ test('比较教学分支，交换方向，导出全部差异',async ({page})=>{
   expect(await readFile(await downloaded.path(),'utf8')).toContain('src/cache.ts')
 })
 
-test('教学暂存可撤回，切换分支保留页面状态',async ({page})=>{
-  await page.goto('/')
+test('模拟暂存可撤回，切换分支保留页面状态',async ({page})=>{
+  await page.goto('/#view=history')
   await page.locator('.tab').filter({hasText:'工作区'}).click()
   await page.getByRole('button',{name:'暂存文件',exact:true}).click()
   const dialog = page.getByRole('dialog',{name:'演示 · 暂存文件'})
@@ -178,7 +192,7 @@ test('开启暂存的临时服务中确认、拒绝过期内容并逐文件更�
     await writeFile(path,'second\n')
     git('commit','-qam','second')
     await writeFile(path,'third\n')
-    await page.goto(service.origin)
+    await page.goto(service.origin+'/#view=history')
     await page.getByRole('button',{name:'打开仓库'}).click()
     await page.getByRole('textbox',{name:'仓库根目录的绝对路径'}).fill(cwd)
     await page.getByRole('button',{name:'只读打开'}).click()

@@ -96,7 +96,6 @@ export default deskUI.view('App', ($input, $send) => {
     }
     history.value = [row, ...history.value].slice(0, 8)
     choose(row)
-    if (pair.value) lab.finish()
   }
   return () => (
     <>
@@ -105,7 +104,7 @@ export default deskUI.view('App', ($input, $send) => {
         data-ui-067f1235={''}
         lab={lab}
         title={'语言模型推理'}
-        subtitle={'从一段输入开始，观察注意力、缓存和权重量化怎样影响逐字生成。'}
+        subtitle={'接入本机模型服务，或使用内置模型对比 KV 缓存与量化配置。'}
       >
         <div data-ui-067f1235={''} className={'lab-grid'}>
           <form
@@ -326,15 +325,15 @@ export default deskUI.view('App', ($input, $send) => {
                   </h2>
                   {form.model === 'ollama' ? (
                     <p data-ui-067f1235={''}>
-                      {'在运行课堂前设置 '}
+                      {'启动 MoDesk 前设置 '}
                       <code data-ui-067f1235={''}>{'DESK_OLLAMA_MODEL'}</code>
-                      {' 为本机已安装的模型名。课堂只连接 '}
+                      {' 为本机已安装的模型名。仅连接 '}
                       <code data-ui-067f1235={''}>{'127.0.0.1:11434/api/generate'}</code>
                       {'。'}
                     </p>
                   ) : (
                     <p data-ui-067f1235={''}>
-                      {'在运行课堂前设置 '}
+                      {'启动 MoDesk 前设置 '}
                       <code data-ui-067f1235={''}>{'DESK_LLM_GATEWAY_MODEL'}</code>
                       {' 和 '}
                       <code data-ui-067f1235={''}>{'DESK_LLM_GATEWAY_PORT'}</code>
@@ -347,7 +346,7 @@ export default deskUI.view('App', ($input, $send) => {
                   )}
                   <p data-ui-067f1235={''} className={'lab-tip'}>
                     {
-                      '只允许 IPv4 回环地址。服务本身可能转发请求，请限制上游并使用不含敏感信息的练习文本。切回微型模型即可离线完成练习。'
+                      '只允许 IPv4 回环地址。服务本身可能转发请求，请核对上游地址并避免输入敏感信息。内置微型模型支持离线运行。'
                     }
                   </p>
                 </section>
@@ -399,7 +398,7 @@ export default deskUI.view('App', ($input, $send) => {
                     </div>
                     <p data-ui-067f1235={''} className={'lab-tip'}>
                       {
-                        '这个微型模型从四句业务语料学习续写，每个字符对应一个词元。使用示例开头，运行后点击任意输出字符查看候选词和注意力分布。它只演示推理机制，无法回答通用问题。'
+                        '内置微型模型基于四句固定语料，无法回答通用问题。点击输出字符可查看候选词和注意力分布。'
                       }
                     </p>
                   </section>

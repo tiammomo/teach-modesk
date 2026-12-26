@@ -6,5 +6,5 @@ if errorlevel 1 (
     pause
     exit /b 1
 )
-node classroom.mjs
+node scripts/run-full.mjs --auto
 if errorlevel 1 pause

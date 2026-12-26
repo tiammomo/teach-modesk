@@ -24,7 +24,7 @@ function ridge(gram,rhs,count) {
 }
 
 export function train2x(pixels,w,h) {
-  if(w<6||h<6||pixels.length!==w*h*4)throw Error('单图学习要求宽高都不小于 6 像素。')
+  if(w<6||h<6||pixels.length!==w*h*4)throw Error('单图自适应放大要求宽高都不小于 6 像素。')
   const dx=neighbors(w).map(v=>v*8)
   const dy=[0,4,w*4,w*4+4]
   const gram=new Float64Array(stride*stride)

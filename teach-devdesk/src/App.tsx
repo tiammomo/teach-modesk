@@ -1,5 +1,4 @@
 import {views as deskViews} from './views.js'
-import {exercises as deskExercises} from './exercises.js'
 import * as React from 'react'
 import * as deskUI from '../../packages/web/state'
 import { Star, LayoutGrid, History, Search, X, LockKeyhole, PanelsTopLeft } from 'lucide-react'
@@ -113,7 +112,7 @@ export default deskUI.view('App', ($input, $send) => {
       tabs: ['json'],
       active: 'json',
     })
-    notify('已恢复示例并清空本页草稿')
+    notify('已清空本页草稿')
   }
   const action = (t) => ({
     ...t,
@@ -137,7 +136,7 @@ export default deskUI.view('App', ($input, $send) => {
   ])
   return () => (
     <>
-      <Shell views={deskViews} exercises={deskExercises}
+      <Shell views={deskViews}
         {...deskUI.attributeProps($input)}
         nav={nav}
         panel={panel.value}

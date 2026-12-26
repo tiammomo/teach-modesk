@@ -2,18 +2,15 @@ import {test,expect} from '@playwright/test'
 import {readFile} from 'node:fs/promises'
 
 const click=(page,name)=>page.getByRole('button',{name,exact:true}).click()
-test('分析真实帧差后定位两次切镜，点击对应时间完成练习',async({page})=>{
+test('分析真实帧差后定位两次切镜，跳转到两个对应的时间点',async({page})=>{
   await page.setViewportSize({width:360,height:780})
-  await page.addInitScript(()=>{
-    window.completed=[]
-    window.addEventListener('desk-complete',event=>window.completed.push(event.detail))
-  })
   await page.goto('/video/')
   await click(page,'分析镜头')
   await expect(page.getByText('2 处候选切镜')).toBeVisible()
   await click(page,'跳转 2.00 s')
-  await expect.poll(()=>page.evaluate(()=>window.completed)).toEqual(['video'])
   await expect(page.getByLabel('播放位置')).toHaveValue('2')
+  await click(page,'跳转 4.00 s')
+  await expect(page.getByLabel('播放位置')).toHaveValue('4')
   expect(await page.locator('.lab-workbench').evaluate(node=>node.scrollWidth-node.clientWidth)).toBeLessThanOrEqual(1)
 })
 

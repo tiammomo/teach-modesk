@@ -8,7 +8,7 @@ const tab = (page,name) => page.locator('.tab').filter({hasText:name}).click()
 test('离线排障、演示启停、取消、重置均不连接 Docker', async ({page}) => {
   const calls = []
   page.on('request',r=>{if (r.url().includes('/api/docker/')) calls.push(r.url())})
-  await page.goto('/')
+  await page.goto('/#view=containers')
   await expect(row(page)).toHaveCount(7)
   await page.getByRole('searchbox',{name:'搜索日志'}).fill('notify')
   await expect(page.locator('.log-line')).toHaveCount(1)
@@ -32,7 +32,7 @@ test('离线排障、演示启停、取消、重置均不连接 Docker', async (
 
 test('从 Compose 和镜像进入容器详情，窄屏支持日志展开和筛选', async ({page}) => {
   await page.setViewportSize({width:375,height:800})
-  await page.goto('/')
+  await page.goto('/#view=containers')
   await tab(page,'Compose')
   await page.locator('button.project-row').filter({hasText:'moyuan-store'}).click()
   await expect(row(page)).toHaveCount(5)
@@ -71,7 +71,7 @@ test('本机只读接入，切换容器与刷新时屏蔽旧日志', async ({pag
     if (id.startsWith('a')) await deferred
     await route.fulfill({json:{text:(id.startsWith('a')?'ALPHA':'BETA')+' '+revision}})
   })
-  await page.goto('/')
+  await page.goto('/#view=containers')
   await btn(page,'连接 Docker').click()
   await btn(page,'确认连接').click()
   await expect(row(page)).toHaveCount(2)
@@ -92,7 +92,7 @@ test('本机只读接入，切换容器与刷新时屏蔽旧日志', async ({pag
 })
 test('Docker 未运行时显示可恢复提示，保留演示', async ({page})=>{
   await page.route('**/api/docker/**',route=>route.fulfill({status:502,json:{error:'引擎尚未启动'}}))
-  await page.goto('/')
+  await page.goto('/#view=containers')
   await btn(page,'连接 Docker').click()
   await btn(page,'确认连接').click()
   await expect(page.getByRole('alert')).toContainText('引擎尚未启动')

@@ -45,7 +45,7 @@ export default function BenchPicker({
         </button>
       </div>
       <div className="md-bench-body">
-        <p>选 2 至 {benchLimit} 个工具，电脑并排打开前两个，手机先打开第一个。仅使用课堂与计算页面。</p>
+        <p>选 2 至 {benchLimit} 个工具，电脑并排打开前两个，手机先打开第一个。联查不接入真实服务。</p>
         {presets.map((group) => (
           <section key={group.id}>
             <h3>{group.name}</h3>

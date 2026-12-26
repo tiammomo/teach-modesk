@@ -3,10 +3,6 @@ import {readFile} from 'node:fs/promises'
 
 const click=(page,name)=>page.getByRole('button',{name,exact:true}).click()
 async function open(page){
-  await page.addInitScript(()=>{
-    window.completed=[]
-    window.addEventListener('desk-complete',event=>window.completed.push(event.detail))
-  })
   await page.goto('/vision/')
   await expect(page.getByRole('button',{name:'导出 PNG'})).toBeEnabled({timeout:10000})
 }
@@ -23,7 +19,7 @@ test('对比色键分离前后，取回包含透明背景的 PNG，再批量处�
   })
   expect(alpha).toEqual([0,255])
   await click(page,'结果')
-  await expect.poll(()=>page.evaluate(()=>window.completed)).toEqual(['vision'])
+  await expect(page.getByLabel('原图占比')).toHaveValue('0')
   const download=page.waitForEvent('download')
   await click(page,'导出 PNG')
   const png=await readFile(await (await download).path())
@@ -49,7 +45,7 @@ test('关闭 WebGL 后仍可在窄屏运行 CPU 处理和两倍插值',async({pa
   expect(await page.locator('.lab-workbench').evaluate(node=>node.scrollWidth-node.clientWidth)).toBeLessThanOrEqual(1)
 })
 
-test('单图学习报告样本数并核对两条推理路径的结果',async({page})=>{
+test('单图自适应放大报告样本数并核对两条推理路径的结果',async({page})=>{
   await open(page)
   const engine=page.getByLabel('处理引擎')
   const first=await engine.inputValue()

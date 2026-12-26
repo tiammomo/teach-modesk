@@ -143,74 +143,34 @@ code[data-ui-4584ddd1] {
 .queue-item[aria-pressed='true'] code[data-ui-4584ddd1] {
   color: inherit;
 }
-.lesson[data-ui-4584ddd1] {
+.alerts[data-ui-4584ddd1] {
   margin: 22px 4px;
   border: 1px solid var(--line);
   border-radius: 12px;
   padding: 14px;
   background: var(--surface);
 }
-.lesson .side-title[data-ui-4584ddd1] {
+.alerts .side-title[data-ui-4584ddd1] {
   padding: 0;
   font-size: 13px;
 }
-.lesson .side-title svg[data-ui-4584ddd1],
-.lesson-link[data-ui-4584ddd1] {
+.alerts .side-title svg[data-ui-4584ddd1],
+.alert-link[data-ui-4584ddd1] {
   color: var(--accent);
 }
-.lesson-link[data-ui-4584ddd1] {
+.alert-link[data-ui-4584ddd1] {
+  font-size: 12px;
   margin: 8px 0 6px;
   padding: 4px 8px;
   background: var(--tint);
   width: 100%;
   justify-content: space-between;
 }
-.lesson p[data-ui-4584ddd1],
+.alerts p[data-ui-4584ddd1],
 .storage p[data-ui-4584ddd1] {
   color: var(--muted);
   font-size: 12px;
   line-height: 1.7;
-}
-.lesson ol[data-ui-4584ddd1] {
-  padding: 0;
-  list-style: none;
-  margin: 12px 0 0;
-  display: grid;
-  gap: 10px;
-}
-.lesson li[data-ui-4584ddd1] {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  color: var(--muted);
-  font-size: 12px;
-}
-.lesson li span[data-ui-4584ddd1] {
-  color: var(--muted);
-  background: var(--soft);
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  height: 19px;
-  width: 19px;
-  font-weight: 600;
-  font-size: 11px;
-}
-.lesson li.now[data-ui-4584ddd1] {
-  color: var(--accent);
-  font-weight: 550;
-}
-.lesson li.now span[data-ui-4584ddd1] {
-  background: var(--brand);
-  color: #fff;
-}
-.lesson li.done[data-ui-4584ddd1],
-.lesson li.done span[data-ui-4584ddd1],
-.lesson .passed[data-ui-4584ddd1] {
-  color: var(--green);
-}
-.lesson .passed[data-ui-4584ddd1] {
-  margin-top: 10px;
 }
 .storage[data-ui-4584ddd1] {
   margin-top: auto;
@@ -272,7 +232,7 @@ code[data-ui-4584ddd1] {
   padding: 3px 8px;
 }
 .queue-select[data-ui-4584ddd1],
-.mobile-lesson[data-ui-4584ddd1],
+.mobile-alert[data-ui-4584ddd1],
 .back[data-ui-4584ddd1] {
   display: none;
 }
@@ -928,7 +888,7 @@ dialog textarea[data-ui-4584ddd1] {
     padding: 0 8px;
     font-weight: 550;
   }
-  .mobile-lesson[data-ui-4584ddd1] {
+  .mobile-alert[data-ui-4584ddd1] {
     display: flex;
     color: var(--accent);
     background: var(--tint);

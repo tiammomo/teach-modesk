@@ -2,7 +2,7 @@ import { expect, test as base } from '@playwright/test'
 
 const test = base.extend({
   page: async ({ page }, use) => {
-    // 仅读取本机课堂及配套演示资源，发现外部请求或 WebSocket 时拦截并令测试失败。
+    // 仅读取本机离线环境及配套演示资源，发现外部请求或 WebSocket 时拦截并令测试失败。
     const blocked = []
     await page.route('**/*', route => {
       const url = new URL(route.request().url())
@@ -19,18 +19,13 @@ const test = base.extend({
   }
 })
 
-test.skip(process.env.CLASS_DEV === '1', '七个独立工具需要先构建课堂')
+test.skip(process.env.CLASS_DEV === '1', '七个独立工具需要先构建离线环境')
 test.use({ serviceWorkers: 'block' })
 
-async function complete(page, answer) {
-  await page.getByRole('button', { name: '练习任务', exact: true }).click()
-  const guide = page.locator('#study-task')
-  await guide.getByRole('radio', { name: answer, exact: true }).check()
-  await guide.getByRole('button', { name: '核对答案' }).click()
-  await expect(guide).toContainText('练习已完成')
-  await page.reload()
-  await expect(page.locator('.classhead')).toContainText('已完成')
-}
+test.afterEach(async ({page}) => {
+  await expect(page.locator('body')).not.toContainText(/课程与进度|练习任务|待练习|核对答案/)
+  await expect(page.frameLocator('iframe').locator('body')).not.toContainText(/课堂|实训|练习|核对答案|课后任务/)
+})
 
 test('ApiDesk 在 HTTP 200 的响应中发现并修正业务断言', async ({ page }) => {
   await page.goto('/api/')
@@ -45,7 +40,6 @@ test('ApiDesk 在 HTTP 200 的响应中发现并修正业务断言', async ({ pa
   await expect(app.locator('.api-response .api-badge')).toContainText('200')
   await app.getByLabel('预期值1').fill('"shipping"')
   await expect(checks).toContainText('3 / 3 项通过')
-  await complete(page, '首条记录状态和预期不一致')
 })
 
 test('DataDesk 在查询结果中定位订单并核对城市和金额', async ({ page }) => {
@@ -59,23 +53,17 @@ test('DataDesk 在查询结果中定位订单并核对城市和金额', async ({
     await expect(app.getByRole('dialog')).toContainText(field)
   }
   await page.keyboard.press('Escape')
-  await complete(page, '杭州 · 599')
 })
 
 test('ShellDesk 从本地演示终端读取访问日志并找出 404 请求', async ({ page }) => {
   await page.goto('/shell/')
   const pane = page.frameLocator('iframe').locator('.ssh-pane:visible')
-  const lab = pane.getByRole('region', { name: '日志排查练习' })
-  await pane.getByText('日志练习').click()
   await pane.locator('.xterm').click()
   for (const command of ['cd logs', 'pwd', 'cat access.log']) {
     await page.keyboard.type(command)
     await page.keyboard.press('Enter')
   }
   await expect(pane.locator('.xterm-rows')).toContainText('unknown 404')
-  await lab.getByText('unknown').click()
-  await expect(lab).toContainText('已完成')
-  await complete(page, '/demo/v1/orders/unknown')
 })
 
 test('GitDesk 对照退款修复和对应的回归测试', async ({ page }) => {
@@ -86,7 +74,6 @@ test('GitDesk 对照退款修复和对应的回归测试', async ({ page }) => {
   await expect(app.locator('.raw')).toContainText("o.paidAt && o.status !== 'refunded'")
   await app.getByRole('button', { name: 'tests/summary.test.ts A' }).click()
   await expect(app.locator('.raw')).toContainText('excludes refunded orders')
-  await complete(page, '已支付且未退款')
 })
 
 test('DockDesk 定位停止的演示容器并从日志确认积压清空', async ({ page }) => {
@@ -100,22 +87,18 @@ test('DockDesk 定位停止的演示容器并从日志确认积压清空', async
   await expect(app.getByRole('dialog')).toContainText('notify-worker')
   await app.getByRole('button', { name: '确认启动', exact: true }).click()
   await expect(app.locator('.log-view')).toContainText('pending=0')
-  await complete(page, '日志出现 pending=0')
 })
 
 test('DevDesk 读取格式化后的订单并按单价与数量重算金额', async ({ page }) => {
   await page.goto('/dev/')
   const app = page.frameLocator('iframe')
   const result = app.getByRole('textbox', { name: '结果文本' })
-  await expect(result).toContainText('MO20261208108')
-  await app.getByRole('button', { name: '清空输入' }).click()
   await expect(app.locator('.dev-result')).toContainText('输入后自动更新结果')
   await app.getByRole('button', { name: '示例', exact: true }).click()
   await expect(result).toContainText('MO20261208108')
   const { items, amount } = JSON.parse(await result.innerText())
   expect(items.map(item => [item.price, item.qty])).toEqual([[429, 1], [170, 1]])
   expect(items.reduce((sum, item) => sum + item.price * item.qty, 0)).toBe(amount)
-  await complete(page, '429 × 1 + 170 × 1')
 })
 
 test('LanDesk 仅确认新增演示设备并核对事件和待确认数', async ({ page }) => {
@@ -135,5 +118,4 @@ test('LanDesk 仅确认新增演示设备并核对事件和待确认数', async 
   await expect(pending.locator('b')).toHaveText('2')
   await app.getByText('事件记录', { exact: true }).click()
   await expect(app.locator('body')).toContainText('已确认 会议室投影 的归属')
-  await complete(page, '2 台')
 })

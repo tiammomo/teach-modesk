@@ -10,7 +10,7 @@
 :deep(.type.list) {--c:#7047bb}
 .cache:where(html[data-theme=dark] *) :deep(.type.hash) {--c:#8fc2ff}
 .cache:where(html[data-theme=dark] *) :deep(.type.list) {--c:#ceadff}
-button,.title,.meta,.bar,.view,.steps,.clock-head,.actions,.quick,.step,.notice {display:flex;align-items:center;gap:8px}
+button,.title,.meta,.bar,.view,.steps,.clock-head,.actions,.quick,.notice {display:flex;align-items:center;gap:8px}
 button {justify-content:center;color:var(--muted);border-radius:6px;font-size:12px;gap:6px;flex:none}
 button:hover:enabled {color:var(--text);background:var(--soft)}
 .push {flex:1}
@@ -65,15 +65,13 @@ pre {padding:16px;white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.85}
 .steps {gap:5px}
 .steps button {padding:3px 6px;flex:1}
 .steps .custom {flex:none;width:30px}
-.practice {margin-top:24px;border-top:1px solid var(--line);padding-top:19px}
+.expiry-list {margin-top:24px;border-top:1px solid var(--line);padding-top:19px}
 h3 {display:flex;justify-content:space-between;font-size:14px;font-weight:620;margin-bottom:15px}
 h3 span {font-size:12px;font-weight:500;font-family:var(--mono);color:var(--muted)}
-.step {margin-top:11px;gap:9px;font-size:12px}
-.step b {display:grid;place-items:center;width:17px;height:17px;font-size:11px;font-weight:600;background:var(--soft);color:var(--muted);border:1px solid color-mix(in srgb,var(--muted) 50%,var(--surface));border-radius:50%}
-.step.done {color:var(--green)}
-.practice p {margin-top:18px;line-height:1.7;color:var(--muted);font-size:12px}
-.practice button {max-width:100%;margin-top:4px}
-.practice button span {font:12px var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.expiry-list p {margin-top:18px;line-height:1.7;color:var(--muted);font-size:12px}
+.expiry-list button {display:flex;width:100%;padding:6px 0;gap:6px}
+.expiry-list button small {color:var(--muted);font-size:12px;flex:none;margin-left:auto}
+.expiry-list button span {font:12px var(--mono);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .mobile-reset,.choose {display:none}
 dialog {color:var(--text);background:var(--surface);max-width:none;border:1px solid var(--line);border-radius:14px;box-shadow:0 18px 70px #10192d4d}
 dialog::backdrop {background:#10192d66}
@@ -94,7 +92,7 @@ input:focus {outline:2px solid var(--accent)}
   .work {grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr);grid-template-areas:"clock" "data"}
   .inspector {grid-area:data}
   .clock {grid-area:clock;padding:11px 16px;display:flex;gap:10px;align-items:center;border:0;border-bottom:1px solid var(--line);overflow:visible}
-  .practice,.reset,.dial p,.ruler {display:none}
+  .expiry-list,.reset,.dial p,.ruler {display:none}
   .dial {padding:0;flex:1}
   .dial code {font-size:17px}
   .mobile-reset {display:flex}

@@ -159,6 +159,6 @@ test('拖动分隔线时缩为单栏，面板恢复鼠标交互', async ({ page 
   await page.mouse.up()
   await expect(page.locator('main')).toHaveAttribute('data-dragging', 'false')
   await expect(page.locator('iframe:visible')).toHaveCSS('pointer-events', 'auto')
-  await panel(page, 'LogDesk').getByRole('button', { name: '练习任务', exact: true }).click()
-  await expect(panel(page, 'LogDesk').locator('#study-task h1')).toBeVisible()
+  await button(panel(page,'LogDesk'),'收藏 LogDesk').click()
+  await expect(button(panel(page,'LogDesk'),'取消收藏 LogDesk')).toBeVisible()
 })

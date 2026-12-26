@@ -144,7 +144,7 @@ export default function SuiteEditor({ initial, saved, apply, close }: Props) {
             组合名称
             <input
               maxLength={32}
-              placeholder="例如，后端开发实验课"
+              placeholder="例如，订单排障"
               value={name}
               disabled={reading}
               onChange={(e) => {
@@ -237,7 +237,7 @@ export default function SuiteEditor({ initial, saved, apply, close }: Props) {
         )}
         {confirm && (
           <p className="md-error" role="status">
-            仅删除这个组合。原工具、收藏和学习记录都会保留。
+            仅删除这个组合。工具、收藏和最近使用记录都会保留。
           </p>
         )}
         <div className="md-dialog-actions">

@@ -9,9 +9,9 @@ from zipfile import ZipFile
 os.chdir(Path(__file__).resolve().parent.parent)
 root = Path('.')
 version = json.loads(Path('package.json').read_text(encoding='utf-8'))['version']
-output = Path('releases') / f'teach-projects-{version}.zip'
+output = Path('releases') / f'MoDesk-{version}-offline.zip'
 output.parent.mkdir(exist_ok=True)
-prefix = 'teach-projects/'
+prefix = 'MoDesk/'
 def git(*args):
     return subprocess.check_output(['git', *args])
 

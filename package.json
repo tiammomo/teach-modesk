@@ -1,6 +1,6 @@
 {
   "name": "modesk",
-  "version": "3.2.0",
+  "version": "3.3.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -10,7 +10,8 @@
     "setup:compute": "node scripts/setup-compute.mjs",
     "test:compute": "node scripts/test-compute.mjs",
     "review:compute": "npm run build:hub && npm run test:compute && node --test test/compute.test.mjs teach-traindesk/test/*.test.mjs teach-visiondesk/test/*.test.mjs teach-videodesk/test/*.test.mjs && playwright test teach-gpudesk teach-vectordesk teach-traindesk teach-llmdesk teach-orbitdesk teach-visiondesk teach-videodesk",
-    "start": "node classroom.mjs",
+    "start": "node scripts/run-full.mjs --auto",
+    "start:offline": "node classroom.mjs",
     "build": "node scripts/build.mjs",
     "dev": "vite --host 127.0.0.1",
     "test": "node --test test/*.test.mjs teach-logdesk/test/*.test.mjs teach-queuedesk/test/*.test.mjs teach-cachedesk/test/*.test.mjs teach-traindesk/test/*.test.mjs teach-visiondesk/test/*.test.mjs teach-videodesk/test/*.test.mjs",

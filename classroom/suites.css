@@ -216,42 +216,17 @@ html[data-theme='dark'] .md-shell {
   color: var(--jade);
   font-weight: 640;
 }
-.md-frame aside .md-record {
-  display: flex;
-  flex-wrap: wrap;
-  margin-top: 29px;
-  border: 1px solid var(--edge);
-  border-radius: 14px;
-  background: var(--card);
-  padding: 16px;
-  color: var(--sub);
-  font-size: 13px;
-  font-weight: 550;
+.md-quick {
+  margin-top: 18px;
+  border-top: 1px solid var(--edge);
+  padding-top: 22px;
 }
-.md-record svg:last-of-type {
+.md-frame aside .md-quick nav button {
+  font-size: 13px;
+  padding: 9px 14px;
+}
+.md-quick button svg:last-child {
   margin-left: auto;
-}
-.md-record strong {
-  color: var(--ink);
-  font-size: 13px;
-  font-weight: 600;
-  padding: 7px 0 3px;
-  width: 100%;
-}
-.md-record progress {
-  width: 100%;
-  border: none;
-  background: var(--quiet);
-  height: 6px;
-  border-radius: 4px;
-  overflow: hidden;
-  accent-color: var(--accent);
-}
-.md-record progress::-webkit-progress-bar {
-  background: var(--quiet);
-}
-.md-record progress::-webkit-progress-value {
-  background: var(--accent);
 }
 .md-shell .md-path {
   color: var(--sub);
@@ -283,7 +258,7 @@ html[data-theme='dark'] .md-shell {
   color: var(--ink);
   white-space: nowrap;
 }
-.md-shell :is(.md-light, .md-record, .md-import):hover {
+.md-shell :is(.md-light, .md-import):hover {
   border-color: var(--accent);
 }
 .md-hero {
@@ -361,8 +336,7 @@ html[data-theme='dark'] .md-shell {
   color: var(--sub);
   margin-right: auto;
 }
-.md-courses,
-.md-lesson,
+.md-sample,
 .md-sub,
 .md-state {
   font-size: 13px;
@@ -446,15 +420,14 @@ html[data-theme='dark'] .md-icon {
 .md-open {
   margin-left: auto;
 }
-.md-shell :is(.md-open:enabled, a.md-open, .md-courses, .md-lesson, .md-stop, .md-status button):hover {
+.md-shell :is(.md-open:enabled, a.md-open, .md-sample, .md-stop, .md-status button):hover {
   text-decoration: underline;
   text-underline-offset: 4px;
 }
-.md-lesson,
+.md-sample,
 .md-state {
   font-size: 12px;
 }
-.md-lesson svg,
 .md-state.ready {
   color: var(--jade);
 }
@@ -705,7 +678,7 @@ html[data-theme='dark'] .md-icon {
     width: min(24vw, 210px);
   }
   .md-search kbd,
-  .md-frame aside :is(h2, .md-create, .md-record) {
+  .md-frame aside :is(h2, .md-create, .md-quick) {
     display: none;
   }
   .md-frame aside {

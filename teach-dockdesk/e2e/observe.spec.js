@@ -10,14 +10,14 @@ const snapshot = {
   images:[], host:'unix:///var/run/docker.sock', control:false
 }
 async function connect(page) {
-  await page.goto('/')
+  await page.goto('/#view=containers')
   await btn(page,'连接 Docker').click()
   await btn(page,'确认连接').click()
   await expect(page.locator('.inspector')).toContainText('sample')
 }
 
 test('筛选错误日志，导出仅含匹配行的文本，演示启停后跟随队列恢复',async({page})=>{
-  await page.goto('/')
+  await page.goto('/#view=containers')
   const level = page.getByRole('combobox',{name:'日志级别'})
   await level.selectOption('error')
   await expect(page.locator('.log-line')).toHaveCount(1)
@@ -40,7 +40,7 @@ test('筛选错误日志，导出仅含匹配行的文本，演示启停后跟�
 })
 
 test('演示监控可暂停、单步采样和切换容器，停止时停止展示趋势',async({page})=>{
-  await page.goto('/')
+  await page.goto('/#view=containers')
   await btn(page,'资源监控').click()
   await expect(page.locator('.chart>svg')).toHaveCount(4)
   await btn(page,'暂停采样 · 5s').click()
@@ -121,7 +121,7 @@ test('连接与列表刷新过程中可以取消，迟到的引擎响应不覆�
     await new Promise(resolve => pending.push(resolve))
     await route.fulfill({json:snapshot})
   })
-  await page.goto('/')
+  await page.goto('/#view=containers')
   await btn(page,'连接 Docker').click()
   await btn(page,'确认连接').click()
   await expect.poll(()=>pending.length).toBe(1)

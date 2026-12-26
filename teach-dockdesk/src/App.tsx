@@ -1,5 +1,4 @@
 import {views as deskViews} from './views.js'
-import {exercises as deskExercises} from './exercises.js'
 import * as React from 'react'
 import * as deskUI from '../../packages/web/state'
 import {
@@ -317,7 +316,7 @@ export default deskUI.view('App', ($input, $send) => {
     },
     {
       id: 'refresh',
-      label: local.value ? '重置订单演示' : '刷新 Docker 数据',
+      label: local.value ? '刷新 Docker 数据' : '重置订单演示',
       icon: RefreshCw,
       run: refresh,
       disabled: busy.value,
@@ -405,7 +404,7 @@ export default deskUI.view('App', ($input, $send) => {
     detail.value = real ? 'detail' : 'logs'
   }
   function chooseHost() {
-  if (import.meta.env.MODE === 'classroom') return notify('课堂版使用合成数据。请在演示环境中查看容器、日志和项目。', 'info')
+    if (import.meta.env.MODE === 'classroom') return notify('当前使用离线示例。请在 MoDesk 完整版打开 DockDesk，连接本机 Docker。', 'info')
     if (controlling.value || connecting.value) return
     if (local.value) {
       cancelList()
@@ -528,7 +527,7 @@ export default deskUI.view('App', ($input, $send) => {
   }
   return () => (
     <>
-      <Shell views={deskViews} exercises={deskExercises}
+      <Shell views={deskViews}
         {...deskUI.attributeProps($input)}
         panel={panel.value}
         onUpdatePanel={($value: any) => {
@@ -1274,7 +1273,7 @@ export default deskUI.view('App', ($input, $send) => {
                 '使用本机 Docker CLI 读取容器、镜像和 Compose 项目。日志、资源监控、诊断、网络和数据卷按需读取。默认只读。'
               }
             </p>
-            <p>{'仅连接本机默认 Docker 套接字或 Windows 命名管道。请确认当前用户有访问权限。'}</p>
+            <p>{'仅连接本机默认 Docker 套接字或 Windows 命名管道。请确认当前用户有访问权限。取消后可查看离线示例。'}</p>
             {dialogError.value ? (
               <p role={'alert'} className={'alert'}>
                 {deskUI.text(dialogError.value)}

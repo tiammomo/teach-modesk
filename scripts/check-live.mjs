@@ -45,19 +45,29 @@ async function classroomOnly() {
   }
 }
 
+// Merely opening a managed tool must never start a request or a connection.
+function watchConnections(context, errors) {
+  context.on('request', req => {
+    if (req.method() === 'POST' && /^(\/api\/(send|connect|ssh))$/.test(new URL(req.url()).pathname))
+      errors.push(req.url())
+  })
+  context.on('page', page => page.on('websocket', socket => errors.push(socket.url())))
+}
+
 async function openInBrowser(origin) {
   const browser = await chromium.launch({
     executablePath:process.env.CHROMIUM_EXECUTABLE_PATH || undefined,
   })
   try {
     const context = await browser.newContext({locale:'zh-CN',serviceWorkers:'block'})
-    const page = await context.newPage()
     const errors = []
+    watchConnections(context, errors)
+    const page = await context.newPage()
     context.on('weberror', error => errors.push(error.error().message))
     page.setDefaultTimeout(14000)
     const button = name => page.getByRole('button',{name,exact:true})
     await page.goto(origin)
-    await button('开发连接').click()
+    await expect(page.locator('body')).not.toContainText(/课堂|练习|课程|实训/)
     await button('打开本机 ApiDesk').click()
     const modal = page.getByRole('dialog')
     await expect(modal).toBeVisible()
@@ -67,8 +77,19 @@ async function openInBrowser(origin) {
       modal.getByRole('button',{name:'确认打开',exact:true}).click(),
     ])
     await popup.waitForURL(url(endpoints.api), {timeout:14000})
-    await expect(popup.locator('.api-response .api-badge').first()).toContainText('200')
+    await expect(popup.getByLabel('请求地址',{exact:true})).toHaveValue('')
+    await expect(popup.locator('.api-response .api-badge')).toHaveCount(0)
+    await expect(popup.getByTitle('环境管理', {exact:true})).toHaveText('开发环境')
+    await expect(popup.locator('.api-tree')).toContainText('还没有保存的请求')
+    await expect(popup.locator('.api-demo')).toHaveCount(0)
+    await popup.getByRole('button', {name:'运行集合', exact:true}).click()
+    const runner = popup.getByRole('dialog')
+    await expect(runner.getByLabel('运行环境')).toHaveValue('development')
+    await expect(runner.getByRole('button', {name:'打开的标签'})).toHaveAttribute('aria-pressed','true')
+    await expect(runner.locator('input:checked')).toHaveCount(0)
+    await expect(button('再次打开 ApiDesk')).toBeVisible()
     await popup.close()
+    await button('开发连接').click()
     await button('停止 ApiDesk').click()
     await modal.getByRole('button',{name:'确认停止',exact:true}).click()
     await expect(modal).toHaveCount(0)
@@ -118,11 +139,37 @@ async function verify(origin) {
       assert.match(await (await request(url(port)+'health')).text(),/^LanDesk\/.*-true$/)
     } else {
       assert.match(body,/name="desk-token" content="[a-f0-9]{64}"/)
+      assert.match(body, /name="desk-managed" content="on"/)
       assert(body.includes('name="desk-app" content="' + id[0].toUpperCase()+id.slice(1)+'Desk"'))
     }
   }
   const current = await (await request(prefix+'status')).json()
   assert.deepEqual(current.services.map(v=>v.state),Array(7).fill('ready'))
+  const browser = await chromium.launch({ executablePath:process.env.CHROMIUM_EXECUTABLE_PATH || undefined })
+  try {
+    const context = await browser.newContext({locale:'zh-CN', serviceWorkers:'block'})
+    const errors = []
+    watchConnections(context, errors)
+    context.on('weberror', error => errors.push(error.error().message))
+    for (const id of ['data','shell']) {
+      const page = await context.newPage()
+      await page.goto(url(endpoints[id]))
+      await expect(page.getByRole('dialog').first()).toBeVisible()
+      if (id === 'shell') {
+        await expect(page.locator('body')).not.toContainText(/演示环境|打开本地演示/)
+        await page.evaluate(() => localStorage.setItem('ssh.hosts', JSON.stringify([{
+          id:'saved-1',name:'Saved server',group:'Local',host:'localhost',username:'test',port:22,auth:'key',
+        }])))
+        await page.reload()
+        await expect(page.locator('.ssh-name')).toHaveText('Saved server')
+        await expect(page.getByRole('dialog')).toHaveCount(0)
+      }
+      await page.close()
+    }
+    assert.deepEqual(errors,[])
+  } finally {
+    await browser.close()
+  }
 }
 
 async function checkFull(dir) {
@@ -181,7 +228,7 @@ if(simulate){
 const dir=await mkdtemp(join(tmpdir(),'modesk-check-'))
 try {
   await checkFull(dir)
-  console.log('✓ 课堂隔离、会话验证、网页确认、七个独立服务与退出清理通过')
+  console.log('✓ 离线隔离、会话验证、网页确认、七个独立服务与退出清理通过')
 }finally{
   for(const server of reserved)server.close()
   await rm(dir,{recursive:true,force:true,maxRetries:3})

@@ -35,7 +35,7 @@ export default deskUI.view('dbConnect', ($input, $send) => {
     fields.value = defaults(next)
   }
   function open(previous?: Connection) {
-  if (import.meta.env.MODE === 'classroom') return notify('课堂版使用合成数据。请使用当前的 moyuan_store 内存数据库。', 'info')
+  if (import.meta.env.MODE === 'classroom') return notify('当前为内存示例库。如需连接自己的数据库，请从完整版工作台打开本机 DataDesk。', 'info')
     source.value = previous
     change(previous?.engine || 'sqlite')
     Object.assign(fields.value, previous?.profile)

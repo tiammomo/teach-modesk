@@ -3,7 +3,7 @@ import { test, expect } from '@playwright/test'
 test('LLMDesk 比较 KV 缓存并切换量化与模型', async ({ page,request }) => {
   const env=await request.get('/accelerator/status',{headers:{'X-Desk-Lab':'1'}})
   expect(env.ok()).toBeTruthy()
-  test.skip(!(await env.json()).ready,'未安装课堂计算环境')
+  test.skip(!(await env.json()).ready,'未安装本机计算依赖')
   await page.goto('/llm/')
   await page.getByRole('button',{name:'CPU',exact:true}).click()
   const start=page.getByRole('button',{name:'运行推理'})
@@ -13,8 +13,6 @@ test('LLMDesk 比较 KV 缓存并切换量化与模型', async ({ page,request }
   await expect(page.getByRole('heading',{name:/第 2 步/})).toBeVisible()
   await page.getByRole('checkbox',{name:'启用 KV 缓存'}).check()
   await start.click()
-  await expect(page.locator('.classhead')).toContainText('已完成')
-  await page.keyboard.press('Escape')
   await expect(page.getByText(/减少 391 个词元/)).toBeVisible()
   await page.getByLabel('模型',{exact:true}).selectOption('service')
   await page.getByLabel('权重量化').selectOption('8')

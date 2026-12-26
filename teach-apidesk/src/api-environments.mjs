@@ -3,11 +3,13 @@ import { field } from './api-model.mjs'
 export const templateKey = 'apidesk.env-templates.v1'
 export const validVariableName = key => /^[\w.-]+$/.test(key)
 
-export function initialEnvironments(baseUrl) {
-  return [
-    { id: 'local', name: '本地示例', builtin: true, variables: [field('baseUrl', baseUrl)] },
-    { id: 'development', name: '开发环境', builtin: true, variables: [field('baseUrl', 'http://localhost:8080')] },
-  ]
+export function initialEnvironments(baseUrl, managed = false) {
+  const local = { id: 'local', name: '本地示例', builtin: true, variables: [field('baseUrl', baseUrl)] }
+  const dev = {
+    id: 'development', name: '开发环境', builtin: true,
+    variables: [field('baseUrl', managed ? '' : 'http://localhost:8080')],
+  }
+  return managed ? [dev, local] : [local, dev]
 }
 
 // Whitelist names only. Never serialize a draft, variable record, environment ID,

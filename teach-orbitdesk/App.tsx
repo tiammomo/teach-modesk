@@ -121,7 +121,6 @@ export default deskUI.view('App', ($input, $send) => {
       })
     }
     if (!matchMedia('(prefers-reduced-motion: reduce)').matches) toggle()
-    if (history.value.some((h) => h.count !== data.count && h.device === data.device)) lab.finish()
   }
   deskUI.track([index, frames, zoom, tilt, trails], draw, {
     flush: 'post',

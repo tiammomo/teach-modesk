@@ -1,4 +1,4 @@
-"""A deliberately small matrix multiply for the two ML lessons.
+"""A deliberately small matrix multiply for the local inference and training engines.
 
 One CUDA thread computes one output. Copies are part of the measured time.
 The fixed scratch buffers also cap allocations independently of input data.
@@ -75,7 +75,7 @@ def multiplier(device):
             m, k = a.shape
             width, n = b.shape
             if width != k or min(m, n, k) <= 0 or max(a.nbytes, b.nbytes, m*n*4) > size:
-                raise ValueError('矩阵尺寸超出本实验范围。')
+                raise ValueError('矩阵尺寸超出支持范围。')
             out = np.empty((m, n), dtype=np.float32)
             gpu.upload(pa, a)
             gpu.upload(pb, b)

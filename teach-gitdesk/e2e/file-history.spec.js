@@ -8,7 +8,7 @@ const button=(page,name)=>page.getByRole('button',{name,exact:true})
 const logs=page=>page.getByRole('dialog',{name:'文件历史'})
 
 test('从退款修复追溯原始作者，键盘定位、查看差异并下载',async({page})=>{
-  await page.goto('/')
+  await page.goto('/#view=history')
   await button(page,'文件历史').click()
   const dialog=logs(page)
   await expect(dialog).toBeVisible()
@@ -37,7 +37,7 @@ test('从退款修复追溯原始作者，键盘定位、查看差异并下载',
 
 test('从工作区查看历史版本，窄屏切换版本与搜索',async({page})=>{
   await page.setViewportSize({width:320,height:660})
-  await page.goto('/')
+  await page.goto('/#view=history')
   await page.locator('.tab').filter({hasText:'工作区'}).click()
   await button(page,'文件历史').click()
   const dialog=logs(page)
@@ -67,7 +67,7 @@ test('真实仓沿重命名定位来源版本，下载保留原换行和未提�
     await writeFile(join(cwd,'new.ts'),'original\r\nupdated\r\nthird')
     git('commit','-qam','edit')
     await writeFile(join(cwd,'new.ts'),'outside')
-    await page.goto('/')
+    await page.goto('/#view=history')
     await button(page,'打开仓库').click()
     await page.getByRole('textbox',{name:'仓库根目录的绝对路径'}).fill(cwd)
     await button(page,'只读打开').click()

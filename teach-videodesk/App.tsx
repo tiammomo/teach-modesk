@@ -77,7 +77,6 @@ export default deskUI.view('App', ($input, $send) => {
     raf,
     paintId,
     controller,
-    completed = false,
     disposed = false
   const jumpController = new AbortController()
   const format = (t) => t.toFixed(2) + ' s'
@@ -124,7 +123,7 @@ export default deskUI.view('App', ($input, $send) => {
     running.value = false
     clip.value.el?.pause()
   }
-  async function jump(t, verify = false) {
+  async function jump(t) {
     if (busy.value || disposed) return
     pause()
     const id = (paintId = Symbol())
@@ -133,10 +132,6 @@ export default deskUI.view('App', ($input, $send) => {
       await clip.value.seek?.(playhead.value, jumpController.signal)
       if (disposed || paintId !== id) return
       draw(playhead.value)
-      if (verify && !completed && clip.value === demo && (t === 2 || t === 4)) {
-        completed = true
-        lab.finish()
-      }
     } catch (e) {
       if (id === paintId && !disposed) lab.error = e.message
     }
@@ -534,7 +529,7 @@ export default deskUI.view('App', ($input, $send) => {
                 <div data-ui-e121ae76={''} className={'lab-fields'}>
                   <p data-ui-e121ae76={''} className={'lab-tip'}>
                     {
-                      '导入不超过 32 MiB 的有声视频，在下方选好起止时间。仅在点击转写后，将选区音轨发给教师配置的本机语音服务。示例短片无音轨。'
+                      '导入不超过 32 MiB 的有声视频，在下方选好起止时间。仅在点击转写后，将选区音轨发送至本机语音服务。示例短片无音轨。'
                     }
                   </p>
                   <button
@@ -812,7 +807,7 @@ export default deskUI.view('App', ($input, $send) => {
                       }
                       aria-label={format(s.time) + ' 色差 ' + s.delta.toFixed(1) + '%'}
                       onClick={($event: any) => {
-                        jump(s.time, true)
+                        jump(s.time)
                       }}
                     >
                       <i
@@ -839,7 +834,7 @@ export default deskUI.view('App', ($input, $send) => {
                       disabled={!!busy.value}
                       className={'lab-button'}
                       onClick={($event: any) => {
-                        jump(cut.time, true)
+                        jump(cut.time)
                       }}
                     >
                       {'跳转 '}

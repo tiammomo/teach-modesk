@@ -41,15 +41,15 @@ const Rail = observer(function Rail({ desk }: Props) {
         <button
           id="mode"
           data-action="profiles"
-          title={demo ? '查看课堂练习' : '管理网络工作区'}
+          title={demo ? '查看使用说明' : '管理网络工作区'}
           onClick={() => desk.show({ id: demo ? 'help' : 'profiles' })}
         >
           <i className="workIcon">
             <Icon name="globe" />
           </i>
           <span>
-            <b>{demo ? '课堂实验室' : data.access?.site || '默认网络'}</b>
-            <small>{demo ? '教学演示' : desk.read ? '只读观察' : '本地工作区'}</small>
+            <b>{demo ? '示例网络' : data.access?.site || '默认网络'}</b>
+            <small>{demo ? '示例环境' : desk.read ? '只读观察' : '本地工作区'}</small>
           </span>
           <Icon name="more" />
         </button>
@@ -97,7 +97,7 @@ const Rail = observer(function Rail({ desk }: Props) {
             <div id="platform">
               <i className={'dot' + (data.problem ? ' off' : '')} />
               <span>
-                {demo ? '演示环境' : data.platform === 'linux' ? 'Linux' : 'Windows'}{' '}
+                {demo ? '示例环境' : data.platform === 'linux' ? 'Linux' : 'Windows'}{' '}
                 <small>v{data.version}</small>
               </span>
             </div>
@@ -170,7 +170,7 @@ const TopBar = observer(function TopBar({ desk }: Props) {
         data-action="settings"
         onClick={() => desk.show({ id: 'settings' })}
       >
-        {desk.demo ? '教' : '本'}
+        {desk.demo ? '例' : '本'}
       </button>
     </header>
   )
@@ -313,7 +313,7 @@ const Header = observer(function Header({ desk }: Props) {
   const sub = {
     home: read
       ? '只读观察 · 已暂停采集'
-      : (demo ? '课堂演练 · 数据均为模拟' : '本机采样 · 每 5 秒刷新') + '　·　' + stamp,
+      : (demo ? '示例环境 · 模拟数据' : '本机采样 · 每 5 秒刷新') + '　·　' + stamp,
     devices: read
       ? '只读工作区 · 已暂停采集和写入'
       : (demo ? '合成设备 · 刷新页面可重置' : '本机记录与导入清单') + '　·　' + stamp,

@@ -25,7 +25,7 @@ export async function startClassroom(port=4310, control=null) {
   const ids=Object.keys(tools)
   for (const dir of [classroom,lan,...ids.map(frameDir)]) {
     try { await access(new URL('index.html',dir)) }
-    catch { throw new Error('找不到课堂页面。源码版请先按 README 安装并构建，学员包请完整解压。') }
+    catch { throw new Error('找不到工作台页面。源码版请先按 README 安装并构建，离线包请完整解压。') }
   }
   const server=createServer({requestTimeout:10000})
   const compute=createCompute()
@@ -53,7 +53,7 @@ export async function startClassroom(port=4310, control=null) {
     const file=pages.has(path)?'index.html':isLan?path.slice(10):path.slice(1)
     const ext=file.split('.').pop()
     if (!listing && (!Object.hasOwn(types,ext) ||
-        !(isLan ? /^[\w-]+\.(?:html|js|css|svg)$/.test(file) : /^(?:index\.html|icon\.svg|assets\/[\w.-]+)$/.test(file)))) return fail(404)
+        !(isLan ? /^[\w-]+\.(?:html|js|css|svg|woff2)$/.test(file) : /^(?:index\.html|icon\.svg|assets\/[\w.-]+)$/.test(file)))) return fail(404)
     res.setHeader('X-Content-Type-Options','nosniff')
     res.setHeader('Cross-Origin-Resource-Policy','same-origin')
     res.setHeader('Referrer-Policy','no-referrer')
@@ -113,7 +113,7 @@ if (process.argv[1] && import.meta.url===pathToFileURL(resolve(process.argv[1]))
       }
     }
     console.log('MoDesk  ' + app.origin + '/')
-    console.log('请用浏览器打开上面的地址。关闭窗口前可导出学习记录。按 Ctrl+C 停止服务。')
+    console.log('请用浏览器打开上面的地址。退出前请保存工作。按 Ctrl+C 停止服务。')
     let closing=false
     const finish=()=>{
       if(closing) return

@@ -1,7 +1,7 @@
 import { test, expect } from '@playwright/test'
 
 test('导航、偏好设置与帮助', async ({page}) => {
-  await page.goto('/')
+  await page.goto('/#view=containers')
   const sidebar = page.locator('.desk-sidebar')
   await expect(sidebar).toBeVisible()
   await page.getByRole('button',{name:'切换侧栏',exact:true}).click()
@@ -21,7 +21,7 @@ test('导航、偏好设置与帮助', async ({page}) => {
 
 test('窄屏通过抽屉访问侧栏，主窗口不横向溢出', async ({page}) => {
   await page.setViewportSize({width:375,height:800})
-  await page.goto('/')
+  await page.goto('/#view=containers')
   await expect(page.locator('.desk-main')).toBeVisible()
   await expect(page.locator('.desk-sidebar')).toBeHidden()
   await page.getByRole('button',{name:'切换侧栏',exact:true}).click()
@@ -33,7 +33,7 @@ test('窄屏通过抽屉访问侧栏，主窗口不横向溢出', async ({page})
 
 test('命令面板可用键盘筛选和确认，保留系统主题与用户覆盖选项', async ({page}) => {
   await page.emulateMedia({colorScheme:'light'})
-  await page.goto('/')
+  await page.goto('/#view=containers')
   await expect(page.locator('.desk-main').first()).toBeVisible()
   const root = page.locator('html')
   await expect(root).toHaveAttribute('data-theme','light')
@@ -68,7 +68,7 @@ test('命令面板可用键盘筛选和确认，保留系统主题与用户覆�
 })
 
 test('本机离线与会话失效时保留页面，重新验证不重放业务操作', async ({page,context}) => {
-  await page.goto('/')
+  await page.goto('/#view=containers')
   await expect(page.locator('.desk-main').first()).toBeVisible()
   const service = page.getByRole('button',{name:'本地服务状态'})
   await expect(service).toContainText('本地服务')
@@ -98,7 +98,7 @@ test('浅色和深色首屏的可访问性与窄屏布局', async ({page}) => {
   await page.addInitScript({content:axe.source})
   const errors = []
   page.on('pageerror', err => errors.push(err.message))
-  await page.goto('/')
+  await page.goto('/#view=containers')
   await expect(page.locator('.desk-main').first()).toBeVisible()
   await page.evaluate(() => document.fonts.ready)
   for (const colorScheme of ['light','dark']) {

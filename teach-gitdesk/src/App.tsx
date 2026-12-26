@@ -1,5 +1,4 @@
 import {views as deskViews} from './views.js'
-import {exercises as deskExercises} from './exercises.js'
 import * as React from 'react'
 import * as deskUI from '../../packages/web/state'
 import {
@@ -27,7 +26,7 @@ import {
 import Shell from '../../packages/dev/Shell.tsx'
 import RecentRepositories from './RecentRepositories.tsx'
 import Changes from './Changes.tsx'
-import ConflictLab from './ConflictLab.tsx'
+import TextMerge from './TextMerge.tsx'
 import Compare from './Compare.tsx'
 import { demoOverview, demoStage } from './demo.mjs'
 import { graph, emptyFilters, filterCommits } from './history.mjs'
@@ -90,7 +89,7 @@ export default deskUI.view('App', ($input, $send) => {
       },
       {
         id: 'lab',
-        label: '冲突练习',
+        label: '文本合并',
         icon: GitMerge,
       },
     ].map((t) => ({
@@ -194,7 +193,7 @@ export default deskUI.view('App', ($input, $send) => {
     else collapsed.value.add(type)
   }
   function showDialog() {
-  if (import.meta.env.MODE === 'classroom') return notify('课堂版使用合成数据。请打开内置 order-service 仓库的提交和冲突练习。', 'info')
+    if (import.meta.env.MODE === 'classroom') return notify('当前使用离线示例。请在 MoDesk 完整版打开 GitDesk，连接本机仓库。', 'info')
     cancel()
     closeSidebar()
     error.value = ''
@@ -367,7 +366,7 @@ export default deskUI.view('App', ($input, $send) => {
   }
   return () => (
     <>
-      <Shell views={deskViews} exercises={deskExercises}
+      <Shell views={deskViews}
         {...deskUI.attributeProps($input)}
         data-ui-2ffc32c5={''}
         panel={panel.value}
@@ -609,7 +608,7 @@ export default deskUI.view('App', ($input, $send) => {
             <br data-ui-2ffc32c5={''} />
             {' 点击文件查看差异，切换「仅看改动」或「自动换行」。'}
             <br data-ui-2ffc32c5={''} />
-            {' 冲突练习使用独立示例，修改仅保留在本页。 '}
+            {' 「文本合并」支持对照两个版本并导出结果，草稿仅保留在本页。 '}
           </>
         }
       >
@@ -919,7 +918,7 @@ export default deskUI.view('App', ($input, $send) => {
             subject={'当前工作区 · ' + headName.value}
           />
         ) : null}
-        <ConflictLab
+        <TextMerge
           data-ui-2ffc32c5={''}
           style={deskUI.styles(mode.value === 'lab' ? {} : { display: 'none' })}
         />
@@ -961,7 +960,7 @@ export default deskUI.view('App', ($input, $send) => {
             <input
               data-ui-2ffc32c5={''}
               ref={deskUI.attach(input)}
-              placeholder={'/home/user/projects/order-service'}
+              placeholder={'/home/user/projects/app'}
               value={folder.value ?? ''}
               readOnly={busy.value}
               spellCheck={'false'}
@@ -974,7 +973,8 @@ export default deskUI.view('App', ($input, $send) => {
             />
           </label>
           <p data-ui-2ffc32c5={''}>
-            {'只打开你信任的 Git 工作区。路径以运行 GitDesk 的电脑为准。浏览时不会切换分支或写入文件。'}
+            {'请输入运行 GitDesk 的电脑上受信任的仓库路径。浏览时不会切换分支或写入文件。'}
+            {!repo.value && '取消后可使用离线示例或文本合并。'}
           </p>
           {error.value ? (
             <p data-ui-2ffc32c5={''} role={'alert'}>

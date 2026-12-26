@@ -12,7 +12,6 @@ import {
   CircleCheck,
   Clock3,
   Copy,
-  GraduationCap,
   History,
   Inbox,
   Layers3,
@@ -32,6 +31,7 @@ import {
 import {
   act,
   counts,
+  exceptions,
   filterMessages,
   incident,
   makeLab,
@@ -96,26 +96,7 @@ export default deskUI.view('App', ($input, $send) => {
   const selected = deskUI.derive(() => visible.value.find((m) => m.id === active.value) || visible.value[0])
   const events = deskUI.derive(() => (selected.value ? [...selected.value.events].reverse() : []))
   const broken = deskUI.derive(() => current.value === 'notify.order' && lab.value.mailDown)
-  const lesson = deskUI.derive(() => lab.value.messages.find((m) => m.id === incident))
-  const steps = deskUI.derive(() => [
-    {
-      label: '恢复邮件服务',
-      done: !lab.value.mailDown || lab.value.completed,
-    },
-    {
-      label: '将死信重新入队',
-      done: lesson.value.rounds > 0 && lesson.value.stage !== 'dead',
-    },
-    {
-      label: '模拟消费成功',
-      done: ['pending', 'acked'].includes(lesson.value.stage),
-    },
-    {
-      label: '确认 ACK',
-      done: lab.value.completed,
-    },
-  ])
-  const nextStep = deskUI.derive(() => steps.value.findIndex((s) => !s.done))
+  const alerts = deskUI.derive(() => exceptions(lab.value.messages))
   const sample = {
     'notify.order': {
       orderId: 'MO20261208125',
@@ -185,10 +166,14 @@ export default deskUI.view('App', ($input, $send) => {
         })
     })
   }
-  function showLesson() {
-    selectQueue(queues[0].id)
-    selectMessage(incident)
-    timeline.value = false
+  function showAlert(message) {
+    if (!message) return
+    selectQueue(message.queue)
+    selectMessage(message.id)
+    deskUI.afterPaint(() => {
+      timeline.value = true
+      list.value?.querySelector('[aria-pressed=true]')?.scrollIntoView({ block: 'nearest' })
+    })
   }
   function back() {
     detailOpen.value = false
@@ -200,8 +185,7 @@ export default deskUI.view('App', ($input, $send) => {
   }
   function transition(action) {
     const id = selected.value.id
-    const { earned } = act(lab.value, id, action)
-    const msg = lab.value.messages.find((m) => m.id === id)
+    const msg = act(lab.value, id, action)
     if (stage.value !== msg.stage) stage.value = ''
     active.value = id
     if (list.value) list.value.scrollTop = 0
@@ -211,17 +195,7 @@ export default deskUI.view('App', ($input, $send) => {
         preventScroll: true,
       }),
     )
-    if (earned) {
-      clearTimeout(timer)
-      notice.value = ''
-      window.dispatchEvent(
-        new CustomEvent('desk-complete', {
-          detail: 'queue',
-        }),
-      )
-    } else {
-      feedback(id + ' · ' + msg.events.at(-1).title)
-    }
+    feedback(id + ' · ' + msg.events.at(-1).title)
   }
   function startDraft() {
     error.value = ''
@@ -297,48 +271,27 @@ export default deskUI.view('App', ($input, $send) => {
                 </button>
               ))}
             </nav>
-            <section data-ui-4584ddd1={''} aria-label={'死信恢复练习'} className={'lesson'}>
-              <div data-ui-4584ddd1={''} className={'side-title'}>
-                <GraduationCap data-ui-4584ddd1={''} size={17} />
-                {'恢复一条死信'}
+            <section data-ui-4584ddd1="" aria-label="异常消息" className="alerts">
+              <div data-ui-4584ddd1="" className="side-title">
+                <CircleAlert data-ui-4584ddd1="" size={16} />
+                异常消息 · {alerts.value.length}
               </div>
-              <button
-                data-ui-4584ddd1={''}
-                className={'lesson-link'}
-                onClick={($event: any) => {
-                  showLesson()
-                }}
-              >
-                <code data-ui-4584ddd1={''}>{deskUI.text(incident)}</code>
-                <ChevronRight data-ui-4584ddd1={''} size={15} />
-              </button>
-              <p data-ui-4584ddd1={''}>{'一条订单通知连续投递失败。先排查依赖，再确认处理结果。'}</p>
-              <ol data-ui-4584ddd1={''}>
-                {deskUI.entries(steps.value).map(([step, index], $index1) => (
-                  <li
-                    data-ui-4584ddd1={''}
-                    key={step.label}
-                    className={deskUI.classes({
-                      done: step.done,
-                      now: index === nextStep.value,
-                    })}
-                  >
-                    <span data-ui-4584ddd1={''}>
-                      {step.done ? (
-                        <Check data-ui-4584ddd1={''} size={12} strokeWidth={3} />
-                      ) : (
-                        <React.Fragment>{deskUI.text(index + 1)}</React.Fragment>
-                      )}
-                    </span>{' '}
-                    {deskUI.text(step.label)}
-                  </li>
-                ))}
-              </ol>
-              {lab.value.completed ? (
-                <p data-ui-4584ddd1={''} role={'status'} className={'passed'}>
-                  {'已完成死信恢复练习'}
-                </p>
-              ) : null}
+              {alerts.value.slice(0, 5).map((message) => (
+                <button
+                  data-ui-4584ddd1=""
+                  key={message.id}
+                  className="alert-link"
+                  title={message.queue + ' · ' + message.name}
+                  onClick={() => showAlert(message)}
+                >
+                  <code>{message.id}</code>
+                  {stages[message.stage]}
+                  <ChevronRight size={14} />
+                </button>
+              ))}
+              <p data-ui-4584ddd1="">
+                {alerts.value.length ? '全部队列的前 5 条异常，优先显示死信。' : '当前没有死信或待重试的消息。'}
+              </p>
             </section>
             <div data-ui-4584ddd1={''} className={'storage'}>
               <div data-ui-4584ddd1={''}>
@@ -387,12 +340,13 @@ export default deskUI.view('App', ($input, $send) => {
               <div data-ui-4584ddd1={''} className={'stretch'} />
               <button
                 data-ui-4584ddd1={''}
-                title={'定位死信练习'}
-                aria-label={'定位死信练习'}
-                onClick={showLesson}
-                className={'icon mobile-lesson'}
+                title="定位异常消息"
+                aria-label="定位异常消息"
+                disabled={!alerts.value.length}
+                onClick={() => showAlert(alerts.value[0])}
+                className="icon mobile-alert"
               >
-                <GraduationCap data-ui-4584ddd1={''} size={18} />
+                <CircleAlert size={18} />
               </button>
               <button
                 data-ui-4584ddd1={''}
@@ -850,7 +804,7 @@ export default deskUI.view('App', ($input, $send) => {
           <dialog data-ui-4584ddd1={''} ref={deskUI.attach(resetDialog)} aria-label={'重置示例'}>
             <h2 data-ui-4584ddd1={''}>{'重置全部队列？'}</h2>
             <p data-ui-4584ddd1={''}>
-              {'当前页面新建的消息和练习操作会被清空，所有队列与邮件服务将恢复初始状态。'}
+              {'当前页面新建的消息及操作记录会被清空，所有队列与邮件服务将恢复初始状态。'}
             </p>
             <div data-ui-4584ddd1={''} className={'dialog-foot'}>
               <button

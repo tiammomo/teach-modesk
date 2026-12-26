@@ -13,7 +13,7 @@ export default deskUI.view('RecentRepositories', ($input, $send) => {
     history: '历史',
     compare: '比较',
     work: '工作区',
-    lab: '冲突练习',
+    lab: '文本合并',
   }
   return () => (
     <>

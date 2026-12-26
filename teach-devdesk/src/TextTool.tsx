@@ -30,7 +30,7 @@ export default deskUI.view('TextTool', ($input, $send) => {
   }
   const settings = deskUI.store({
     ...(id === 'regex' ? regexExample : {}),
-    source: tool.sample ?? '',
+    source: id === 'json' ? '' : tool.sample ?? '',
     target: tool.target ?? '',
     mode: Object.keys(tool.modes || {})[0],
     indent: 2,

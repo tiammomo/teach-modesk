@@ -34,9 +34,9 @@ def dispatch(request):
     device = request.get("device")
     params = request.get("params")
     if desk not in ENGINES or device not in ("cpu", "cuda") or not isinstance(params, dict):
-        raise ValueError("请选择有效的工作台、设备和实验参数。")
+        raise ValueError("请选择有效的工作台、设备和计算参数。")
     if device == "cuda" and (os.getenv("DESK_CPU_ONLY") == "1" or not probe()["cuda"]):
-        raise DeviceError("本课堂内核需要计算能力 8.0 或以上，请选择 CPU。")
+        raise DeviceError("当前 CUDA 内核需要计算能力 8.0 或以上，请选择 CPU。")
     folder = HERE.parent / f"teach-{desk}desk"
     sys.path.insert(0, str(folder))
     spec = importlib.util.spec_from_file_location("engine", folder / "engine.py")
@@ -59,7 +59,7 @@ def main():
     except (ValueError, DeviceError) as exc:
         return {"error": str(exc)[:320]}
     except (KeyError, TypeError, OverflowError, RecursionError):
-        return {"error": "请检查实验参数的类型和取值范围。"}
+        return {"error": "请检查计算参数的类型和取值范围。"}
     except ImportError:
         return {"error": "本机计算环境缺少依赖。请在项目目录执行 npm run setup:compute。"}
     except MemoryError:
@@ -72,5 +72,5 @@ if __name__ == "__main__":
     except Exception:
         if os.getenv("DESK_DEBUG") == "1":
             raise
-        response = json.dumps({"error": "本次计算未完成。请检查实验环境或缩小规模重试。"})
+        response = json.dumps({"error": "本次计算未完成。请检查计算环境或缩小规模重试。"})
     sys.stdout.buffer.write(response.encode("utf-8"))

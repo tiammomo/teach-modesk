@@ -9,9 +9,9 @@ npm run setup:full
 npm run start:full
 ```
 
-在首页进入「开发连接」，选择 ShellDesk 并确认启动。修改代码后先退出服务，再执行 `npm run build:full` 和 `npm run start:full`。Vite 输出的 `dist-full` 由 [Go 入口](../main.go)嵌入程序。
+在完整版 MoDesk「工作台」的「系统工程」中找到 ShellDesk，点击「启动并打开」，再点击「确认打开」。修改代码后先退出服务，再执行 `npm run build:full` 和 `npm run start:full`。Vite 输出的 `dist-full` 由 [Go 入口](../main.go)嵌入程序。
 
-若需单独运行，请先在首页停止该工具，避免端口冲突。运行 `./bin/teach-shelldesk`，Windows 使用 `bin\teach-shelldesk.exe`。默认地址为 `http://127.0.0.1:4313/`，加 `-port 0` 可自动分配临时端口。浏览器按地址与端口保存主机指纹。换端口后重新核对指纹。
+若需单独运行，请先在工作台停止该工具，避免端口冲突。运行 `./bin/teach-shelldesk`，Windows 使用 `bin\teach-shelldesk.exe`。默认地址为 `http://127.0.0.1:4313/`，加 `-port 0` 可自动分配临时端口。浏览器按地址与端口保存主机指纹。换端口后重新核对指纹。
 
 ## 连接与退出
 

@@ -12,7 +12,6 @@ import {
   Download,
   ChartNoAxesColumn,
   Settings2,
-  CheckCircle2,
 } from 'lucide-react'
 import Lab from '../accelerator/Lab.tsx'
 import { useLab } from '../accelerator/lab'
@@ -169,11 +168,6 @@ export default deskUI.view('App', ($input, $send) => {
         ratio: item.ms / Math.max(r.cpuMs, r.gpuMs || 0, r.residentMs || 0),
       }))
   })
-  const achieved = deskUI.derive(() =>
-    trials.value.some((x, i, all) =>
-      all.some((y) => x.device === y.device && x.size === y.size && x.steps !== y.steps),
-    ),
-  )
   async function run() {
     const output = await lab.run({
       ...config,
@@ -188,7 +182,6 @@ export default deskUI.view('App', ($input, $send) => {
       },
       ...trials.value.slice(0, 19),
     ]
-    if (achieved.value) lab.finish()
   }
   function save() {
     const link = document.createElement('a')
@@ -214,7 +207,7 @@ export default deskUI.view('App', ($input, $send) => {
         data-ui-5f8193a1={''}
         lab={lab}
         title={'设备与性能'}
-        subtitle={'观察本机资源变化，找出数据传输和计算各自花了多少时间。'}
+        subtitle={'监控设备状态，分别测量数据传输与计算耗时，导出基准测试记录。'}
       >
         <div data-ui-5f8193a1={''} className={'lab-grid'}>
           <form
@@ -310,7 +303,7 @@ export default deskUI.view('App', ($input, $send) => {
               className={'lab-button primary'}
             >
               <Play data-ui-5f8193a1={''} size={15} fill={'currentColor'} />
-              {deskUI.text(lab.busy ? '实验进行中…' : '运行基准测试')}
+              {deskUI.text(lab.busy ? '正在测试…' : '运行基准测试')}
             </button>
             <p data-ui-5f8193a1={''} className={'lab-tip'}>
               {deskUI.text(
@@ -319,21 +312,6 @@ export default deskUI.view('App', ($input, $send) => {
                   : '预热后取多次运行的中位数。CUDA 模式同时执行 CPU 对照。',
               )}
             </p>
-            <hr data-ui-5f8193a1={''} />
-            {achieved.value ? (
-              <div data-ui-5f8193a1={''} className={'lab-row pass'}>
-                <CheckCircle2 data-ui-5f8193a1={''} size={16} />
-                {'已比较两种迭代次数'}
-              </div>
-            ) : (
-              <p data-ui-5f8193a1={''} className={'lab-tip'}>
-                {deskUI.text(
-                  last.value
-                    ? '保持数组长度和设备不变，换一种迭代次数再测一次。'
-                    : '先运行一次，记录结果，再改变迭代次数。',
-                )}
-              </p>
-            )}
           </form>
           <div data-ui-5f8193a1={''} className={'lab-fields'}>
             <section data-ui-5f8193a1={''} aria-label={'设备监控'} className={'lab-panel monitor'}>
@@ -633,7 +611,7 @@ export default deskUI.view('App', ($input, $send) => {
                   </div>
                   <p data-ui-5f8193a1={''} className={'lab-tip'}>
                     {
-                      '记录此课堂进程最近 20 次 Python 任务。每次运行一个任务，浏览器内的图像和视频处理独立运行。'
+                      '显示本次启动以来最近 20 次 Python 任务。每次运行一个任务，浏览器内的图像和视频处理独立运行。'
                     }
                   </p>
                   {status.value?.history.length ? (

@@ -130,6 +130,11 @@ func New(app App, local string, suite bool) (http.Handler, error) {
 		mode = "on"
 	}
 	index := strings.ReplaceAll(string(page), "__SUITE__", mode)
+	// The launcher opens a blank tool or a connection form, never a demo request.
+	// Explicit sample sessions also use managed stdin for process cleanup.
+	if !suite && os.Getenv("MODESK_MANAGED") == "1" {
+		index = strings.Replace(index, "</head>", `<meta name="desk-managed" content="on"></head>`, 1)
+	}
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		head := w.Header()
 		head.Set("Cache-Control", "no-store")

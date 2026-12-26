@@ -34,3 +34,12 @@ test('忽略存储中附带的额外字段、重复名称与非法模板', () =>
   assert.deepEqual(restored[0].variables, [field('token')])
   assert.deepEqual(restoreTemplates('invalid', defaults), [])
 })
+
+test('本机启动默认开发环境不预填地址，使用地址变量前必须配置', () => {
+  const [dev, sample] = initialEnvironments('http://localhost/demo', true)
+  assert.equal(dev.id, 'development')
+  assert.deepEqual(dev.variables, [field('baseUrl')])
+  assert.throws(() => compile(request('test', 'GET', '{{baseUrl}}/items'), dev.variables), /baseUrl/)
+  assert.equal(sample.id, 'local')
+  assert.deepEqual(sample.variables, [field('baseUrl','http://localhost/demo')])
+})

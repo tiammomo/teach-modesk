@@ -182,7 +182,7 @@ def integrate(pos, vel, force, compute, steps, dt):
 def run(params, device):
     if (not isinstance(params, dict) or set(params) - {"count", "steps", "dt", "spin", "epsilon", "scene"}
             or device not in ("cuda", "cpu")):
-        raise ValueError("请选择有效的设备和引力实验参数")
+        raise ValueError("请选择有效的设备和引力模拟参数")
     count = params.get("count", 1024)
     steps = params.get("steps", 96)
     scene = params.get("scene", "merger")

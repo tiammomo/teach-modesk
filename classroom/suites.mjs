@@ -42,11 +42,23 @@ export function validateDraft(input, existing = []) {
 export function restoreSuites(input) {
   const mine = []
   if (Array.isArray(input?.mine)) {
-    for (const item of input.mine.slice(0, maxSuites)) {
+    const saved = input.mine.slice(0, maxSuites)
+    const names = new Set(saved.map((s) => (typeof s?.name === 'string' ? nameKey(s.name.trim()) : '')))
+    for (const item of saved) {
       if (typeof item?.id !== 'string' || !userId.test(item.id) || mine.some((s) => s.id === item.id))
         continue
       try {
-        mine.push({ id: item.id, ...validateDraft(item, [...builtins, ...mine]) })
+        // Before 3.3, 开发工具 was a valid personal name. Keep its ID and order.
+        const draft = validateDraft(item)
+        if (nameKey(draft.name) === nameKey(start.name)) {
+          let suffix = 1
+          do {
+            draft.name = start.name + (suffix === 1 ? '（自定义）' : '（自定义 ' + suffix + '）')
+            suffix++
+          } while (names.has(nameKey(draft.name)))
+          names.add(nameKey(draft.name))
+        }
+        mine.push({ id: item.id, ...validateDraft(draft, [...builtins, ...mine]) })
       } catch {
         /* Ignore only the invalid entry. */
       }
@@ -66,7 +78,7 @@ export function readSuites(storage) {
 }
 
 // Share only a title and ordered tool IDs. Never import endpoints, permissions,
-// user identifiers, drafts, progress or connection settings from a course file.
+// user identifiers, drafts, history or connection settings from a suite file.
 export function exportSuite(suite) {
   return JSON.stringify({ format, ...validateDraft(suite) }, null, 2)
 }
@@ -96,7 +108,12 @@ export function moveItem(list, from, to) {
 }
 const terms = {
   data: 'db sql 数据库 sqlite mysql postgresql',
-  api: 'rest postman http',
+  api: 'rest postman http curl openapi 请求 接口',
+  dev: 'json jwt base64 url yaml csv jsonl 格式化 转换 正则 时间戳',
+  git: '分支 提交 差异 git',
+  lan: '局域网 网卡 设备 台账',
+  vision: '图像 图片 分析',
+  video: '视频 字幕 转码',
   shell: 'ssh sftp linux',
   dock: 'docker compose',
   cache: 'redis',
@@ -111,9 +128,7 @@ export function searchTools(input, tools = list) {
   const query = input.trim().toLowerCase().split(/\s+/)
   return tools.filter((id) => {
     const c = byId[id]
-    const haystack = [id, c.title, c.name, c.summary, c.tag, c.goal, terms[id], ...c.steps]
-      .join(' ')
-      .toLowerCase()
+    const haystack = [id, c.title, c.name, c.summary, c.tag, terms[id]].join(' ').toLowerCase()
     return query.every((word) => haystack.includes(word))
   })
 }

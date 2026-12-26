@@ -1,14 +1,14 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
-  act, counts, filterMessages, incident, makeLab, maxAttempts, maxMessages,
+  act, counts, exceptions, filterMessages, incident, makeLab, maxAttempts, maxMessages,
   parseBody, prettyTime, publish, queues
 } from '../model.mjs'
 
 const seed = lab => lab.messages.find(msg => msg.id === incident)
 const send = lab => publish(lab, 'notify.order', 'order.created', '{"amount":599}')
 
-test('订单通知练习从投递三次的死信开始，恢复并确认目标消息才完成', () => {
+test('异常列表优先显示死信，恢复后保留投递轨迹', () => {
   const lab = makeLab()
   assert.deepEqual(counts(lab.messages.filter(m => m.queue === 'notify.order')),
     {ready:5,pending:1,acked:4,retry:1,dead:1})
@@ -18,21 +18,21 @@ test('订单通知练习从投递三次的死信开始，恢复并确认目标�
   assert.equal(dead.body.traceId,'tr-order-108')
   assert.equal(dead.events.filter(e => e.note.includes('503')).length,3)
   const other = lab.messages.find(m => m.stage === 'pending')
-  assert.equal(act(lab,other.id,'ack').earned,false)
-  assert.equal(lab.completed,false)
+  assert.equal(act(lab,other.id,'ack').stage,'acked')
+  assert.deepEqual(exceptions(lab.messages).map(m => m.stage),['dead', 'retry'])
   lab.mailDown = false
-  assert.equal(act(lab,incident,'requeue').earned,false)
+  assert.equal(act(lab,incident,'requeue').stage,'ready')
+  assert.deepEqual(exceptions(lab.messages).map(m => m.stage),['retry'])
   assert.equal(dead.attempts,0)
   assert.equal(dead.rounds,1)
-  assert.equal(act(lab,incident,'deliver').earned,false)
+  assert.equal(act(lab,incident,'deliver').stage,'pending')
   assert.equal(dead.stage,'pending')
-  assert.equal(act(lab,incident,'ack').earned,true)
-  assert.equal(lab.completed,true)
+  assert.equal(act(lab,incident,'ack').events.at(-1).title,'确认 ACK')
   assert.equal(dead.stage,'acked')
   assert.throws(() => act(lab,incident,'ack'),/状态/)
   assert.deepEqual(filterMessages(lab.messages,'acked','MO20261208108 tr-order-108'),[dead])
   const fresh = makeLab()
-  assert.equal(fresh.completed,false)
+  assert.equal(exceptions(fresh.messages)[0].id,incident)
   assert.equal(seed(fresh).stage,'dead')
 })
 
@@ -55,7 +55,7 @@ test('服务故障和主动拒绝均累计投递次数，只有死信重投重�
   act(lab,m.id,'deliver')
   assert.equal(m.attempts,1)
   assert.deepEqual(m.body,before)
-  assert.equal(act(lab,m.id,'ack').earned,false)
+  assert.equal(act(lab,m.id,'ack').stage,'acked')
 })
 
 test('各队列的故障隔离，已处理的通知在服务变更后仍可确认', () => {
@@ -74,7 +74,7 @@ test('各队列的故障隔离，已处理的通知在服务变更后仍可确�
   assert.equal(m.stage,'acked')
 })
 
-test('非法流转不修改任何消息、时钟或进度', () => {
+test('非法流转不修改任何消息、时钟或队列统计', () => {
   const lab=makeLab()
   const before=structuredClone(lab)
   const allowed={ready:['deliver'],pending:['ack','nack'],acked:[],dead:['requeue'],retry:['requeue']}

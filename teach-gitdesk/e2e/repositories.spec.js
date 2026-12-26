@@ -48,7 +48,7 @@ test('恢复分支、提交、比较和工作区，删除标签后回退并提�
   const temp=await mkdtemp(join(tmpdir(),'gitdesk-recent-'))
   try {
     const a=await project(temp,'alpha'), b=await project(temp,'beta')
-    await page.goto('/')
+    await page.goto('/#view=history')
     await open(page,a.path)
     await page.locator('.ref-row').getByText('focus',{exact:true}).click()
     await expect(page.locator('.history-head strong')).toHaveText('focus')
@@ -101,7 +101,7 @@ test('清单只记录成功打开的 8 个路径，搜索、移除、清空和�
     if(repo.endsWith('bad')) return route.fulfill({status:400,json:{error:'目录失效'}})
     return route.fulfill({json:{name:basename(repo),branch:'main',tip:'',refs:[],commits:[],changes:[]}})
   })
-  await page.goto('/')
+  await page.goto('/#view=history')
   for(let i=1;i<=9;i++) await open(page,'/lab/demo-'+i)
   await menu(page)
   await expect(list(page).locator('li')).toHaveCount(8)
@@ -139,7 +139,7 @@ test('切换失败和中止时不替换当前项目，迟到响应不覆盖最�
     if(slow && repo==='/slow') await gate
     await route.fulfill({json:{name:basename(repo),branch:'main',tip:'',refs:[],commits:[],changes:[]}}).catch(()=>{})
   })
-  await page.goto('/')
+  await page.goto('/#view=history')
   for(const name of ['slow','gone','other','current']) await open(page,'/'+name)
   slow=true
   await switchTo(page,'/gone')
@@ -165,7 +165,7 @@ test('窄屏可用键盘切换仓库，中止新路径时不进入清单',async(
     if(repo==='/cancelled') await gate
     await route.fulfill({json:{name:basename(repo),branch:'main',tip:'',refs:[],commits:[],changes:[]}}).catch(()=>{})
   })
-  await page.goto('/')
+  await page.goto('/#view=history')
   const path='/path/'+('nested/'.repeat(9))+'alpha'
   await open(page,path)
   await open(page,'/beta')

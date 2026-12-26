@@ -2,7 +2,7 @@ import * as React from 'react'
 import * as deskUI from '../../packages/web/state'
 import FileHistory from './FileHistory.tsx'
 import StageButton from './StageButton.tsx'
-import ConflictLab from './ConflictLab.tsx'
+import TextMerge from './TextMerge.tsx'
 import { Copy, Download, History, GitMerge, X, FileCode2, WrapText, FileDiff, ListFilter } from 'lucide-react'
 import { api, notify } from '../../packages/shared/client'
 import { parseDiff, download } from './history.mjs'
@@ -433,7 +433,7 @@ export default deskUI.view(
           >
             <X data-ui-1cf2bb2c={''} size={17} />
           </button>
-          {snapshot.value ? <ConflictLab data-ui-1cf2bb2c={''} source={snapshot.value} /> : null}
+          {snapshot.value ? <TextMerge data-ui-1cf2bb2c={''} source={snapshot.value} /> : null}
         </dialog>
       </>
     )

@@ -25,8 +25,8 @@ const cube = [
   '      bbbppp      ',
 ].map(row => row.replace(/c+|b+|p+/g, cells => paint(facets[cells[0]], ' '.repeat(cells.length))))
 
-// Only report completed demo operations. No input text leaves the interpreter.
-export function demoShell(term, profile, exit, observe = (_event) => {}) {
+// No input text leaves the interpreter.
+export function demoShell(term, profile, exit) {
   const { name, username, host } = profile
   const user = green(username + '@' + name)
   let path = '~', input = '', historyAt = 0
@@ -76,7 +76,6 @@ export function demoShell(term, profile, exit, observe = (_event) => {}) {
     whoami: () => out(username),
     pwd() {
       out(absolutePath())
-      if (path === '~/logs') observe('verified-path')
     },
     date: () => out(new Date().toString()),
     uptime: () => out(clock() + ' up 12 days, 6:00, 1 user, load average: 0.08, 0.10, 0.06'),
@@ -84,7 +83,7 @@ export function demoShell(term, profile, exit, observe = (_event) => {}) {
     cat([file]) {
       if (file === 'access.log' && path === '~/logs') {
         showAccessLog()
-        return observe('read-log')
+        return
       }
       if (file === 'logs/access.log' && path === '~') return showAccessLog()
       const { text } = demoFiles({ action: 'preview', path: absolutePath() + '/' + file })
@@ -97,7 +96,6 @@ export function demoShell(term, profile, exit, observe = (_event) => {}) {
         : clean === '~' || clean.startsWith('~/') ? clean : path + '/' + clean
       if (!demoFiles({ action: 'list', path: target.replace('~', '/home/' + username) }).entries) return out('cd: directory unavailable')
       path = target
-      observe(path === '~/logs' ? 'entered-logs' : 'left-logs')
     },
     echo: args => out(args.join(' ')),
     uname: () => out('Linux ' + name + ' 6.8.0-generic x86_64 GNU/Linux'),

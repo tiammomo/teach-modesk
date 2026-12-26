@@ -22,7 +22,7 @@ REQUIRED = (
     'teach-datadesk/server/db-demo.mjs', 'teach-datadesk/server/db-schema.mjs',
     *(f'teach-{id}desk/engine.py' for id in ('gpu', 'vector', 'train', 'llm', 'orbit', 'video')),
     *('teach-landesk/web/' + file for file in
-      ('index.html', 'demo.js', 'advisor.js', 'desk.css', 'style.css', 'mark.svg')),
+      ('index.html', 'demo.js', 'advisor.js', 'MoDeskHan.woff2', 'desk.css', 'style.css', 'mark.svg')),
 )
 PROGRAMS = ['MoDesk', *package['workspaces']]
 
@@ -83,7 +83,7 @@ def startup(target, portable):
     node = ('runtime\\node.exe' if windows else './runtime/node') if portable else 'node'
     ext = '.cmd' if windows else '.command' if target.startswith('darwin') else '.sh'
     launcher = 'bin\\MoDesk.exe' if windows else './bin/MoDesk'
-    commands = {'start': launcher, 'doctor': launcher + ' -doctor', 'classroom': node + ' classroom.mjs'}
+    commands = {'start': launcher, 'doctor': launcher + ' -doctor', 'offline': node + ' classroom.mjs', 'classroom': node + ' classroom.mjs'}
     for name, command in commands.items():
         if windows:
             script = '@echo off\r\ncd /d "%~dp0" || exit /b 1\r\n' + command + '\r\n'
@@ -91,17 +91,17 @@ def startup(target, portable):
         else:
             script = '#!/bin/sh\ncd "$(dirname "$0")" || exit 1\nexec ' + command + '\n'
         yield name + ext, script.encode()
-    intro = '已内置 Node.js、Python 与 NumPy。' if portable else '请安装 Node.js 22.18+，计算实验还需要 Python 与 NumPy。'
+    intro = '已内置 Node.js、Python 与 NumPy。' if portable else '请安装 Node.js 22.18+，计算任务还需要 Python 与 NumPy。'
     guide = f"""MoDesk {package['version']} · {target}
 
 完整解压到本地，运行 start{ext}。{intro}
 默认地址 http://127.0.0.1:4310/ ，如有端口冲突请使用终端显示的地址。按 Ctrl+C 退出。
-只做课堂练习时可单独运行 classroom{ext}，不要同时打开两个入口。
+仅使用离线工具时可运行 offline{ext}，不要同时打开两个入口。
 启动异常时运行 doctor{ext} 检查程序和端口。请勿转发到公网。
 
 开发连接按需启动本机工具。仅使用有权限的资源，退出前保存工作。
-计算实验默认可选 CPU。CUDA 需要兼容显卡及驱动，外部模型和转写服务需自行配置。
-组合和练习进度保存在当前浏览器，请定期导出。
+计算任务默认可选 CPU。CUDA 需要兼容显卡及驱动，外部模型和转写服务需自行配置。
+组合和偏好设置保存在当前浏览器，请定期导出。
 项目文档 https://github.com/moyuan-teach/teach-modesk
 """
     yield 'README.txt', guide.encode('utf-8-sig')

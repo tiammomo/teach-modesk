@@ -6,8 +6,7 @@ import {
   ArrowUpNarrowWide,
   ChevronLeft,
   ChevronRight,
-  CircleCheck,
-  CircleHelp,
+  CircleAlert,
   ClipboardCheck,
   Download,
   FileText,
@@ -27,7 +26,6 @@ import {
   readLogs,
   MAX_FILE,
   LEVELS,
-  TRACE,
   byTime,
   dateTime,
   filterRows,
@@ -38,7 +36,6 @@ import './App.module-view.css'
 
 export default deskUI.view('App', ($input, $send) => {
   const sample = sampleLogs()
-  const incident = sample.find((row) => row.traceId === TRACE && row.data.status === 503)
   const rows = deskUI.handle(sample)
   const source = deskUI.cell('')
   const command = /mac|iphone|ipad/i.test(navigator.platform) ? '⌘' : 'Ctrl'
@@ -60,10 +57,8 @@ export default deskUI.view('App', ($input, $send) => {
   const newest = deskUI.cell(true)
   const page = deskUI.cell(1)
   const pageSize = 50
-  const inspected = deskUI.handle(incident)
+  const inspected = deskUI.handle(sample.at(-1))
   const inspectorKey = deskUI.cell(0)
-  const found = deskUI.cell(false)
-  const complete = deskUI.cell(false)
   const desk = deskUI.cell(null)
   const compact = deskUI.cell(window.innerWidth <= 1000)
   let observer
@@ -244,33 +239,27 @@ export default deskUI.view('App', ($input, $send) => {
     newest.value = true
     page.value = 1
     sideOpen.value = true
-    inspected.value = incident
+    inspected.value = sample.at(-1)
   }
-  function inspect(row, explicit = true) {
+  function inspect(row) {
     inspected.value = row
     sideOpen.value = true
     if (compact.value && !mobileDetail.value.open) mobileDetail.value.showModal()
-    if (!explicit || !demo.value || row.traceId !== TRACE) return
-    if (row.data.status === 503) found.value = true
-    if (found.value && row.data.status === 200 && !complete.value) {
-      complete.value = true
-      window.dispatchEvent(
-        new CustomEvent('desk-complete', {
-          detail: 'log',
-        }),
-      )
-    }
   }
   function commute(delta) {
     page.value += delta
     if (slice.value.length && sideOpen.value) inspected.value = slice.value[0]
   }
-  function exercise() {
-    resetFilters()
-    query.value = 'MO20261208108'
-    newest.value = true
-    inspectorKey.value++
-    inspect(incident, false)
+  const errorIndices = deskUI.derive(() =>
+    matches.value.flatMap((row, index) => row.level === 'ERROR' ? [index] : []),
+  )
+  function nextError() {
+    const current = matches.value.indexOf(inspected.value)
+    const index = errorIndices.value.find((n) => n > current) ?? errorIndices.value[0]
+    if (index == null) return
+    page.value = Math.floor(index / pageSize) + 1
+    inspect(matches.value[index])
+    deskUI.afterPaint(() => list.value?.querySelector('.chosen')?.scrollIntoView({block: 'nearest'}))
   }
   function syncLayout() {
     compact.value = desk.value.clientWidth <= 1000
@@ -357,7 +346,7 @@ export default deskUI.view('App', ($input, $send) => {
     }
   }
   deskUI.mountEffect(() => {
-    // The lesson panel can resize the workspace without changing the viewport.
+    // The workbench split can change without a window resize.
     syncLayout()
     observer = new ResizeObserver(syncLayout)
     observer.observe(desk.value)
@@ -506,16 +495,17 @@ export default deskUI.view('App', ($input, $send) => {
                   <CalendarRange size={15} />
                   <span>时间范围</span>
                 </button>
-                {demo.value ? (
-                  <button data-ui-fc4a695f={''} onClick={exercise} className={'link'}>
-                    <deskUI.Dynamic
-                      data-ui-fc4a695f={''}
-                      as={complete.value ? CircleCheck : CircleHelp}
-                      size={15}
-                    />
-                    {'订单排障 '}
-                  </button>
-                ) : null}
+                <button
+                  data-ui-fc4a695f=""
+                  onClick={nextError}
+                  className="link"
+                  aria-label="下一条错误"
+                  title="在当前筛选结果中循环定位 ERROR"
+                  disabled={!errorIndices.value.length}
+                >
+                  <CircleAlert size={15} />
+                  下一条错误
+                </button>
               </div>
               <div data-ui-fc4a695f={''} role={'group'} aria-label={'级别筛选'} className={'legend'}>
                 <button
@@ -835,9 +825,6 @@ export default deskUI.view('App', ($input, $send) => {
                   key={inspectorKey.value}
                   row={inspected.value}
                   chain={chain.value}
-                  demo={demo.value}
-                  found={found.value}
-                  complete={complete.value}
                   onTrace={focusTrace}
                   onSelect={inspect}
                   onClose={($event: any) => {
@@ -852,9 +839,6 @@ export default deskUI.view('App', ($input, $send) => {
               key={inspectorKey.value}
               row={inspected.value}
               chain={chain.value}
-              demo={demo.value}
-              found={found.value}
-              complete={complete.value}
               onTrace={focusTrace}
               onSelect={inspect}
               onClose={($event: any) => {

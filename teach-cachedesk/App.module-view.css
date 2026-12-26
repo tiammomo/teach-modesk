@@ -72,7 +72,6 @@ button[data-ui-fc4a695f],
 .clock-head[data-ui-fc4a695f],
 .actions[data-ui-fc4a695f],
 .quick[data-ui-fc4a695f],
-.step[data-ui-fc4a695f],
 .notice[data-ui-fc4a695f] {
   display: flex;
   align-items: center;
@@ -343,7 +342,7 @@ pre[data-ui-fc4a695f] {
   flex: none;
   width: 30px;
 }
-.practice[data-ui-fc4a695f] {
+.expiry-list[data-ui-fc4a695f] {
   margin-top: 24px;
   border-top: 1px solid var(--line);
   padding-top: 19px;
@@ -361,41 +360,29 @@ h3 span[data-ui-fc4a695f] {
   font-family: var(--mono);
   color: var(--muted);
 }
-.step[data-ui-fc4a695f] {
-  margin-top: 11px;
-  gap: 9px;
-  font-size: 12px;
-}
-.step b[data-ui-fc4a695f] {
-  display: grid;
-  place-items: center;
-  width: 17px;
-  height: 17px;
-  font-size: 11px;
-  font-weight: 600;
-  background: var(--soft);
-  color: var(--muted);
-  border: 1px solid color-mix(in srgb, var(--muted) 50%, var(--surface));
-  border-radius: 50%;
-}
-.step.done[data-ui-fc4a695f] {
-  color: var(--green);
-}
-.practice p[data-ui-fc4a695f] {
+.expiry-list p[data-ui-fc4a695f] {
   margin-top: 18px;
   line-height: 1.7;
   color: var(--muted);
   font-size: 12px;
 }
-.practice button[data-ui-fc4a695f] {
-  max-width: 100%;
-  margin-top: 4px;
+.expiry-list button[data-ui-fc4a695f] {
+  display: flex;
+  width: 100%;
+  padding: 6px 0;
+  gap: 6px;
 }
-.practice button span[data-ui-fc4a695f] {
+.expiry-list button span[data-ui-fc4a695f] {
   font: 12px var(--mono);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
+}
+.expiry-list button small {
+  color: var(--muted);
+  font-size: 12px;
+  flex: none;
+  margin-left: auto;
 }
 .mobile-reset[data-ui-fc4a695f],
 .choose[data-ui-fc4a695f] {
@@ -500,7 +487,7 @@ input[data-ui-fc4a695f]:focus {
     border-bottom: 1px solid var(--line);
     overflow: visible;
   }
-  .practice[data-ui-fc4a695f],
+  .expiry-list[data-ui-fc4a695f],
   .reset[data-ui-fc4a695f],
   .dial p[data-ui-fc4a695f],
   .ruler[data-ui-fc4a695f] {

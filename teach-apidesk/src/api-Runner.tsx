@@ -129,12 +129,17 @@ export default deskUI.view('api-Runner', ($input, $send) => {
     allowExternal.value = allowWrite.value = false
     warning.value = ''
   }
-  function open() {
+  function open(activeEnvId?: string) {
     if (dialog.value.open) return
     reset()
-    environmentId.value = 'local'
-    choose(0)
-    selected.value = [...demo.value]
+    environmentId.value = activeEnvId ?? 'local'
+    if (activeEnvId) {
+      // Start with the user's collection or open tabs, with no requests selected.
+      choose(props.saved.length ? 1 : 2)
+    } else {
+      choose(0)
+      selected.value = [...demo.value]
+    }
     stopOnFailure.value = true
     navigate('选择请求')
     dialog.value.showModal()
@@ -297,7 +302,9 @@ export default deskUI.view('api-Runner', ($input, $send) => {
                         key={s}
                         aria-pressed={i === source.value}
                         onClick={($event: any) => {
-                          i !== source.value && choose(i)
+                          if (i === source.value) return
+                          if (i === 0) environmentId.value = 'local'
+                          choose(i)
                         }}
                       >
                         {deskUI.text(s)}

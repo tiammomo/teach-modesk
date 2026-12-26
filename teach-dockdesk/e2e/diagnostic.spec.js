@@ -17,7 +17,7 @@ const snapshot = id=>({
 test('诊断演示从通知失败到恢复，报告保留结构化状态并去除名称、ID 和端口',async({page})=>{
   const calls=[]
   page.on('request',req=>{if (req.url().includes('/api/docker/')) calls.push(req.url())})
-  await page.goto('/')
+  await page.goto('/#view=containers')
   await pick(page,'notify-worker')
   await btn(page,'诊断').press('Enter')
   await expect(diagnostic(page)).toContainText('失败重启计数已达策略上限')
@@ -42,7 +42,7 @@ test('诊断演示从通知失败到恢复，报告保留结构化状态并去�
 
 test('320px 视图可通过键盘跳转网络和挂载卷并回到原容器',async({page})=>{
   await page.setViewportSize({width:320,height:720})
-  await page.goto('/')
+  await page.goto('/#view=containers')
   await pick(page,'orders-db')
   await btn(page,'诊断').click()
   await expect(diagnostic(page)).toContainText('5432/tcp')
@@ -81,7 +81,7 @@ test('本机诊断按需加载，取消、切换、错误恢复均不得把迟�
     if(id.startsWith('a')) d.health = 'starting'
     await route.fulfill({json:d})
   })
-  await page.goto('/')
+  await page.goto('/#view=containers')
   await btn(page,'连接 Docker').click()
   await btn(page,'确认连接').click()
   await expect(page.locator('.inspector')).toContainText('alpha')

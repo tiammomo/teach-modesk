@@ -69,12 +69,6 @@ export default deskUI.view('App', ($input, $send) => {
         block: 'start',
       })
     }
-    if (
-      data.batch > 1 &&
-      history.value.some((r) => r.rows === data.rows && r.batch === data.batch && r.noise !== data.noise)
-    ) {
-      lab.finish()
-    }
   }
   return () => (
     <>
@@ -82,14 +76,14 @@ export default deskUI.view('App', ($input, $send) => {
         {...deskUI.attributeProps($input)}
         data-ui-d33512b8={''}
         lab={lab}
-        title={'商品相似检索'}
+        title={'图像与向量检索'}
         subtitle={'从图片查重到百万级向量库，比较单条查询与批量检索的速度和首位命中率。'}
       >
         <div data-ui-d33512b8={''} className={'lab-grid'}>
           <section data-ui-d33512b8={''} className={'lab-panel'}>
             <h2 data-ui-d33512b8={''}>
               <Database data-ui-d33512b8={''} size={17} />
-              {' 全库检索实验'}
+              {' 全库检索基准测试'}
             </h2>
             <form
               data-ui-d33512b8={''}

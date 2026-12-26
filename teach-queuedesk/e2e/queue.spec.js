@@ -5,17 +5,14 @@ const app = page => page.locator('.qd')
 const selected = page => app(page).getByRole('region',{name:'消息详情'})
 const row = (page,id) => app(page).locator('.message-list .row').filter({hasText:id})
 async function open(page) {
-  await page.addInitScript(()=>{
-    window.finished=[]
-    window.addEventListener('desk-complete', event => window.finished.push(event.detail))
-  })
   await page.goto('/queue/')
   await expect(row(page,'QD-0108')).toBeVisible()
 }
 
-test('从死信查找失败原因，恢复邮件服务、投递并确认目标通知后才完成练习', async ({page}) => {
+test('从死信查找失败原因，恢复邮件服务、投递并确认后从异常列表消失', async ({page}) => {
   await open(page)
   await expect(selected(page)).toContainText('MO20261208108')
+  await expect(page.getByRole('region',{name:'异常消息'})).toContainText('QD-0108')
   await button(page,'投递轨迹').click()
   await expect(selected(page).locator('.history li').filter({hasText:'503'})).toHaveCount(3)
   await button(page,'恢复服务').click()
@@ -23,11 +20,10 @@ test('从死信查找失败原因，恢复邮件服务、投递并确认目标�
   await expect(selected(page)).toContainText('本轮 0 / 3 次')
   await button(page,'模拟消费').click()
   await expect(selected(page)).toContainText('HTTP 200')
-  expect(await page.evaluate(()=>window.finished)).toEqual([])
+  await expect(row(page,'QD-0108')).toContainText('待确认')
   await button(page,'确认 ACK').click()
   await expect(row(page,'QD-0108')).toContainText('已确认')
-  expect(await page.evaluate(()=>window.finished)).toEqual(['queue'])
-  await expect(app(page).getByText('已完成死信恢复练习')).toBeVisible()
+  await expect(page.getByRole('region',{name:'异常消息'})).not.toContainText('QD-0108')
   await expect(button(page,'死信 0 条')).toBeVisible()
   await button(page,'死信 0 条').click()
   await expect(app(page)).toContainText('没有符合条件的消息')
@@ -52,7 +48,7 @@ test('故障引发待重试，手动拒绝累计到第三次投递进入死信',
   await button(page,'重新入队').click()
   await button(page,'模拟消费').click()
   await button(page,'确认 ACK').click()
-  expect(await page.evaluate(()=>window.finished)).toEqual([])
+  await expect(row(page,'QD-0112')).toContainText('已确认')
 })
 
 test('自定义发布拒绝错误 JSON，消息体按文本显示，切换队列不串联', async ({page}) => {
@@ -82,7 +78,6 @@ test('自定义发布拒绝错误 JSON，消息体按文本显示，切换队列
   await page.getByLabel('搜索消息').fill('stock.updated 9007199254740993')
   await expect(app(page).locator('.message-list .row')).toHaveCount(1)
   await expect(selected(page)).toContainText('已确认')
-  expect(await page.evaluate(()=>window.finished)).toEqual([])
 })
 
 test('重置需确认，关闭弹窗保护操作结果', async ({page}) => {
@@ -106,7 +101,7 @@ test('不同宽度均可检索与操作，手机详情可返回列表并保留�
   }
   await page.getByLabel('当前队列').selectOption('billing.events')
   await expect(row(page,'QD-0108')).toHaveCount(0)
-  await button(page,'定位死信练习').click()
+  await button(page,'定位异常消息').click()
   await expect(selected(page)).toContainText('HTTP 503')
   await button(page,'恢复服务').click()
   await button(page,'重新入队').click()
@@ -115,7 +110,6 @@ test('不同宽度均可检索与操作，手机详情可返回列表并保留�
   await button(page,'返回消息列表').click()
   await expect(row(page,'QD-0108')).toBeFocused()
   await expect(row(page,'QD-0108')).toContainText('已确认')
-  expect(await page.evaluate(()=>window.finished)).toEqual(['queue'])
 })
 
 test('主题切换保留当前消息，明暗两种外观的工作台均通过自动可访问性检查',async ({page})=>{
@@ -137,9 +131,9 @@ test('主题切换保留当前消息，明暗两种外观的工作台均通过�
   }
 })
 
-test('任务栏打开时按工具实际宽度重新布局',async ({page})=>{
-  await page.setViewportSize({width:930,height:720})
-  await page.goto('/queue/?lesson=1')
+test('小屏工作区详情返回列表时保留当前消息',async ({page})=>{
+  await page.setViewportSize({width:730,height:720})
+  await page.goto('/queue/')
   await expect(row(page,'QD-0108')).toBeVisible()
   await expect.poll(()=>app(page).evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true)
   await row(page,'QD-0108').click()
@@ -147,4 +141,15 @@ test('任务栏打开时按工具实际宽度重新布局',async ({page})=>{
   await expect(button(page,'返回消息列表')).toBeVisible()
   await button(page,'返回消息列表').click()
   await expect(row(page,'QD-0108')).toBeFocused()
+})
+
+test('跨队列定位异常消息，进入详情后可直接处理', async ({page}) => {
+  await open(page)
+  await app(page).getByRole('button',{name:/库存同步/}).click()
+  await page.getByLabel('搜索消息').fill('unrelated')
+  await page.getByRole('region',{name:'异常消息'}).getByRole('button',{name:/QD-0108/}).click()
+  await expect(selected(page)).toContainText('QD-0108')
+  await expect(page.getByLabel('搜索消息')).toHaveValue('')
+  await button(page, '重新入队').click()
+  await expect(page.getByRole('region',{name:'异常消息'})).not.toContainText('QD-0108')
 })

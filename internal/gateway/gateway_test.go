@@ -187,3 +187,21 @@ func TestAssetRepresentations(t *testing.T) {
 		}
 	}
 }
+
+func TestManagedStartPage(t *testing.T) {
+	files := fstest.MapFS{"index.html": {Data: []byte("<head>__SUITE__</head>__DESK_TOKEN__")}}
+	for _, test := range []struct {
+		managed       string
+		sample, blank bool
+	}{{"1", false, true}, {"1", true, false}, {"", false, false}} {
+		t.Setenv("MODESK_MANAGED", test.managed)
+		handler, err := New(App{Name: "TestDesk", Assets: files}, host, test.sample)
+		if err != nil {
+			t.Fatal(err)
+		}
+		page := serve(handler, httptest.NewRequest("GET", "/", nil))
+		if strings.Contains(page.Body.String(), `name="desk-managed" content="on"`) != test.blank {
+			t.Fatalf("incorrect start page for managed=%q sample=%t", test.managed, test.sample)
+		}
+	}
+}

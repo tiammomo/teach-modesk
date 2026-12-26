@@ -2,50 +2,36 @@ import * as React from 'react'
 import * as deskUI from '../../packages/web/state'
 import { ArrowDown, Download, RotateCcw, CircleCheck } from 'lucide-react'
 import { download } from './history.mjs'
-import './ConflictLab.module-view.css'
+import './TextMerge.module-view.css'
 
-export default deskUI.view('ConflictLab', ($input, $send) => {
+export default deskUI.view('TextMerge', ($input, $send) => {
   const { source } = $input
-  const file = (body) => 'export function billable(orders) {\n' + body + '\n}\n'
-  const a = '  return orders.filter(o => o.paidAt)'
-  const b = "  return orders.filter(o => o.status !== 'refunded')"
-  const variants = source
-    ? [
-        {
-          label: '当前版本',
-          name: 'ours · 2',
-          text: source.ours,
-        },
-        {
-          label: '合入版本',
-          name: 'theirs · 3',
-          text: source.theirs,
-        },
-      ]
-    : [
-        {
-          label: '当前分支',
-          name: 'main',
-          text: file(a),
-        },
-        {
-          label: '合入分支',
-          name: 'fix/refund',
-          text: file(b),
-        },
-      ]
+  const variants = deskUI.store([
+    { label: '当前版本', name: 'ours', text: source?.ours ?? '' },
+    { label: '合入版本', name: 'theirs', text: source?.theirs ?? '' },
+  ])
   const original = source
     ? '<<<<<<< ours\n' + source.ours + '\n=======\n' + source.theirs + '\n>>>>>>> theirs\n'
-    : file('<<<<<<< HEAD\n' + a + '\n=======\n' + b + '\n>>>>>>> fix/refund')
-  const filename = source ? source.path.split('/').pop() + '.merged.txt' : 'billable.js'
+    : ''
+  const filename = source ? source.path.split('/').pop() + '.merged.txt' : 'merged.txt'
   const output = deskUI.cell(original)
+  const previous = deskUI.cell<string | null>(null)
+  function replace(text: string) {
+    if (text === output.value) return
+    previous.value = output.value
+    output.value = text
+  }
+  function combine() {
+    const [a, b] = variants
+    replace(a.text + (a.text.endsWith('\n') ? '' : '\n') + b.text)
+  }
   const blocked = deskUI.derive(
     () => !output.value.trim() || /^\s*(?:<{7}|={7}|>{7}|\|{7})/m.test(output.value),
   )
   return () => (
     <>
-      <section {...deskUI.attributeProps($input)} data-ui-83ce49ae={''} className={'lab'}>
-        <h2 data-ui-83ce49ae={''}>{deskUI.text($input.source ? '编辑冲突副本' : '合并冲突练习')}</h2>
+      <section {...deskUI.attributeProps($input)} data-ui-83ce49ae={''} className={'merge-editor'}>
+        <h2 data-ui-83ce49ae={''}>{deskUI.text($input.source ? '编辑冲突副本' : '文本合并')}</h2>
         {$input.source ? (
           <p data-ui-83ce49ae={''}>
             <code data-ui-83ce49ae={''}>{deskUI.text($input.source.path)}</code>
@@ -53,9 +39,7 @@ export default deskUI.view('ConflictLab', ($input, $send) => {
           </p>
         ) : (
           <p data-ui-83ce49ae={''}>
-            {'练习文件 '}
-            <code data-ui-83ce49ae={''}>{'billable.js'}</code>
-            {' · 仅保留已支付且未退款的订单。选择一个版本，再编辑结果以同时满足两个条件。'}
+            {'粘贴两份文本，选用其中一份或依次拼接。可在下方继续编辑，刷新或关闭前请先导出。'}
           </p>
         )}
         <div data-ui-83ce49ae={''} className={'versions'}>
@@ -64,14 +48,30 @@ export default deskUI.view('ConflictLab', ($input, $send) => {
               <header data-ui-83ce49ae={''}>
                 {deskUI.text(variant.label)} <code data-ui-83ce49ae={''}>{deskUI.text(variant.name)}</code>
               </header>
-              <pre data-ui-83ce49ae={''} tabIndex={0}>
-                {deskUI.text(variant.text)}
-              </pre>
+              {source ? (
+                <pre data-ui-83ce49ae={''} tabIndex={0}>
+                  {deskUI.text(variant.text)}
+                </pre>
+              ) : (
+                <textarea
+                  data-ui-83ce49ae={''}
+                  className="mono"
+                  aria-label={variant.label}
+                  value={variant.text}
+                  placeholder={'粘贴' + variant.label + '的文本'}
+                  wrap="off"
+                  spellCheck={false}
+                  onChange={(event) => {
+                    variant.text = event.target.value
+                  }}
+                />
+              )}
               <button
+                disabled={!variant.text}
                 data-ui-83ce49ae={''}
                 className={'btn sm'}
                 onClick={($event: any) => {
-                  output.value = variant.text
+                  replace(variant.text)
                 }}
               >
                 <ArrowDown data-ui-83ce49ae={''} size={14} />
@@ -83,16 +83,32 @@ export default deskUI.view('ConflictLab', ($input, $send) => {
         </div>
         <header data-ui-83ce49ae={''}>
           {'合并结果 '}
+          {!source && (
+            <button className="btn sm" disabled={!variants[0].text || !variants[1].text} onClick={combine}>
+              依次拼接
+            </button>
+          )}
+          {previous.value !== null && (
+            <button
+              className="btn sm"
+              onClick={() => {
+                output.value = previous.value
+                previous.value = null
+              }}
+            >
+              撤销替换
+            </button>
+          )}
           <span data-ui-83ce49ae={''} className={'spacer'} />
           <button
             data-ui-83ce49ae={''}
             className={'btn sm'}
             onClick={($event: any) => {
-              output.value = original
+              replace(original)
             }}
           >
             <RotateCcw data-ui-83ce49ae={''} size={14} />
-            {deskUI.text($input.source ? '重置副本' : '重置练习')}
+            {deskUI.text($input.source ? '重置副本' : '清空结果')}
           </button>
         </header>
         <textarea

@@ -72,7 +72,7 @@ export default deskUI.view(
                           title={
                             $input.lab.status.cuda
                               ? '使用本机 CUDA 驱动'
-                              : '当前驱动或显卡不支持此课堂的 CUDA 内核'
+                              : '当前驱动或显卡不支持当前 CUDA 内核'
                           }
                           onClick={($event: any) => {
                             $input.lab.device = 'cuda'
@@ -91,7 +91,7 @@ export default deskUI.view(
               <div role={'alert'} className={'lab-banner'}>
                 <TriangleAlert size={17} />
                 {!$input.lab.online ? (
-                  <span>{'连接计算服务失败，请从本机课堂入口重新打开。'}</span>
+                  <span>{'连接计算服务失败，请从本机 MoDesk 入口重新打开。'}</span>
                 ) : (
                   <span>
                     {'未检测到计算环境。请在项目目录执行 '}

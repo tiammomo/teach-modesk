@@ -1,10 +1,10 @@
 # DockDesk · 容器工作台
 
-> DockDesk 已合入 [MoDesk](../README.md)，在「系统工程」组合中打开。使用演示容器练习日志分析和服务排障。课堂不会连接 Docker 或修改本机容器。
+> DockDesk 已合入 [MoDesk](../README.md)，在「系统工程」中打开。连接本机 Docker 查看容器、Compose 服务、日志与资源状态。
 >
 > [统一安装与启动](../README.md) · [架构与运行方式](../docs/architecture.md) · [本机服务](docs/go.md)
 
-从一条订单告警追到停止的通知容器。初次打开会载入 7 个演示容器和 2 个 Compose 项目，在浏览器中练习启停和日志排障，无需安装 Docker。
+首次打开显示本机连接确认框。只有点击「确认连接」才会读取 Docker 数据。由 MoDesk 启动的服务只读，关闭对话框可查看明确标注的离线示例。
 
 [诊断报告](docs/diagnosis.png) · [Compose 服务](docs/compose.png) · [资源监控](docs/stats.png) · [窄屏预览](docs/mobile.png) · [深色模式](docs/dark.png)
 
@@ -12,19 +12,11 @@
 
 ## 从 MoDesk 打开
 
-- **课堂演示** 在仓库根目录首次运行 `npm run setup`，然后运行 `npm start`。从首页选择「系统工程」中的 DockDesk，也可以到 `/courses/` 选择练习。
-- **开发连接** 源码部署首次运行 `npm run setup:full`，再运行 `npm run start:full`。在首页选择「开发连接」，确认启动 DockDesk 后在新标签页访问本机端口 `4316`。点击「连接 Docker」才会访问本机引擎，需先安装 Docker CLI。由 MoDesk 启动的服务只读。
+在运行 MoDesk 的电脑上准备 Docker CLI 和 Docker 引擎。打开「工作台 → 系统工程」，在 DockDesk 卡片选择「启动并打开」或「进入工具」。核对[连接提示](docs/start.png)后点击「确认连接」。已有自定义启动页的用户可随时点击「连接 Docker」。可在「界面设置 → 启动与迁移」更改启动页。
 
-使用已构建的便携包时，按[根目录说明](../README.md)启动即可。课堂和开发连接分别保存浏览器数据。
+没有安装 Docker 时，可从卡片的「示例环境」或离线版的「打开示例」查看合成容器。示例中的启停只在本页生效。
 
-## 练习订单通知积压
-
-1. 在 `orders-api` 日志中搜索 `MO20261208108`，核对查询结果为 200。换成 `notify`，找到投递延迟的线索。
-2. 切到「Compose」，点 `moyuan-store`。五个容器中有四个运行。点「异常」筛出 `notify-worker`，打开「日志」，找到停机前的 SMTP 错误，再切回「全部」。
-3. 假设下游故障已经排除，点击「启动」并确认。检查新日志中的 `pending=0` 以及项目运行数。点击「重置演示」可从头再试。接口历史日志保留当时的错误。
-4. 在「镜像」点 `postgres:16-alpine`，检查关联容器的端口和项目。按 Ctrl / ⌘ + K 搜索侧栏，Ctrl / ⌘ + Shift + P 搜索操作，F1 打开帮助。
-
-演示数据只在当前页面内存中，刷新或返回演示会重置。与 ApiDesk、DataDesk、ShellDesk 的订单号相同，运行状态各自独立。
+使用已构建的便携包时按[根目录说明](../README.md)启动。从源码运行完整版可在根目录执行 `npm run setup:full`、`npm run start:full`。离线版使用 `npm run setup`、`npm start`。
 
 ## 排障与观测
 
@@ -55,6 +47,6 @@ DockDesk 服务需要能执行可信的 `docker` 命令并访问本机引擎。�
 
 ## 开发与验收
 
-[页面逻辑](src/App.tsx)复用[工作区与快捷操作](../packages/dev/Shell.tsx)和[连接状态面板](../packages/shared/ServiceStatus.tsx)。[课堂服务清单](../runtime/tools.mjs)限定演示能力。[本机入口](main.go)加载 [Go 服务](../internal/dock/service.go)。
+[页面逻辑](src/App.tsx)复用[工作区与快捷操作](../packages/dev/Shell.tsx)和[连接状态面板](../packages/shared/ServiceStatus.tsx)。[离线服务清单](../runtime/tools.mjs)限定演示能力。[本机入口](main.go)加载 [Go 服务](../internal/dock/service.go)。
 
 以下命令均在 MoDesk 根目录执行。完成依赖安装后，使用 `npm test -w teach-dockdesk` 检查模块逻辑。修改网页或 Go 服务后先运行 `npm run build:full`，准备好 Chromium 后运行 `npm run test:ui -w teach-dockdesk` 验证本机程序。完整回归见[根目录说明](../README.md)。

@@ -20,4 +20,4 @@ if (!existsSync(new URL('../'+python,import.meta.url))) {
 if (uv) run('uv',['pip','install','--python',python,'-r','accelerator/requirements.txt'])
 else run(python,['-m','pip','install','-r','accelerator/requirements.txt'])
 run(python,['-I','-B','accelerator/worker.py','--status'])
-console.log('\n本机计算环境已就绪。使用 npm start 打开实训室。')
+console.log('\n本机计算环境已就绪。使用 npm start 打开工作台。')

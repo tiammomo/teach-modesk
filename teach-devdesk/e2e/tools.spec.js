@@ -18,6 +18,8 @@ test('JSON preserves exact large values, validates input, allows local export an
     if (r.method()!=='GET' && new URL(r.url()).pathname!=='/api/desk/status') traffic.push(r.url())
   })
   await page.goto('/')
+  await expect(input(page)).toHaveText('粘贴文本或打开本地文件…')
+  await btn(page,'示例').click()
   await expect(output(page)).toContainText('MO20261208108')
   await replace(page,'{"secret": 123456789123456789, "a": true}')
   await btn(page,'压缩').click()

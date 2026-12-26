@@ -4,12 +4,10 @@ import './base.css'
 import App from './App'
 import './theme.css'
 
-// Keep existing preferences and exercise progress on port 4317 after the name change.
+// Keep existing appearance preferences after the name change.
 try {
-  for (const key of ['ui', 'practice.v1']) {
-    const legacy = localStorage.getItem('DdevDesk.' + key)
-    if (legacy && !localStorage.getItem('DevDesk.' + key)) localStorage.setItem('DevDesk.' + key, legacy)
-  }
+  const legacy = localStorage.getItem('DdevDesk.ui')
+  if (legacy && !localStorage.getItem('DevDesk.ui')) localStorage.setItem('DevDesk.ui', legacy)
 } catch {
   /* Storage is optional. */
 }

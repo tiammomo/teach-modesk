@@ -198,7 +198,7 @@
       ),
       device(125, "reachable", t - 90, t),
     ];
-    const router = { last: t, source: "课堂模拟", count: 0, clients: {} };
+    const router = { last: t, source: "离线模拟", count: 0, clients: {} };
     for (const d of devices) addClient(router, d, t);
     return {
       devices,

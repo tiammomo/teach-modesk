@@ -246,7 +246,7 @@ export default deskUI.view('ToolSets', ($input, $send) => {
           </footer>
           {confirm.value === true ? (
             <p data-ui-83d2258a={''} role={'alert'} className={'caution'}>
-              {'清空全部已打开和隐藏工具的本页草稿，回到初始示例。此操作无法撤销，收藏和工具组保留。'}
+              {'清空全部已打开和隐藏工具的本页草稿，恢复初始状态。此操作无法撤销，收藏和工具组保留。'}
             </p>
           ) : null}
         </div>

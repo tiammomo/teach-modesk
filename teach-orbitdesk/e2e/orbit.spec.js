@@ -34,7 +34,6 @@ test('OrbitDesk 在本机运行两种规模，回放并核对有向相互作用'
   await expect(page.locator('.playback code')).toHaveText('0 / 48')
   await page.getByLabel('粒子数').selectOption('512')
   await page.getByRole('button',{name:'运行模拟'}).click()
-  await expect(page.locator('.finished')).toBeVisible({timeout:20000})
-  await expect(page.locator('.records tbody tr')).toHaveCount(2)
+  await expect(page.locator('.records tbody tr')).toHaveCount(2,{timeout:20000})
   await expect(page.locator('.records')).toContainText('261,632')
 })

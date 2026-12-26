@@ -2,15 +2,11 @@ import { test, expect } from '@playwright/test'
 import { readFile } from 'node:fs/promises'
 
 async function open(page) {
-  await page.addInitScript(() => {
-    window.completions = []
-    window.addEventListener('desk-complete', event => window.completions.push(event.detail))
-  })
   await page.goto('/log/')
   await expect(page.getByRole('region', {name:'日志列表'})).toBeVisible()
 }
 
-test('按订单号定位 503，沿完整链路确认重试，仅示例可完成练习', async ({page}) => {
+test('按订单号定位 503，在链路中查看重试及跨服务统计', async ({page}) => {
   await open(page)
   const query = page.getByLabel('搜索日志')
   await page.keyboard.press('Control+k')
@@ -19,18 +15,15 @@ test('按订单号定位 503，沿完整链路确认重试，仅示例可完成�
   await page.getByRole('button',{name:/^ERROR/}).click()
   await expect(page.locator('.records .record')).toHaveCount(1)
   await page.locator('.records .record').click()
-  await expect(page.locator('.inspector')).toContainText('已找到 503')
+  await expect(page.locator('.inspector')).toContainText('3 个服务 · 1 条错误')
   const timeline = page.getByRole('list',{name:'按时间排列的同链路事件'})
   await expect(timeline.locator('li')).toHaveCount(6)
-  expect(await page.evaluate(()=>window.completions)).toEqual([])
   await timeline.getByRole('button',{name:/重试投递成功/}).click()
-  await expect(page.locator('.inspector')).toContainText('已核对通知重试结果')
-  expect(await page.evaluate(()=>window.completions)).toEqual(['log'])
+  await expect(page.locator('.inspector')).toContainText('重试投递成功 · HTTP 200')
   await page.getByRole('button',{name:'仅看此链路'}).click()
   await expect(page.locator('.records .record')).toHaveCount(6)
   await expect(page.locator('.records .record').first()).toContainText('接收创建请求')
   await page.locator('.records .record').last().click()
-  expect(await page.evaluate(()=>window.completions)).toEqual(['log'])
 })
 
 test('时间、服务和级别筛选联动，撤销条件、排序和键盘翻页',async ({page})=>{
@@ -73,7 +66,7 @@ test('本机导入、遮蔽、导出全部匹配页，保留原文件，恢复�
   await page.getByRole('button',{name:/^ERROR/}).click()
   await page.locator('.records .record').first().click()
   await page.locator('.records .record').nth(1).click()
-  expect(await page.evaluate(()=>window.completions)).toEqual([])
+  await expect(page.getByRole('group',{name:'链路统计'})).toContainText('1 个服务 · 58 条错误')
   await page.getByRole('button',{name:/全部字段/}).click()
   await expect(page.locator('.inspector')).toContainText('[已隐藏]')
   await expect(page.locator('.logdesk')).not.toContainText('a-mocked-token')
@@ -95,28 +88,27 @@ test('窄屏可以展开链路，切换深色模式，无横向页面滚动',asy
   await page.setViewportSize({width:320,height:740})
   await open(page)
   await page.getByRole('button',{name:'切换主题'}).click()
-  await page.getByRole('button',{name:'订单排障'}).click()
+  await page.getByRole('button',{name:'下一条错误'}).click()
   const detail = page.getByRole('dialog',{name:'日志详情'})
   await expect(detail).toContainText('tr-order-108')
   await detail.getByRole('button',{name:/HTTP 503/}).click()
   await detail.getByRole('button',{name:/HTTP 200/}).click()
-  expect(await page.evaluate(()=>window.completions)).toEqual(['log'])
   await page.keyboard.press('Escape')
   await expect(detail).toBeHidden()
   expect(await page.locator('.logdesk,.toolbar,.layout,.stream,.bars,.controls').evaluateAll(nodes=>nodes.filter(n=>n.scrollWidth>n.clientWidth).map(n=>n.className))).toEqual([])
 })
 
-test('练习侧栏改变可用宽度后详情自动适配，导入错误不覆盖上一份数据', async ({page})=>{
+test('改变窗口宽度后详情自动适配，导入错误不覆盖上一份数据', async ({page})=>{
   await page.setViewportSize({width:1110,height:720})
   await open(page)
   await expect(page.locator('.layout > .inspector')).toBeVisible()
-  await page.getByRole('button',{name:'练习任务'}).click()
+  await page.setViewportSize({width:820,height:720})
   await expect(page.locator('.layout > .inspector')).toHaveCount(0)
   await page.locator('.records .record').first().click()
   const detail=page.getByRole('dialog',{name:'日志详情'})
   await expect(detail).toBeVisible()
   await page.getByLabel('关闭详情').click()
-  await page.getByRole('button',{name:'收起任务'}).click()
+  await page.setViewportSize({width:1110,height:720})
   await expect(page.locator('.layout > .inspector')).toBeVisible()
   await page.getByRole('button',{name:'导入日志'}).click()
   await page.getByLabel('粘贴日志').fill('WARN 单条手动日志')
@@ -128,4 +120,25 @@ test('练习侧栏改变可用宽度后详情自动适配，导入错误不覆�
   await expect(page.getByRole('alert')).toContainText('32,768')
   await page.keyboard.press('Escape')
   await expect(page.locator('.records .record')).toContainText('单条手动日志')
+})
+
+test('下一条错误遵循筛选与排序，自动切页并循环定位', async ({page})=>{
+  await open(page)
+  await page.getByRole('button',{name:'导入日志'}).click()
+  const lines = Array.from({length:112},(_,i)=>(i===4||i===109?'ERROR':'INFO')+' row-'+i)
+  await page.getByLabel('粘贴日志').fill(lines.join('\n'))
+  await page.getByRole('button',{name:'开始导入'}).click()
+  const next = page.getByRole('button',{name:'下一条错误'})
+  await next.click()
+  const chosen = page.locator('.records .chosen')
+  await expect(chosen).toContainText('ERROR')
+  const first=await chosen.textContent()
+  await next.click()
+  await expect(chosen).toContainText('ERROR')
+  await expect(page.locator('.pager')).toContainText('3 /')
+  await next.click()
+  await expect(chosen).toHaveText(first)
+  await expect(page.locator('.pager')).toContainText('1 /')
+  await page.getByRole('button',{name:/^INFO/}).click()
+  await expect(next).toBeDisabled()
 })

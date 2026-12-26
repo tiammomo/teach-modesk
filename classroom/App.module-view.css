@@ -25,3 +25,7 @@
   text-decoration: underline;
   text-underline-offset: 3px;
 }
+.storage-alert button[aria-label] {
+  flex-shrink: 0;
+  padding: 4px;
+}

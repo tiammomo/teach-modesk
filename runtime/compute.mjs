@@ -184,7 +184,7 @@ export function createCompute() {
     if (closed) return fail(503,'计算服务已停止。')
     if (!/^http:\/\/127\.0\.0\.1:\d+$/.test(origin) || req.headers.host!==new URL(origin).host ||
         req.socket.remoteAddress!=='127.0.0.1' || (req.headers.origin && req.headers.origin!==origin) ||
-        req.headers['x-desk-lab']!=='1') return fail(403,'请从本机实训室进入。')
+        req.headers['x-desk-lab']!=='1') return fail(403,'请从本机工作台进入。')
     if (req.url==='/accelerator/status') {
       if (req.method!=='GET') return fail(405,'只支持读取设备信息。')
       const refresh=req.headers['x-desk-recheck']==='1'
@@ -199,9 +199,9 @@ export function createCompute() {
       return send(res,200,{...info,mine,ready:!!info.numpy,asr:!!(process.env.DESK_ASR_PORT && process.env.DESK_ASR_MODEL),gpu,
         cpu:{...cpu,free:freemem(),total:totalmem()},at:Date.now(),active,waiting:queue.length,history})
     }
-    if (req.url!=='/accelerator/run') return fail(404,'没有这个实验接口。')
-    if (req.method!=='POST') return fail(405,'请提交实验参数。')
-    if (req.headers.origin!==origin) return fail(403,'只允许本机页面提交实验。')
+    if (req.url!=='/accelerator/run') return fail(404,'没有这个计算任务接口。')
+    if (req.method!=='POST') return fail(405,'请提交计算任务参数。')
+    if (req.headers.origin!==origin) return fail(403,'只允许本机页面提交计算任务。')
     if (req.headers['content-type']?.split(';')[0]!=='application/json') return fail(415,'需要 JSON 参数。')
     if (Number(req.headers['content-length'])>bodyLimit) return fail(413,'请求超过 8 MiB。')
     // Count in-flight uploads and environment checks before buffering up to
@@ -211,7 +211,7 @@ export function createCompute() {
         [...receiving].some(ticket=>ticket.token===token)))
       return fail(409,'任务编号已在使用，请勿重复提交。')
     if (receiving.size+queue.length+Number(!!running)>=4)
-      return fail(429,'实验队列已满，请稍后重试。')
+      return fail(429,'计算任务队列已满，请稍后重试。')
     const ticket={res,token}
     receiving.add(ticket)
     let job
@@ -281,7 +281,7 @@ export function labDevServer() {
       if(req.url==='/api/modesk/status' && req.method==='GET')
         return send(res,200,{mode:'classroom',services:[]})
       if(req.url.startsWith('/api/modesk/'))
-        return send(res,403,{error:'开发预览仅提供课堂演示。'})
+        return send(res,403,{error:'开发预览不提供本机连接。'})
       if(!['/accelerator/status','/accelerator/run'].includes(req.url)) return next()
       const origin='http://127.0.0.1:'+req.socket.localPort
       compute.handle(req,res,origin).catch(()=>send(res,500,{error:'本地计算请求中断。'}))

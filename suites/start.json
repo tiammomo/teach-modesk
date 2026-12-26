@@ -1,7 +1,7 @@
 {
   "id": "start",
-  "name": "开发基础",
-  "label": "MoDesk Start",
-  "hint": "从一条 API 请求出发，核对数据库结果，再用 Git 追踪改动。",
+  "name": "开发工具",
+  "label": "MoDesk Dev",
+  "hint": "调试接口、查询数据库、处理数据格式，查看代码改动。",
   "list": ["api", "data", "dev", "git"]
 }

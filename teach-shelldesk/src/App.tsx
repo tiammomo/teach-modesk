@@ -31,7 +31,7 @@ import SshPreferences from './ssh-preferences.tsx'
 import { useWorkspace } from './ssh-workspace.js'
 import { preferences } from './ssh-themes.js'
 import SshTerminal from './ssh-terminal.tsx'
-import { orderExample, closeSidebar, notify } from '../../packages/shared/client'
+import { managed, orderExample, closeSidebar, notify } from '../../packages/shared/client'
 import { demos } from './ssh-demo.js'
 import './ssh.css'
 
@@ -180,13 +180,7 @@ export default deskUI.view('App', ($input, $send) => {
   const snippets = deskUI.derive(() => [...custom.value, ...builtin])
   const groupNames = deskUI.derive(() => [...new Set(saved.value.map((host) => host.group))])
   const groups = deskUI.derive(() => {
-    const groups = [
-      {
-        id: 'demo',
-        name: '演示环境',
-        hosts: demos,
-      },
-    ]
+    const groups = managed ? [] : [{ id: 'demo', name: '演示环境', hosts: demos }]
     for (const name of groupNames.value) {
       groups.push({
         id: 'group-' + name,
@@ -194,7 +188,7 @@ export default deskUI.view('App', ($input, $send) => {
         hosts: saved.value.filter((host) => host.group === name),
       })
     }
-    const pinned = [...saved.value, ...demos].filter((profile) => favorites.value.has(profile.id))
+    const pinned = (managed ? saved.value : [...saved.value, ...demos]).filter((profile) => favorites.value.has(profile.id))
     for (const group of groups)
       group.hosts = group.hosts.filter((profile) => !favorites.value.has(profile.id))
     if (pinned.length)
@@ -339,7 +333,7 @@ export default deskUI.view('App', ($input, $send) => {
     return open(profile, credentials, oldId)
   }
   function edit(profile = null, replace = '') {
-  if (import.meta.env.MODE === 'classroom') return notify('课堂版使用合成数据。可从侧栏选择 web-01、api-01 或 db-01。', 'info')
+    if (import.meta.env.MODE === 'classroom') return notify('当前为示例终端。如需连接 SSH，请从完整版工作台打开本机 ShellDesk。', 'info')
     retry.value = replace
     editor.value.open(profile, !profile || isSaved(profile))
   }
@@ -379,6 +373,10 @@ export default deskUI.view('App', ($input, $send) => {
   deskUI.mountEffect(() => {
     window.addEventListener('beforeunload', warnUnload)
     window.addEventListener('storage', syncPins)
+    if (managed) {
+      if (!saved.value.length) edit()
+      return
+    }
     openHost(
       orderExample
         ? {
@@ -532,7 +530,11 @@ export default deskUI.view('App', ($input, $send) => {
                     ) : null}
                   </div>
                 ))}
-                {!groups.value.length ? <p className={'ssh-hint'}>{'未找到匹配的主机'}</p> : null}
+                {!groups.value.length && (
+                  <p className="ssh-hint">
+                    {filter.value.trim() ? '未找到匹配的主机' : '还没有保存的主机'}
+                  </p>
+                )}
                 <button
                   className={'ssh-add'}
                   onClick={($event: any) => {
@@ -680,11 +682,11 @@ export default deskUI.view('App', ($input, $send) => {
         }
         help={
           <>
-            <p>
-              {'本地演示不会连接服务器。在终端输入 '}
-              <kbd>{'help'}</kbd>
-              {' 查看模拟命令。'}
-            </p>
+            {managed ? (
+              <p>选择已保存的主机或新建连接。连接前请核对主机地址、用户名和主机指纹。</p>
+            ) : (
+              <p>本地演示不会连接服务器。在终端输入 <kbd>help</kbd> 查看模拟命令。</p>
+            )}
             <p>
               {'选中终端文本后按 '}
               <kbd>{'Ctrl ⇧ C'}</kbd>
@@ -701,7 +703,7 @@ export default deskUI.view('App', ($input, $send) => {
             </p>
             <p>
               {
-                '点击「文件」浏览当前会话的只读目录。支持预览 UTF-8 文本前 64 KiB、下载不超过 2 MiB 的普通文件。演示环境使用本地模拟数据。'
+                '点击「文件」浏览当前会话的只读目录。支持预览 UTF-8 文本前 64 KiB、下载不超过 2 MiB 的普通文件。'
               }
             </p>
             <p>
@@ -930,14 +932,11 @@ export default deskUI.view('App', ($input, $send) => {
                 <Plus size={16} />
                 {'新建 SSH 连接'}
               </button>
-              <button
-                className={'btn ghost'}
-                onClick={($event: any) => {
-                  openHost(demos[0])
-                }}
-              >
-                {'打开本地演示'}
-              </button>
+              {!managed && (
+                <button className="btn ghost" onClick={() => openHost(demos[0])}>
+                  打开本地演示
+                </button>
+              )}
             </div>
           ) : null}
         </div>

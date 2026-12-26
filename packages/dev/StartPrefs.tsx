@@ -98,7 +98,7 @@ export default deskUI.view('StartPrefs', ($input, $send) => {
           </button>
         </div>
         <p data-ui-4f3dbd7e={''}>
-          {deskUI.text(selected.value.description || '只记录页面名称。新标签页会加载内置示例。')}
+          {deskUI.text(selected.value.description || '只记录页面名称，不保存草稿或连接信息。')}
         </p>
         <div data-ui-4f3dbd7e={''} className={'entry'}>
           <a data-ui-4f3dbd7e={''} href={url.value} target={'_blank'} rel={'noopener noreferrer'}>

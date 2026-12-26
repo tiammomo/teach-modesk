@@ -5,16 +5,13 @@ import {
   ArrowRight,
   Columns2,
   History,
-  ListFilter,
-  BookOpen,
   Box,
   Blocks,
   CheckCircle2,
-  Clock3,
   Cpu,
   ChevronRight,
   Folder,
-  GraduationCap,
+  PanelsTopLeft,
   HardDrive,
   Layers,
   LayoutGrid,
@@ -28,7 +25,8 @@ import {
   Download,
   X,
 } from 'lucide-react'
-import { byId, courses } from './catalog.mjs'
+import { byId, simulators } from './catalog.mjs'
+import { rememberTools } from './progress.mjs'
 import {
   presets,
   builtins,
@@ -116,7 +114,7 @@ function Stack() {
   )
 }
 const tabs = { start: Blocks, systems: Box, compute: Cpu, all: LayoutGrid }
-type Progress = { stars: string[]; recent: string[]; done: string[]; theme: string; track: string }
+type Progress = { stars: string[]; recent: string[]; recentLocal?: string[]; theme: string }
 export interface SuiteProps {
   progress: Progress
   theme: 'light' | 'dark'
@@ -125,11 +123,19 @@ export interface SuiteProps {
   onUpdate: (progress: Progress) => void
 }
 
+function requestedSuite() {
+  const requested = new URLSearchParams(location.search).get('suite')
+  return builtins.find((s) => s.id === requested)?.id
+}
+
 function initialSelection() {
   const state = readSuites({ getItem: (key) => localStorage.getItem(key) })
-  const requested = new URLSearchParams(location.search).get('suite')
-  const current = presets.some((s) => s.id === requested) || requested === 'all' ? requested : state.current
+  const current = requestedSuite() ?? state.current
   return { current, mine: state.mine as Personal[] }
+}
+
+function canOpen(service?: LocalService) {
+  return service?.state === 'stopped' || service?.state === 'ready'
 }
 
 export default observer(function Suites({ progress, theme, onToggle, onNotice, onUpdate }: SuiteProps) {
@@ -144,7 +150,7 @@ export default observer(function Suites({ progress, theme, onToggle, onNotice, o
   const [batch, chooseBatch] = useState<LocalService[] | null>(null)
   const { status, refresh, loading, failed } = useLocalServices()
   const input = useRef<HTMLInputElement>(null)
-  const lastClassroom = useRef('start')
+  const lastWorkspace = useRef('start')
   const { mine, current } = selection
   const groups: Suite[] = [...builtins, ...mine]
   const group = groups.find((c) => c.id === current) || presets[0]
@@ -160,21 +166,26 @@ export default observer(function Suites({ progress, theme, onToggle, onNotice, o
       ? progress.stars.filter((id) => selectionList.includes(id))
       : filter === 'recent'
         ? progress.recent.filter((id) => selectionList.includes(id))
-        : filter === 'todo'
-          ? selectionList.filter((id) => !progress.done.includes(id))
-          : filter === 'ready'
-            ? status?.services
-                .filter((s) => s.state === 'ready' && selectionList.includes(s.id))
-                .map((s) => s.id) || []
-            : selectionList
+        : filter === 'ready'
+          ? status?.services
+              .filter((s) => s.state === 'ready' && selectionList.includes(s.id))
+              .map((s) => s.id) || []
+          : selectionList
   const services = new Map<string, LocalService>(status?.services.map((s) => [s.id, s]))
-  const minutes = selectionList.reduce((s, id) => s + byId[id].minutes, 0)
-  const completed = selectionList.filter((id) => progress.done.includes(id)).length
+  const readyCount = running.filter((s) => selectionList.includes(s.id)).length
+  function launch(id: string) {
+    const service = services.get(id)
+    if (service && simulators.has(id)) {
+      if (canOpen(service)) ask({ action: 'open', service })
+    } else if (!loading || !simulators.has(id)) location.assign('/' + id + '/')
+  }
   useEffect(() => {
-    if (!compute) lastClassroom.current = current
+    if (!compute) lastWorkspace.current = current
   }, [compute, current])
   useEffect(() => {
     document.title = 'MoDesk · 墨圆工作台'
+    // Remember deep-linked groups just like an explicit selection in the sidebar.
+    if (requestedSuite()) persist(selection)
     function focus(e: KeyboardEvent) {
       if (
         !document.querySelector('dialog[open]') &&
@@ -212,7 +223,7 @@ export default observer(function Suites({ progress, theme, onToggle, onNotice, o
     }
   }, [status])
   useEffect(() => {
-    if (!developing || request || batch || loading) return
+    if ((!developing && !running.length) || request || batch || loading) return
     const check = () => {
       if (!document.hidden) void refresh()
     }
@@ -222,16 +233,19 @@ export default observer(function Suites({ progress, theme, onToggle, onNotice, o
       clearTimeout(timer)
       document.removeEventListener('visibilitychange', check)
     }
-  }, [developing, request, batch, loading, refresh])
-  function change(id: string, items = mine) {
-    const next = { current: id, mine: items }
-    save(next)
+  }, [developing, running.length, request, batch, loading, refresh])
+  function persist(next: typeof selection) {
     try {
       localStorage.setItem(suiteStorageKey, JSON.stringify(next))
       limited(false)
     } catch {
       limited(true)
     }
+  }
+  function change(id: string, items = mine) {
+    const next = { current: id, mine: items }
+    save(next)
+    persist(next)
     switchLocal(false)
     search('')
     setFilter('')
@@ -289,11 +303,11 @@ export default observer(function Suites({ progress, theme, onToggle, onNotice, o
           <button
             aria-pressed={!developing && !compute}
             onClick={() =>
-              change(groups.some((s) => s.id === lastClassroom.current) ? lastClassroom.current : 'start')
+              change(groups.some((s) => s.id === lastWorkspace.current) ? lastWorkspace.current : 'start')
             }
           >
-            <GraduationCap size={17} />
-            课堂演示
+            <PanelsTopLeft size={17} />
+            工作台
           </button>
           {status && (
             <button aria-pressed={developing} onClick={connect}>
@@ -303,7 +317,7 @@ export default observer(function Suites({ progress, theme, onToggle, onNotice, o
           )}
           <button aria-pressed={!developing && compute} onClick={() => change('compute')}>
             <Cpu size={16} />
-            计算实验
+            智能计算
           </button>
         </nav>
         <div className="md-search">
@@ -314,7 +328,7 @@ export default observer(function Suites({ progress, theme, onToggle, onNotice, o
             onKeyDown={(e) => {
               if (e.key === 'Escape') search('')
               if (e.key === 'Enter' && q && visible.length && !developing && !e.nativeEvent.isComposing)
-                location.assign('/' + visible[0] + '/')
+                launch(visible[0])
             }}
             aria-label="搜索工具"
             placeholder={developing ? '搜索本机服务' : '搜索全部工具'}
@@ -351,15 +365,38 @@ export default observer(function Suites({ progress, theme, onToggle, onNotice, o
             <Plus size={16} />
             新建或导入组合
           </button>
-          <a className="md-record" href="/courses/">
-            <BookOpen size={17} />
-            课程与进度
-            <ChevronRight size={16} />
-            <strong>
-              已完成 {progress.done.length} / {courses.length} 项练习
-            </strong>
-            <progress max={courses.length} value={progress.done.length} aria-label="全部练习进度" />
-          </a>
+          {progress.recent.length > 0 && (
+            <div className="md-quick">
+              <h2>最近打开</h2>
+              <nav aria-label="最近打开">
+                {progress.recent.slice(0, 4).map((id) => {
+                  const t = byId[id]
+                  const service = services.get(id)
+                  const managed = progress.recentLocal?.includes(id)
+                  const sample = !managed && simulators.has(id)
+                  return (
+                    <button
+                      key={id}
+                      aria-label={'再次打开 ' + t.name + (sample ? ' 示例环境' : '')}
+                      disabled={managed && !canOpen(service)}
+                      onClick={() => {
+                        if (!managed) location.assign('/' + id + '/')
+                        else if (canOpen(service)) ask({ action: 'open', service })
+                      }}
+                    >
+                      <Symbol name={t.icon} size={16} />
+                      <span>{t.name}</span>
+                      {managed || sample ? (
+                        <small>{managed ? '本机' : '示例环境'}</small>
+                      ) : (
+                        <ArrowRight size={14} />
+                      )}
+                    </button>
+                  )
+                })}
+              </nav>
+            </div>
+          )}
         </aside>
         <main>
           <div className="md-path">
@@ -392,7 +429,7 @@ export default observer(function Suites({ progress, theme, onToggle, onNotice, o
           )}
           {failed && (
             <p className="md-status" role="status">
-              无法读取运行方式，当前仅显示课堂工具。
+              本机服务暂时不可用，可使用离线工具和示例环境。
               <button onClick={refresh} disabled={loading}>
                 重新检查
               </button>
@@ -407,27 +444,18 @@ export default observer(function Suites({ progress, theme, onToggle, onNotice, o
                 <p>
                   {developing
                     ? '独立工具可访问真实数据。手动确认后启动本机服务，使用结束可单独停止。'
-                    : group.hint || '按课程需要组合工具，随时可以更改。'}
+                    : group.hint || '按工作流程组合工具，随时可以调整。'}
                 </p>
                 <div className="md-note">
                   <Layers size={15} />
                   {selectionList.length} 个工具
-                  {developing ? (
+                  {status && selectionList.some((id) => services.has(id)) ? (
                     <>
                       <i />
                       <CheckCircle2 size={15} />
-                      {running.length} 个运行中
+                      {readyCount ? readyCount + ' 个服务运行中' : '服务按需启动'}
                     </>
-                  ) : (
-                    <>
-                      <i />
-                      <Clock3 size={15} />
-                      练习约 {minutes} 分钟
-                      <i />
-                      <CheckCircle2 size={15} />
-                      完成 {completed}/{selectionList.length}
-                    </>
-                  )}
+                  ) : null}
                 </div>
               </div>
             </section>
@@ -441,13 +469,7 @@ export default observer(function Suites({ progress, theme, onToggle, onNotice, o
                 <RefreshCw size={15} />
                 刷新状态
               </button>
-            ) : (
-              <a className="md-courses" href="/courses/">
-                <BookOpen size={16} />
-                课程与进度
-                <ArrowRight size={15} />
-              </a>
-            )}
+            ) : null}
           </section>
           <div className="md-options">
             <div role="group" aria-label="筛选工作台">
@@ -460,17 +482,10 @@ export default observer(function Suites({ progress, theme, onToggle, onNotice, o
                     ['', '全部'],
                     ['stars', '已收藏'],
                     ['recent', '最近使用'],
-                    ['todo', '待练习'],
                   ]
               ).map(([key, title]) => (
                 <button key={key} aria-pressed={filter === key} onClick={() => setFilter(key)}>
-                  {key === 'stars' ? (
-                    <Star size={14} />
-                  ) : key === 'recent' ? (
-                    <History size={14} />
-                  ) : key === 'todo' ? (
-                    <ListFilter size={14} />
-                  ) : null}
+                  {key === 'stars' ? <Star size={14} /> : key === 'recent' ? <History size={14} /> : null}
                   {title}
                 </button>
               ))}
@@ -492,9 +507,9 @@ export default observer(function Suites({ progress, theme, onToggle, onNotice, o
               const t = byId[id]
               const service = services.get(id)
               const starred = progress.stars.includes(id)
-              const completed = progress.done.includes(id)
+              const managed = service && simulators.has(id)
               const lab = presets[2].list.includes(id)
-              const title = developing && id === 'shell' ? 'SSH 终端' : t.title
+              const title = (developing || managed) && id === 'shell' ? 'SSH 终端' : t.title
               return (
                 <article key={id} aria-label={t.name}>
                   <div className="md-top">
@@ -507,7 +522,7 @@ export default observer(function Suites({ progress, theme, onToggle, onNotice, o
                     </div>
                     <span className="md-tag">{developing ? '本机 ' + service.port : t.tag}</span>
                     {!developing && (
-                      <Hint text={starred ? '取消收藏' : '收藏至课程页'}>
+                      <Hint text={starred ? '取消收藏' : '收藏工具'}>
                         <button
                           className="md-star md-square"
                           aria-label={(starred ? '取消收藏 ' : '收藏 ') + t.name}
@@ -524,20 +539,50 @@ export default observer(function Suites({ progress, theme, onToggle, onNotice, o
                     <ServiceControls service={service} request={(action) => ask({ action, service })} />
                   ) : (
                     <div className="md-foot">
-                      <Hint text={t.goal}>
-                        <a
-                          href={'/' + id + '/?lesson=1'}
-                          className="md-lesson"
-                          aria-label={'打开 ' + t.name + ' 练习'}
-                        >
-                          {completed && <CheckCircle2 size={15} />} {completed ? '已完成' : '练习'} ·{' '}
-                          {t.minutes} 分钟
-                        </a>
-                      </Hint>
-                      <a href={'/' + id + '/'} className="md-open" aria-label={'打开 ' + t.name}>
-                        {lab ? '进入实验' : '打开工具'}
-                        <ArrowRight size={15} />
-                      </a>
+                      {managed ? (
+                        <>
+                          <a
+                            href={'/' + id + '/'}
+                            className="md-sample"
+                            aria-label={'查看 ' + t.name + ' 示例环境'}
+                          >
+                            示例环境
+                          </a>
+                          <button
+                            className="md-open"
+                            aria-label={'打开本机 ' + t.name}
+                            disabled={!canOpen(service)}
+                            onClick={() => launch(id)}
+                          >
+                            {service.state === 'ready'
+                              ? '进入工具'
+                              : service.state === 'starting'
+                                ? '启动中'
+                                : service.state === 'unavailable'
+                                  ? '暂不可用'
+                                  : '启动并打开'}
+                            <ArrowRight size={15} />
+                          </button>
+                        </>
+                      ) : simulators.has(id) && loading ? (
+                        <span className="md-sub">正在检查本机服务…</span>
+                      ) : (
+                        <>
+                          <span className="md-sub">
+                            {simulators.has(id)
+                              ? '示例环境'
+                              : lab
+                                ? '本机计算'
+                                : ['cache', 'queue'].includes(id)
+                                  ? '本地模拟'
+                                  : '浏览器本地'}
+                          </span>
+                          <a href={'/' + id + '/'} className="md-open" aria-label={'打开 ' + t.name}>
+                            {simulators.has(id) ? '打开示例' : '打开工具'}
+                            <ArrowRight size={15} />
+                          </a>
+                        </>
+                      )}
                     </div>
                   )}
                 </article>
@@ -582,7 +627,13 @@ export default observer(function Suites({ progress, theme, onToggle, onNotice, o
         <StopSelection services={batch} status={status} close={() => chooseBatch(null)} finish={finish} />
       )}
       {request && status && (
-        <ServiceDialog {...request} status={status} close={() => ask(null)} finish={finish} />
+        <ServiceDialog
+          {...request}
+          opened={() => onUpdate(rememberTools(progress, [request.service.id], true))}
+          status={status}
+          close={() => ask(null)}
+          finish={finish}
+        />
       )}
     </div>
   )

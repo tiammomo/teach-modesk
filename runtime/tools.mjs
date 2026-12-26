@@ -17,17 +17,17 @@ export function classroomTool(id) {
       if (!URL.canParse(ctx.body.url)) blocked('请检查请求地址。')
       const url = new URL(ctx.body.url)
       if (url.origin !== ctx.origin || !url.pathname.startsWith('/demo/')) {
-        blocked('课堂版仅允许内置示例。请切回「本地示例」并使用 {{baseUrl}}/v1/orders。')
+        blocked('示例环境只允许访问内置接口。发送外部请求请在完整版工作台打开本机 ApiDesk。')
       }
       return api.handle(ctx)
     }
   }
   if (id === 'data') return {
     handle(ctx) {
-      if (ctx.path === '/api/connect' && ctx.body.engine !== 'demo') blocked('课堂版仅连接内存示例库。')
+      if (ctx.path === '/api/connect' && ctx.body.engine !== 'demo') blocked('示例环境只连接内存数据库。')
       return data.handle(ctx)
     },
     dispose:data.dispose
   }
-  return {handle(){ blocked('课堂版仅开放内置演示。') }}
+  return {handle(){ blocked('请从完整版工作台启动本机服务。') }}
 }

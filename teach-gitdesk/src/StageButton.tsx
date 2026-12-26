@@ -108,7 +108,7 @@ export default deskUI.view('StageButton', ($input, $send) => {
           {deskUI.text(action.value)}
         </h2>
         <p data-ui-6e9119e4={''}>
-          {deskUI.text($input.repo || 'order-service 教学示例')}
+          {deskUI.text($input.repo || 'order-service 示例')}
           {' · '}
           {deskUI.text($input.branch)}
         </p>
@@ -136,7 +136,7 @@ export default deskUI.view('StageButton', ($input, $send) => {
             {$input.repo ? (
               <p data-ui-6e9119e4={''}>{'仅更新此文件的暂存状态，保留工作区内容。确认有效期为 90 秒。'}</p>
             ) : (
-              <p data-ui-6e9119e4={''}>{'只更改此页教学数据，刷新页面即可恢复。'}</p>
+              <p data-ui-6e9119e4={''}>{'只更改此页示例数据，刷新页面即可恢复。'}</p>
             )}
             {plan.value.group === 'untracked' && $input.repo ? (
               <React.Fragment>

@@ -9,7 +9,7 @@ const encoder = new TextEncoder()
 export const bytes = text => encoder.encode(text).byteLength
 
 export function createLab() {
-  const state = { keys: new Map(), now: 0, completed: false }
+  const state = { keys: new Map(), now: 0 }
   const examples = [
     [orderKey, 'hash', [
       ['order_no', 'MO20261208108'], ['customer', '林知夏'], ['city', '杭州'],
@@ -29,7 +29,7 @@ export function createLab() {
   ]
   for (const [key, type, value, ttl] of examples) {
     writeValue(state, key, type, value)
-    if (ttl) expire(state, key, ttl, false)
+    if (ttl) expire(state, key, ttl)
   }
   return state
 }
@@ -73,8 +73,8 @@ export function writeValue(state, key, type, value, { createOnly = false, overwr
   const size = bytes(JSON.stringify(value))
   requireCondition(size <= 65536, '单个值的序列化大小不能超过 64 KiB。')
   const timing = previous && !overwrite
-    ? { expiresAt:previous.expiresAt, lifetime:previous.lifetime, practice:previous.practice }
-    : { expiresAt:null, lifetime:null, practice:false }
+    ? { expiresAt:previous.expiresAt, lifetime:previous.lifetime }
+    : { expiresAt:null, lifetime:null }
   state.keys.set(key, { type, value, size, ...timing })
 }
 
@@ -90,13 +90,12 @@ function positiveTTL(value) {
   return seconds
 }
 
-export function expire(state, key, duration, practice = true) {
+export function expire(state, key, duration) {
   const seconds = positiveTTL(duration)
   const entry = state.keys.get(key)
   if (!entry) return 0
   entry.expiresAt = state.now + seconds
   entry.lifetime = seconds
-  entry.practice = practice
   return 1
 }
 
@@ -105,7 +104,6 @@ export function persist(state, key) {
   if (!entry || entry.expiresAt === null) return 0
   entry.expiresAt = null
   entry.lifetime = null
-  entry.practice = false
   return 1
 }
 
@@ -116,7 +114,6 @@ export function advance(state, step) {
   for (const [key, entry] of state.keys) {
     if (entry.expiresAt === null || entry.expiresAt > state.now) continue
     expired.push(key)
-    if (entry.practice) state.completed = true
     state.keys.delete(key)
   }
   return expired

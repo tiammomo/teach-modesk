@@ -14,7 +14,7 @@ import {
 import { byId } from './catalog.mjs'
 import { arrange, backgroundTabs, benchLink, readBench, switchTab } from './bench.mjs'
 import type { SuiteProps } from './Suites'
-import { ids } from './progress.mjs'
+import { rememberTools } from './progress.mjs'
 import Symbol from './Symbol'
 import BenchPicker from './BenchPicker'
 import './suites.css'
@@ -153,8 +153,12 @@ export default observer(function Bench({ progress, theme, onToggle, onUpdate }: 
   useEffect(() => {
     document.title = '并排联查 · MoDesk'
     if (layout) {
-      const recent = ids([layout.active, ...layout.mounted, ...progress.recent])
-      if (recent.join() !== progress.recent.join()) onUpdate({ ...progress, recent })
+      const next = rememberTools(progress, [layout.active, ...layout.mounted])
+      if (
+        next.recent.join() !== progress.recent.join() ||
+        next.recentLocal?.join() !== progress.recentLocal?.join()
+      )
+        onUpdate(next)
     }
   }, [layout?.active, layout?.mounted])
   if (!layout)

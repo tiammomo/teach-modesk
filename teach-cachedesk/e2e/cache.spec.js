@@ -5,22 +5,20 @@ const button=(page,name)=>page.getByRole('button',{name,exact:true})
 const click=(page,name)=>button(page,name).click()
 
 async function open(page) {
-  await page.addInitScript(()=>{
-    window.completions=[]
-    window.addEventListener('desk-complete',e=>window.completions.push(e.detail))
-  })
   await page.goto('/cache/')
   await expect(page.locator('.cache h2').filter({hasText:key})).toBeVisible()
   await expect(page.locator('.cache table')).toContainText('599')
 }
 
-test('设置 TTL 后按时间到期，课内完成事件只触发一次，重置可还原示例',async({page})=>{
+test('设置 TTL 后按时间到期，即将过期列表自动更新，重置可还原示例',async({page})=>{
   await open(page)
   await click(page,'+60 秒')
-  expect(await page.evaluate(()=>window.completions)).toEqual([])
+  const expiry = page.getByRole('region',{name:'即将过期'})
+  await expect(expiry.locator('button').first()).toContainText('flash:inventory')
   await click(page,'设置过期时间')
   await expect(page.getByLabel('秒数')).toHaveValue('10')
   await click(page,'应用过期时间')
+  await expect(expiry.locator('button').first()).toContainText(key)
   await click(page,'+1 秒')
   await expect(page.locator('.cache .life')).toContainText('9 秒')
   await click(page,'推进虚拟时钟')
@@ -29,7 +27,9 @@ test('设置 TTL 后按时间到期，课内完成事件只触发一次，重置
   await expect(page.locator('.cache .empty')).toContainText('键已过期')
   await expect(page.locator('.cache .empty')).toContainText('-2')
   await click(page,'+10 秒')
-  expect(await page.evaluate(()=>window.completions)).toEqual(['cache'])
+  await expect(expiry).not.toContainText(key)
+  await expiry.locator('button').first().click()
+  await expect(page.getByRole('heading',{name:'flash:inventory'})).toBeVisible()
   await click(page,'重置示例')
   await click(page,'确认重置')
   await expect(page.locator('.cache .dial')).toContainText('00:00:00')
@@ -88,7 +88,7 @@ test('命令行不自动执行示例，支持错误提示、清空和历史回�
   await input.press('ArrowDown')
   await expect(input).toHaveValue('draft')
   await click(page,'+10 秒')
-  expect(await page.evaluate(()=>window.completions)).toEqual(['cache'])
+  await expect(page.locator('.cache .empty')).toContainText('键已过期')
   await click(page,'清空命令历史')
   await expect(output).not.toContainText('WRONGTYPE')
   await click(page,'命令速查')
@@ -120,15 +120,14 @@ test('手机键空间可新建集合并用命令修改，窄屏和深色主题�
   }
 })
 
-test('平板展开练习任务时按工作区实际宽度收起键空间',async({page})=>{
-  await page.setViewportSize({width:900,height:760})
-  await page.goto('/cache/?lesson=1')
+test('平板根据可用宽度收起键空间，恢复宽屏保留过期状态',async({page})=>{
+  await page.setViewportSize({width:740,height:760})
+  await page.goto('/cache/')
   await expect(button(page,'打开键空间')).toBeVisible()
   await click(page,'设置过期时间')
   await click(page,'应用过期时间')
   await click(page,'+10 秒')
-  await expect(page.getByText('练习已完成',{exact:true}).first()).toBeVisible()
-  await click(page,'关闭练习任务')
+  await page.setViewportSize({width:1100,height:760})
   await expect(page.locator('.cache .desktop')).toBeVisible()
   await expect(page.locator('.cache .empty')).toContainText('键已过期')
 })

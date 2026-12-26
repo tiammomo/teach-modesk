@@ -29,7 +29,7 @@ function scrub(value, depth = 0) {
 const zone = 8 * 3600000
 const iso = /^(\d{4}-\d\d-\d\d)[T ](\d\d:\d\d:\d\d)(?:[.,](\d{1,9}))?(Z|[+-]\d\d:?\d\d)?$/i
 
-// Naive date-times use the same UTC+8 clock as the classroom order exercise.
+// Naive date-times use the same UTC+8 clock as the example order trace.
 export function timestamp(input) {
   const value = String(input ?? '').trim()
   if (/^\d{10}(\.\d{1,6})?$/.test(value)) return Math.round(Number(value) * 1000)

@@ -91,7 +91,7 @@ export function matchRows(rows, indices, filter, sort) {
 export const presets = {orders:'订单', products:'商品', events:'接口日志'}
 
 // Keep the default workbook aligned with the same five orders in ApiDesk.
-const lessonOrders = [
+const sampleOrders = [
   ['杭州',599,'completed','微信小程序'],
   ['上海',1299,'shipping','天猫'],
   ['南京',247.9,'completed','京东'],
@@ -99,7 +99,7 @@ const lessonOrders = [
   ['成都',128.8,'completed','天猫']
 ]
 
-// Deterministic teaching data. A stable seed lets an entire class repeat the same exercise.
+// Keep generated fixtures reproducible when the same seed is used.
 export function sampleTable(kind, count, seed) {
   if (!Object.hasOwn(presets,kind) || !Number.isInteger(count) || count < 1 || count > 1000 ||
       !Number.isInteger(seed) || seed < 1 || seed > 999999) throw new Error('请输入 1–1000 条记录，种子为 1–999999 的整数。')
@@ -117,8 +117,8 @@ export function sampleTable(kind, count, seed) {
   const products = [['机械键盘','外设'],['无线鼠标','外设'],['桌面支架','办公'],['数据线','配件'],['显示屏','显示设备']]
   const rows = Array.from({length:count},(_,i)=>{
     const order = 'MO20261208' + String(108 + i)
-    if (kind === 'orders' && seed === 108 && i < lessonOrders.length) {
-      return [order,...lessonOrders[i],new Date(Date.UTC(2026,11,8,7,30,0) + i * 7000).toISOString()]
+    if (kind === 'orders' && seed === 108 && i < sampleOrders.length) {
+      return [order,...sampleOrders[i],new Date(Date.UTC(2026,11,8,7,30,0) + i * 7000).toISOString()]
     }
     if (kind === 'orders') return [order,pick(['杭州','上海','北京','成都','南京']), (1000+num(149001))/100,
       pick(['completed','shipping','pending','refunded']),pick(['微信小程序','天猫','京东']),time(i)]

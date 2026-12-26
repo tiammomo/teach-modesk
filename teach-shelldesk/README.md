@@ -1,12 +1,20 @@
 # ShellDesk · 多会话 SSH 终端
 
-> ShellDesk 已合入 [MoDesk](../README.md)，在「系统工程」组合中打开。在演示终端练习读取日志和查找 404。命令由模拟器解释，课堂不建立真实 SSH 会话。
->
-> [统一安装与启动](../README.md) · [架构与运行方式](../docs/architecture.md) · [本机服务](docs/go.md)
+用分屏 SSH 终端管理多台主机，通过只读 SFTP 查看文件、跟随日志并导出排查记录。
 
-使用 xterm.js 和 SSH 交互式终端管理直连会话。首次打开是带有命令解释器的本地演示，输入不会交给系统或远程主机。
+[安装与启动](../README.md) · [操作指南](docs/guide.md) · [工作区与快捷键](docs/web.md) · [本机服务](docs/go.md) · [深色模式](docs/dark.png) · [窄屏预览](docs/mobile.png)
 
-[操作指南与练习](docs/guide.md) · [工作区与快捷键](docs/web.md) · [深色模式](docs/dark.png) · [窄屏预览](docs/mobile.png)
+## 从 MoDesk 打开
+
+在完整版 MoDesk「工作台」的「系统工程」中找到 ShellDesk，点击「启动并打开」，再点击「确认打开」。首次打开进入「新建连接」。已有保存的主机时直接显示列表，选择主机后再输入凭据。输入有权访问的主机、端口和用户名，选择认证方式。首次连接前通过可信渠道核对完整 SHA256 主机指纹。
+
+[查看首次打开的页面](docs/start.png)
+
+源码部署时，在仓库根目录运行 `npm run setup:full`，再执行 `npm run start:full`。使用便携包时按[安装说明](../README.md)启动。
+
+## 工作区预览
+
+以下截图使用示例数据。可在首页工具卡片选择「示例环境」。示例环境在浏览器中模拟终端和文件，不连接 SSH 主机，也不执行本机命令。
 
 ![ShellDesk 桌面工作区](docs/workspace.png)
 
@@ -18,13 +26,6 @@
 
 点击会话中的「文件」，在本地演示中打开 `logs/access.log`。连接真实主机时，文件浏览器沿用已验证的 SSH 会话，支持目录筛选与排序、UTF-8 预览和下载。最多检查 500 项，预览前 64 KiB，普通文件下载上限 2 MiB。
 
-## 从 MoDesk 打开
-
-- **课堂演示** 在仓库根目录首次运行 `npm run setup`，然后运行 `npm start`。从首页选择「系统工程」中的 ShellDesk，也可以到 `/courses/` 选择练习。
-- **开发连接** 源码部署首次运行 `npm run setup:full`，再运行 `npm run start:full`。在首页选择「开发连接」，确认启动 ShellDesk 后在新标签页访问本机端口 `4313`。打开后仍是演示终端。新建 SSH 连接并核对主机指纹后才会进入远端会话。
-
-使用已构建的便携包时，按[根目录说明](../README.md)启动即可。课堂和开发连接分别保存浏览器数据。
-
 ## 常用操作
 
 - 在标签栏右侧选择左右或上下分屏。高亮窗格接收输入，拖动分隔线调整大小。
@@ -32,7 +33,6 @@
 - 按分组保存主机信息，使用密码或私钥连接，首次访问前核对 SHA256 主机指纹。
 - 在多个会话间切换，调整字号，按大小写或全字搜索滚动输出，全屏显示，断开后重新连接。
 - 添加单行快捷命令，点击插入终端，核对后按回车执行。
-- 在 `web-01` 选择「日志练习」，从进入目录到读懂访问日志，找出返回 404 的请求。也可输入 `help` 自由探索。
 
 按 **Ctrl / ⌘ + Shift + P** 搜索操作和标签，用图钉固定常用操作。点击侧栏「对比」核对两份文本或 JSON。支持跟随系统、浅色和深色外观。拖动侧栏右边缘调整宽度，双击还原。顶部「界面设置」提供强调色、基础字号和侧栏间距。使用 F1 查看快捷键，终端输入区会优先接收按键。
 
@@ -42,8 +42,8 @@
 
 仅在可信的单用户设备上运行。服务限定监听 `127.0.0.1`，校验 Host、Origin、会话 Cookie 和页面令牌。不要对外转发服务。其他本机进程也能访问回环地址。真实数据、凭据和导出文件请保留在仓库之外。
 
-## 开发与验收
+## 开发与测试
 
-[页面逻辑](src/App.tsx)复用[工作区与快捷操作](../packages/core/Shell.tsx)和[连接状态面板](../packages/shared/ServiceStatus.tsx)。[课堂服务清单](../runtime/tools.mjs)限定演示能力。[本机入口](main.go)加载 [Go 服务](../internal/shell/service.go)。
+[页面逻辑](src/App.tsx)复用[工作区与快捷操作](../packages/core/Shell.tsx)和[连接状态面板](../packages/shared/ServiceStatus.tsx)。[示例服务清单](../runtime/tools.mjs)限定演示能力。[本机入口](main.go)加载 [Go 服务](../internal/shell/service.go)。
 
 以下命令均在 MoDesk 根目录执行。完成依赖安装后，使用 `npm test -w teach-shelldesk` 检查模块逻辑。修改网页或 Go 服务后先运行 `npm run build:full`，准备好 Chromium 后运行 `npm run test:ui -w teach-shelldesk` 验证本机程序。完整回归见[根目录说明](../README.md)。

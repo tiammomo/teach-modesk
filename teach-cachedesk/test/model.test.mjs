@@ -10,7 +10,7 @@ function lab() {
   return {state,run:line=>execute(state,line).data}
 }
 
-test('每个实验独立，示例 TTL 到期不提前完成任务', () => {
+test('缓存实例独立，虚拟时间只影响当前键空间', () => {
   const {state,run} = lab()
   assert.equal(run('DBSIZE'),12)
   assert.equal(run('TYPE '+orderKey),'hash')
@@ -20,12 +20,12 @@ test('每个实验独立，示例 TTL 到期不提前完成任务', () => {
   assert.deepEqual(advance(state,60),['notice:home'])
   assert.equal(run('TTL notice:home'),-2)
   assert.equal(run('TTL flash:inventory'),60)
-  assert.equal(state.completed,false)
+  assert.equal(run('DBSIZE'),11)
   assert.equal(clockLabel(state.now),'00:01:00')
   assert.equal(lab().run('TTL notice:home'),60)
 })
 
-test('到期边界、修改保留时效、移除时效与推进后的实验完成判定', () => {
+test('到期边界、修改保留时效、移除时效与推进后的自动淘汰', () => {
   const {state,run} = lab()
   assert.equal(expire(state,orderKey,10),1)
   assert.equal(run('HSET '+orderKey+' amount 88'),0)
@@ -33,12 +33,12 @@ test('到期边界、修改保留时效、移除时效与推进后的实验完�
   assert.equal(remaining(state,orderKey),1)
   assert.equal(persist(state,orderKey),1)
   advance(state,10)
-  assert.equal(state.completed,false)
+  assert.equal(run('TTL '+orderKey),-1)
   assert.equal(run('HGET '+orderKey+' amount'),'88')
   assert.equal(run('expire '+orderKey+' 1'),1)
   assert.deepEqual(advance(state,1),[orderKey])
   assert.equal(run('HGET '+orderKey+' amount'),null)
-  assert.equal(state.completed,true)
+  assert.equal(run('TTL '+orderKey),-2)
 })
 
 test('SET 覆盖类型并移除截止时间，非法 EX 不改变原记录', () => {
@@ -57,7 +57,7 @@ test('SET 覆盖类型并移除截止时间，非法 EX 不改变原记录', () 
   assert.equal(run('EXPIRE missing 4'),0)
   assert.equal(run('DEL '+orderKey+' '+orderKey),1)
   advance(state,50)
-  assert.equal(state.completed,false)
+  assert.equal(run('GET x'),null)
 })
 
 test('计数器支持 64 位边界与过期时间', () => {

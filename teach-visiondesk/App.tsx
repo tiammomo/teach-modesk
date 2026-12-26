@@ -36,7 +36,6 @@ export default deskUI.view('App', ($input, $send) => {
   const item = deskUI.derive(() => items.value[selected.value])
   const temporary = makeCanvas(1, 1)
   let filter,
-    completed = false,
     stopped = false
   const tick = () => new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)))
   function revoke() {
@@ -70,7 +69,6 @@ export default deskUI.view('App', ($input, $send) => {
       {
         name: '相机示例.png',
         photo,
-        demo: true,
       },
     ])
     render()
@@ -194,21 +192,6 @@ export default deskUI.view('App', ($input, $send) => {
       busy.value = false
     }
   }
-  function checkSplit() {
-    if (
-      !completed &&
-      !dirty.value &&
-      !busy.value &&
-      item.value?.demo &&
-      params.remove &&
-      analysis.value?.coverage > 0.2 &&
-      analysis.value.coverage < 0.85 &&
-      split.value <= 30
-    ) {
-      completed = true
-      lab.finish()
-    }
-  }
   function sample(event) {
     if (!picking.value || busy.value) return
     const { left, top, width, height } = event.currentTarget.getBoundingClientRect()
@@ -283,7 +266,7 @@ export default deskUI.view('App', ($input, $send) => {
         data-ui-832ec5db={''}
         lab={lab}
         title={'图像处理'}
-        subtitle={'逐像素对比保边降噪和色键分离的效果。图片仅在此浏览器中处理。'}
+        subtitle={'批量降噪、去除底色或放大图片，导出 PNG。图片仅在当前浏览器中处理。'}
         browser={true}
       >
         <div data-ui-832ec5db={''} className={'lab-grid'}>
@@ -425,7 +408,7 @@ export default deskUI.view('App', ($input, $send) => {
                     {'2× 高质量插值'}
                   </option>
                   <option data-ui-832ec5db={''} value={'learn'}>
-                    {'2× 单图学习超分辨率'}
+                    {'2× 单图自适应超分辨率'}
                   </option>
                 </select>
               </label>
@@ -561,7 +544,6 @@ export default deskUI.view('App', ($input, $send) => {
                       className={'wipe'}
                       onChange={($event: any) => {
                         split.value = deskUI.numberInput($event.target.value)
-                        deskUI.invoke(checkSplit, $event)
                       }}
                     />
                   </React.Fragment>
@@ -588,7 +570,6 @@ export default deskUI.view('App', ($input, $send) => {
                       className={'lab-button'}
                       onClick={($event: any) => {
                         split.value = value
-                        checkSplit()
                       }}
                     >
                       {deskUI.text(text)}

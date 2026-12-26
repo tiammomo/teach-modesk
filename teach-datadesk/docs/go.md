@@ -9,9 +9,9 @@ npm run setup:full
 npm run start:full
 ```
 
-在首页进入「开发连接」，选择 DataDesk 并确认启动。修改代码后先退出服务，再执行 `npm run build:full` 和 `npm run start:full`。Vite 输出的 `dist-full` 由 [Go 入口](../main.go)嵌入程序。
+在完整版 MoDesk「工作台」的「开发工具」中找到 DataDesk，点击「启动并打开」，再点击「确认打开」。修改代码后先退出服务，再执行 `npm run build:full` 和 `npm run start:full`。Vite 输出的 `dist-full` 由 [Go 入口](../main.go)嵌入程序。
 
-若需单独运行，请先在首页停止该工具，避免端口冲突。可直接运行 `./bin/teach-datadesk`（Windows 文件名带 `.exe`），默认访问 `http://127.0.0.1:4312`。也可传入 `-port 0` 自动分配空闲端口，按终端输出的地址打开网页。关闭服务后会话失效。
+若需单独运行，请先在工作台停止该工具，避免端口冲突。可直接运行 `./bin/teach-datadesk`（Windows 文件名带 `.exe`），默认访问 `http://127.0.0.1:4312`。也可传入 `-port 0` 自动分配空闲端口，按终端输出的地址打开网页。关闭服务后会话失效。
 
 ## 查询生命周期
 

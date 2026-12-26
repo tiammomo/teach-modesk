@@ -156,7 +156,7 @@ export const Topology = observer(function Topology({ desk }: Props) {
       x: 22,
       y: center,
       w: 169,
-      title: data.access?.site || (desk.demo ? '课堂实验室' : '网络出口'),
+      title: data.access?.site || (desk.demo ? '示例网络' : '网络出口'),
       detail: data.network.gateway || '无活动网关',
       icon: 'server',
       style: 'gateway',

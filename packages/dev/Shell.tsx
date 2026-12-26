@@ -23,14 +23,12 @@ import {
   PanelsTopLeft,
   PanelLeftClose,
   PanelLeftOpen,
-  BookOpen,
   Maximize,
   Minimize,
 } from 'lucide-react'
 import { version } from '../../package.json'
 import CommandPalette from './CommandPalette.tsx'
 import ServiceStatus from '../shared/ServiceStatus.tsx'
-import Practice from './Practice.tsx'
 import StartPrefs from './StartPrefs.tsx'
 import { initialView } from './preferences.mjs'
 import './Shell.module-view.css'
@@ -38,15 +36,13 @@ import './Shell.module-view.css'
 export default deskUI.view(
   'Shell',
   ($input, $send) => {
-  const views = $input.views
+    const offline = import.meta.env.MODE === 'classroom'
+    const views = offline
+      ? $input.views.filter((view) => !['open', 'connect'].includes(view.id))
+      : $input.views
     const props = $input
     const palette = deskUI.cell(null)
-    const practice = deskUI.cell(null)
     const focused = deskUI.cell(false)
-    function showPractice() {
-      dismiss()
-      practice.value.open()
-    }
     function toggleFocus() {
       focused.value = !focused.value
       if (mobile.value) dismiss()
@@ -116,7 +112,12 @@ export default deskUI.view(
     } catch {
       /* Use defaults in private browsing. */
     }
-    const home = deskUI.cell(initialView('', saved?.home, views).id)
+    // A fresh full installation starts at a confirmation, never a connection.
+    // Preserve explicit launch settings, and keep embedded offline tools local.
+    const defaultHome = offline
+      ? views[0].id
+      : ({ GitDesk: 'open', DockDesk: 'connect' }[appName] ?? views[0].id)
+    const home = deskUI.cell(initialView('', saved?.home ?? defaultHome, views).id)
     const currentView = deskUI.derive(() => props.openTabs.find((t) => t.active)?.id)
     const ui = deskUI.derive(() => ({
       mode: mode.value,
@@ -175,7 +176,6 @@ export default deskUI.view(
     const font = deskUI.cell([13, 14, 15].includes(saved?.font) ? saved.font : 13)
     const cmd = /Mac|iPhone|iPad/.test(navigator.platform) ? '⌘' : 'Ctrl'
     const keymap = [
-      ['订单实训', 'Alt + F1'],
       ['命令面板', cmd + ' + Shift + P'],
       ['上一个 / 下一个标签', 'Alt + PgUp / PgDn'],
       ['搜索侧栏', cmd + ' + K'],
@@ -186,7 +186,7 @@ export default deskUI.view(
     let timer
     let saveTimer
     function resetPrefs() {
-      home.value = views[0].id
+      home.value = defaultHome
       section.value = 'prefs'
       mode.value = 'system'
       accent.value = accents[0]
@@ -220,15 +220,6 @@ export default deskUI.view(
         ...item,
         group: '常用操作',
       })),
-      {
-        id: 'desk-practice',
-        label: '订单实训',
-        group: '工作区',
-        alias: '练习 教学',
-        icon: BookOpen,
-        shortcut: 'Alt + F1',
-        run: showPractice,
-      },
       {
         id: 'desk-focus',
         label: focused.value ? '退出专注模式' : '专注模式',
@@ -374,8 +365,7 @@ export default deskUI.view(
       else if (mod && evt.key.toLowerCase() === 'b') {
         focused.value = false
         open.value = !open.value
-      } else if (evt.altKey && evt.key === 'F1') showPractice()
-      else if (evt.key === 'F1') show('help')
+      } else if (!evt.altKey && evt.key === 'F1') show('help')
       else return
       evt.preventDefault()
     }
@@ -649,17 +639,6 @@ export default deskUI.view(
             <div data-ui-8d3d6c34={''} className={'spacer'} />
             <button
               data-ui-8d3d6c34={''}
-              title={'订单实训 (Alt + F1)'}
-              aria-label={'订单实训'}
-              onClick={showPractice}
-            >
-              <BookOpen data-ui-8d3d6c34={''} size={14} />
-              <span data-ui-8d3d6c34={''} className={'optional'}>
-                {'实训'}
-              </span>
-            </button>
-            <button
-              data-ui-8d3d6c34={''}
               title={focused.value ? '退出专注模式 (Esc)' : '专注模式'}
               aria-label={focused.value ? '退出专注模式' : '专注模式'}
               onClick={toggleFocus}
@@ -684,7 +663,6 @@ export default deskUI.view(
             </button>
           </footer>
         </div>
-        <Practice exercises={$input.exercises} {...deskUI.attributeProps($input)} data-ui-8d3d6c34={''} ref={deskUI.attach(practice)} />
         <CommandPalette
           {...deskUI.attributeProps($input)}
           data-ui-8d3d6c34={''}

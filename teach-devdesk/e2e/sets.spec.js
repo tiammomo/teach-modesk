@@ -1,16 +1,14 @@
 import {test,expect} from '@playwright/test'
 const button=(page,name)=>page.getByRole('button',{name,exact:true})
 const input=page=>page.getByRole('textbox',{name:'输入文本'})
-test('重命名后保留原主题和实训，收藏只保存工具编号',async({page})=>{
+test('重命名后保留原主题，忽略旧答题记录，收藏只保存工具编号',async({page})=>{
   await page.addInitScript(()=>{
     localStorage.setItem('DdevDesk.ui',JSON.stringify({mode:'dark'}))
     localStorage.setItem('DdevDesk.practice.v1',JSON.stringify(['json']))
   })
   await page.goto('/')
   await expect(page.locator('html')).toHaveAttribute('data-theme','dark')
-  await button(page,'订单实训').click()
-  await expect(page.locator('dialog.practice')).toContainText('1 / 3')
-  await page.keyboard.press('Escape')
+  expect(await page.evaluate(()=>localStorage.getItem('DevDesk.practice.v1'))).toBeNull()
   await button(page,'收藏配置转换').click()
   await page.reload()
   await button(page,'收藏').click()
@@ -37,7 +35,7 @@ test('切换工具组保留隐藏草稿，确认清空时一并销毁，保存�
   await button(page,'工具组').click()
   await button(page,'清空本页草稿').click()
   await button(page,'确认清空草稿').click()
-  await expect(input(page)).toContainText('MO20261208108')
+  await expect(input(page)).toHaveText('粘贴文本或打开本地文件…')
   await page.setViewportSize({width:340,height:710})
   await page.reload()
   await button(page,'工具组').click()
