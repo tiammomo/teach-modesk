@@ -90,6 +90,20 @@ func (s spec) command(ctx context.Context, root string) *exec.Cmd {
 		control = "1"
 	}
 	cmd.Env = append(childEnv(false), "DESK_SUITE=0", "GITDESK_ALLOW_STAGE="+stage, "DOCKDESK_ALLOW_CONTROL="+control)
+	if s.ID != "lan" && s.ID != "dev" {
+		for _, key := range []string{"MODESK_AUDIT_DIR", "MODESK_POLICY_FILE"} {
+			if value, ok := os.LookupEnv(key); ok {
+				cmd.Env = append(cmd.Env, key+"="+value)
+			}
+		}
+	}
+	if s.ID == "git" {
+		for _, key := range []string{"REMOTE_REPO", "REMOTE_URL", "REMOTE_TOKEN"} {
+			if value, ok := os.LookupEnv("MODESK_GIT_" + key); ok {
+				cmd.Env = append(cmd.Env, "GITDESK_"+key+"="+value)
+			}
+		}
+	}
 	return cmd
 }
 

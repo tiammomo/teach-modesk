@@ -34,6 +34,7 @@ import HistoryFilter, { describeFilters } from './HistoryFilter'
 import { api, closeSidebar, notify } from '../../packages/shared/client'
 import './App.module-view.css'
 
+const RemoteActions = React.lazy(() => import('./RemoteActions'))
 const LocalActions = React.lazy(() => import('./LocalActions'))
 
 export default deskUI.view('App', ($input, $send) => {
@@ -380,6 +381,18 @@ export default deskUI.view('App', ($input, $send) => {
         openTabs={tabs.value}
         tools={
           <>
+            {import.meta.env.MODE !== 'classroom' && repo.value && data.value.allowRemote && (
+              <React.Suspense fallback={null}>
+                <RemoteActions
+                  key={repo.value}
+                  repo={repo.value}
+                  head={data.value.tip}
+                  branch={headName.value}
+                  disabled={busy.value}
+                  refresh={refresh}
+                />
+              </React.Suspense>
+            )}
             {import.meta.env.MODE !== 'classroom' && repo.value && data.value.allowLocal && (
               <React.Suspense fallback={null}>
                 <LocalActions
@@ -418,7 +431,7 @@ export default deskUI.view('App', ($input, $send) => {
                 {deskUI.text(data.value.name)}
               </span>
               <span data-ui-2ffc32c5={''} className={'repo-tag'}>
-                {deskUI.text(repo.value ? (data.value.allowStage ? '可暂存' : '只读') : '示例')}
+                {deskUI.text(repo.value ? (data.value.allowStage ? '可暂存' : data.value.allowRemote ? '可同步' : '只读') : '示例')}
               </span>
             </div>
             <label data-ui-2ffc32c5={''} className={'side-search'}>
@@ -592,7 +605,7 @@ export default deskUI.view('App', ($input, $send) => {
             </div>
             <div data-ui-2ffc32c5={''} className={'side-footer'}>
               <LockKeyhole data-ui-2ffc32c5={''} size={13} />
-              {deskUI.text(data.value.allowLocal ? '本地提交与分支' : data.value.allowStage ? '允许逐文件暂存' : '只读浏览')}
+              {deskUI.text(data.value.allowRemote ? '已授权远程协作' : data.value.allowLocal ? '本地提交与分支' : data.value.allowStage ? '允许逐文件暂存' : '只读浏览')}
               {' · 保持当前分支'}
             </div>
           </>

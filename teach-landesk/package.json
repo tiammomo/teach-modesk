@@ -1,6 +1,6 @@
 {
   "name": "teach-landesk",
-  "version": "3.4.0",
+  "version": "3.5.0",
   "private": true,
   "description": "MoDesk 网络设备台账、只读服务和离线示例",
   "scripts": {

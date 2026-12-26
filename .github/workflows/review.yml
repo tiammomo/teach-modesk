@@ -35,6 +35,7 @@ jobs:
       - run: npm run review:full
       - run: npm run review:compute
       - run: npm run test:ops
+      - run: npm run test:policy
       - run: npm run test:queue
       - run: npm run benchmark:interactions -- bin 1
       - run: go test -race ./...

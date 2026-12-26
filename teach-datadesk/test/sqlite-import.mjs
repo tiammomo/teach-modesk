@@ -121,6 +121,86 @@ try {
     )
     assert.equal(db.prepare('SELECT i FROM existing').get().i, 17)
   })
+  // Bind all in-place writes to a new opt-in connection, independently of CSV import.
+  await expect(page.getByRole('button', { name: '编辑数据' })).toHaveCount(0)
+  database(dest, (db) =>
+    db.exec(
+      "CREATE TABLE inventory(id INTEGER PRIMARY KEY, sku TEXT UNIQUE NOT NULL, qty INTEGER CHECK(qty>0), note TEXT DEFAULT '待入库');INSERT INTO inventory VALUES (1,'红茶',5,'旧值'),(2,'柠檬',7,NULL),(3,'牛奶',9,'冷藏');",
+    ),
+  )
+  await page.setViewportSize({ width: 1260, height: 820 })
+  await click('新建连接')
+  const edit = page.getByRole('checkbox', { name: '允许本次连接编辑已有表数据' })
+  await path.fill(source)
+  await edit.check()
+  await path.fill(dest)
+  await expect(edit).not.toBeChecked()
+  await expect(allow).not.toBeChecked()
+  await edit.check()
+  await page.getByRole('dialog').getByRole('button', { name: '连接数据库', exact: true }).click()
+  await expect(page.getByRole('button', { name: '导入 CSV' })).toHaveCount(0)
+  const editor = page.locator('dialog.db-edit')
+  const field = (name) => editor.getByRole('textbox', { name, exact: true })
+  const snapshot = () =>
+    database(dest, (db) =>
+      db
+        .prepare('SELECT * FROM inventory ORDER BY id')
+        .all()
+        .map((row) => Object.values(row)),
+    )
+  const before = snapshot()
+  await click('编辑数据')
+  await click('修改 1')
+  await expect(field('id')).toBeDisabled()
+  await field('qty').fill('008')
+  await editor.getByLabel('note 写入方式').selectOption('null')
+  await click('暂存此行')
+  await click('继续修改 1')
+  await expect(field('qty')).toHaveValue('008')
+  await click('暂存此行')
+  await click('删除 2')
+  await click('撤销 2')
+  await click('删除 2')
+  await click('新增行')
+  await field('sku').fill('乌龙茶')
+  await field('qty').fill('6')
+  await click('暂存此行')
+  await click('继续修改第 3 项')
+  await expect(field('sku')).toHaveValue('乌龙茶')
+  await click('暂存此行')
+  await click('预览变更')
+  await expect(editor.locator('.de-diffs section')).toHaveCount(3)
+  assert.deepEqual(snapshot(), before)
+  await field('输入表名确认 · 预览 2 分钟内有效').fill('other')
+  await expect(editor.getByRole('button', { name: '提交事务' })).toBeDisabled()
+  await page.setViewportSize({ width: 360, height: 700 })
+  assert.ok(await editor.evaluate((el) => el.clientWidth >= el.scrollWidth))
+  await editor.getByLabel('输入表名确认').fill('inventory')
+  await click('提交事务')
+  await expect(editor).toHaveCount(0)
+  assert.deepEqual(snapshot(), [
+    [1, '红茶', 8, null],
+    [3, '牛奶', 9, '冷藏'],
+    [4, '乌龙茶', 6, '待入库'],
+  ])
+  await click('编辑数据')
+  await click('删除 1')
+  await click('删除 3')
+  assert.ok(await editor.evaluate((el) => el.clientWidth >= el.scrollWidth))
+  await click('预览变更')
+  await editor.getByLabel('输入表名确认').fill('inventory')
+  database(dest, (db) => db.exec('UPDATE inventory SET qty=11 WHERE id=3'))
+  await click('提交事务')
+  await expect(editor.getByRole('alert')).toContainText('整批未提交')
+  await click('放弃变更')
+  await click('确认放弃并关闭')
+  await expect(editor).toHaveCount(0)
+  assert.deepEqual(snapshot(), [
+    [1, '红茶', 8, null],
+    [3, '牛奶', 11, '冷藏'],
+    [4, '乌龙茶', 6, '待入库'],
+  ])
+  console.log('SQLite 逐连接授权、批量增删改、预览回滚、并发冲突整批回滚、移动端均通过。')
   assert.deepEqual(errors, [])
   console.log('已从只读源库导出 CSV，确认目标 SQLite 新表、中文内容和原表均符合预期。')
 } finally {

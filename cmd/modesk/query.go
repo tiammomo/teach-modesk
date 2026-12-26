@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/moyuan-teach/teach-modesk/internal/broker"
+	"github.com/moyuan-teach/teach-modesk/internal/governance"
 	"github.com/moyuan-teach/teach-modesk/internal/observe"
 )
 
@@ -34,7 +35,38 @@ func (c *control) query(w http.ResponseWriter, r *http.Request) {
 	kind := strings.TrimPrefix(r.RequestURI, "/query/")
 	var out any
 	var status int
+	if kind != "access" {
+		action := "ops." + kind
+		if kind == "team" {
+			var q struct{ Action string }
+			if json.Unmarshal(data, &q) != nil {
+				failure(w, 400, "请检查操作参数。")
+				return
+			}
+			action = "team.list"
+			if q.Action == "publish" {
+				action = "team.publish"
+			}
+		}
+		finish, code := governance.Begin(action)
+		if code != 0 {
+			if code == 503 {
+				failure(w, 503, "审计不可用，请检查目录和权限。")
+			} else {
+				failure(w, 403, "当前角色没有此操作的权限。")
+			}
+			return
+		}
+		defer func() {
+			if status == 0 {
+				status = 500
+			}
+			finish(status)
+		}()
+	}
 	switch kind {
+	case "access":
+		out, status, err = governance.Query(data)
 	case "team":
 		out, status, err = teamQuery(data)
 	case "kube", "loki":
@@ -46,6 +78,7 @@ func (c *control) query(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if ctx.Err() != nil {
+		status = 504
 		failure(w, 504, "请求中断或超时，请检查连接。")
 		return
 	}
@@ -54,6 +87,7 @@ func (c *control) query(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if err != nil || status != 200 {
+		status = 502
 		failure(w, 502, "服务未返回预期结果。")
 		return
 	}

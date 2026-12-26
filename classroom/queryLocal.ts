@@ -8,7 +8,7 @@ export async function hasLocal(signal?: AbortSignal) {
   }
 }
 
-export type QueryKind = 'cache' | 'queue' | 'kube' | 'loki' | 'events' | 'team'
+export type QueryKind = 'cache' | 'queue' | 'kube' | 'loki' | 'events' | 'team' | 'access'
 export async function queryLocal<T = any>(
   kind: QueryKind,
   payload: object,

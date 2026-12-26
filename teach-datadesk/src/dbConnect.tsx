@@ -28,11 +28,13 @@ export default deskUI.view('dbConnect', ($input, $send) => {
   const fields: Cell<Inputs> = deskUI.cell(defaults('sqlite'))
   const busy = deskUI.cell(false)
   const allowImport = deskUI.cell(false)
+  const allowEdit = deskUI.cell(false)
   const source: Cell<Connection> = deskUI.cell()
   const error = deskUI.cell('')
   let controller: AbortController
   function change(next: Engine) {
     allowImport.value = false
+    allowEdit.value = false
     engine.value = next
     error.value = ''
     fields.value = defaults(next)
@@ -87,6 +89,7 @@ export default deskUI.view('dbConnect', ($input, $send) => {
           ca: tls ? input.ca : '',
           engine: engine.value,
           allowImport: engine.value === 'sqlite' && allowImport.value,
+          allowEdit: engine.value === 'sqlite' && allowEdit.value,
         },
         request.signal,
       )
@@ -181,6 +184,7 @@ export default deskUI.view('dbConnect', ($input, $send) => {
                     onChange={($event) => {
                       fields.value.path = $event.target.value.trim()
                       allowImport.value = false
+                      allowEdit.value = false
                     }}
                   />
                 </label>
@@ -193,6 +197,17 @@ export default deskUI.view('dbConnect', ($input, $send) => {
                       onChange={e => { allowImport.value = e.target.checked }}
                     />
                     允许本次连接从 CSV 新建表
+                  </label>
+                )}
+                {import.meta.env.MODE !== 'classroom' && (
+                  <label className="db-tls">
+                    <input
+                      type="checkbox"
+                      checked={allowEdit.value}
+                      disabled={!fields.value.path}
+                      onChange={e => { allowEdit.value = e.target.checked }}
+                    />
+                    允许本次连接编辑已有表数据
                   </label>
                 )}
               </>
@@ -316,7 +331,9 @@ export default deskUI.view('dbConnect', ($input, $send) => {
             <span>
               {deskUI.text(
                 engine.value === 'sqlite'
-                  ? allowImport.value
+                  ? allowEdit.value
+                    ? 'SQL 编辑器仍只读。可在「编辑数据」中新增、修改或删除行，预览并确认表名后才会提交。'
+                    : allowImport.value
                     ? '查询编辑器保持只读。导入前需预览并确认新表名，不会覆盖已有表。'
                     : '以只读模式打开文件，数据库留在本机。'
                   : '请使用仅有查询权限的账号。空闲 15 分钟后连接过期。',

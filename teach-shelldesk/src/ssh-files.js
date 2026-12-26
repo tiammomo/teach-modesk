@@ -1,7 +1,8 @@
 // Protocol limits are shared by the gateway and the offline file browser.
 export const previewLimit = 64 * 1024
-export const transferLimit = 8 * 1024 * 1024
-export const transferTimeout = 120000
+export const transferLimit = 1024 ** 3
+export const transferTimeout = 2 * 60 * 60 * 1000
+export const confirmationTimeout = 120000
 export const downloadLimit = 2 * 1024 * 1024
 export const entryLimit = 500
 export const timeout = 20000
@@ -35,4 +36,10 @@ export function previewText(bytes, truncated) {
     }
   } catch { /* Non-UTF-8 content remains available as a byte-for-byte download. */ }
   return null
+}
+
+export function transferProgress(offset, size, start) {
+  const elapsed = (performance.now() - start) / 1000
+  const rate = elapsed >= 0.5 && offset ? ' · ' + formatBytes(Math.round(offset / elapsed)) + '/s' : ''
+  return formatBytes(offset) + ' / ' + formatBytes(size) + rate
 }

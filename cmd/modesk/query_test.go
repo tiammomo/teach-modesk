@@ -51,3 +51,46 @@ func TestWriteFlagsScoped(t *testing.T) {
 		}
 	}
 }
+
+func TestRemoteSettingsScopedToGitDesk(t *testing.T) {
+	for _, key := range []string{"REPO", "URL", "TOKEN"} {
+		t.Setenv("MODESK_GIT_REMOTE_"+key, "fixture-"+key)
+	}
+	for _, s := range tools {
+		cmd := s.command(t.Context(), t.TempDir())
+		for _, key := range []string{"REPO", "URL", "TOKEN"} {
+			if slices.Contains(cmd.Env, "GITDESK_REMOTE_"+key+"=fixture-"+key) != (s.ID == "git") {
+				t.Errorf("unexpected remote setting %s %s", s.ID, key)
+			}
+		}
+	}
+	if strings.Contains(strings.Join(childEnv(true), "\n"), "fixture-TOKEN") {
+		t.Error("hub got Git token")
+	}
+}
+
+func TestPublicationLockIsSharedAndExclusive(t *testing.T) {
+	dir := t.TempDir()
+	t.Setenv("MODESK_TEAM_DIR", dir)
+	t.Setenv("MODESK_TEAM_ROLE", "editor")
+	lock := filepath.Join(dir, ".modesk-publish.lock")
+	if err := os.WriteFile(lock, []byte("other"), 0600); err != nil {
+		t.Fatal(err)
+	}
+	data := []byte(`{"action":"publish","suite":{"name":"work","list":["api"]}}`)
+	if _, code, _ := teamQuery(data); code != 409 {
+		t.Fatal(code)
+	}
+	if b, err := os.ReadFile(lock); err != nil || string(b) != "other" {
+		t.Fatal("other publisher lock overwritten")
+	}
+	if err := os.Remove(lock); err != nil {
+		t.Fatal(err)
+	}
+	if _, code, _ := teamQuery(data); code != 200 {
+		t.Fatal(code)
+	}
+	if _, err := os.Stat(lock); !os.IsNotExist(err) {
+		t.Fatal("lock leaked")
+	}
+}

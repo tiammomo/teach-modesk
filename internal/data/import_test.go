@@ -148,7 +148,7 @@ func TestImportRollbackAndConcurrentCommit(t *testing.T) {
 	path := sampleDB(t)
 	s := service(t)
 	id, _ := connect(t, s, request{Engine: "sqlite", Path: path, AllowImport: true})
-	access, err := allowNewTable(config{engine: "sqlite", path: path})
+	access, err := allowSQLiteWrite(config{engine: "sqlite", path: path})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -1,0 +1,43 @@
+.git-remote-open svg {color:var(--accent)}
+.git-remote.modal {width:min(570px,calc(100vw - 28px));border:1px solid var(--line);color:var(--text);overflow-wrap:anywhere}
+.git-remote::backdrop {background:#10182e61}
+.git-remote :is(header,footer,section strong,section small,li,.remote-current,.remote-address,.remote-target,.remote-target div) {display:flex;align-items:center;gap:8px}
+.git-remote header h2 {font-size:16px;flex:1}
+.git-remote header {margin-bottom:18px}
+.git-remote :is(.remote-current,.remote-address) {font-size:12px;flex-wrap:wrap;gap:4px 8px}
+.git-remote .remote-current {margin-bottom:6px}
+.git-remote :is(.remote-current,.remote-address) span {color:var(--muted);font-size:12px}
+.git-remote .remote-refs,.git-remote .remote-choices {display:grid;gap:10px;margin-top:16px}
+.git-remote .remote-refs {grid-template-columns:repeat(2,minmax(0,1fr));background:var(--panel);padding:15px 0;border:1px solid var(--line);border-radius:10px}
+.git-remote section {display:grid;gap:5px;padding-inline:18px;font-size:12px}
+.git-remote section + section {border-left:1px solid var(--line)}
+.git-remote section code {font-size:16px}
+.git-remote small,.git-remote p {font-size:12px;color:var(--muted)}
+.git-remote p {margin-top:12px}
+.git-remote .remote-choices {grid-template-columns:repeat(3,minmax(0,1fr))}
+.git-remote .remote-choices button {border:1px solid var(--line);border-radius:9px;padding:14px 0;flex-direction:column;gap:5px}
+.git-remote .remote-choices button:enabled {background:var(--tint);border-color:transparent;color:var(--accent)}
+.git-remote .remote-choices button:enabled:hover {border-color:var(--accent)}
+.git-remote .remote-target {justify-content:space-between;flex-wrap:wrap;background:var(--tint);color:var(--accent);padding:12px;margin-top:16px;border-radius:9px}
+.git-remote h3 {font-size:13px;margin:14px 0 6px}
+.git-remote ul {list-style:none;padding:0;margin:0;overflow:auto;max-height:26dvh;border:1px solid var(--line);border-radius:8px}
+.git-remote li {padding:7px 11px;font-size:12px}
+.git-remote li + li {border-top:1px solid var(--line)}
+.git-remote li b {flex:none;color:var(--blue);font-weight:500}
+.git-remote [data-change=A],.git-remote [role=status] {color:var(--green)}
+.git-remote [data-change=D],.git-remote [role=alert] {color:var(--red)}
+.git-remote label {display:block;font-size:12px;margin-top:14px}
+.git-remote .input {display:block;width:100%;margin-top:6px}
+.git-remote footer {justify-content:flex-end;margin-top:18px}
+@media(max-width:840px){
+  .git-remote-open.btn {width:32px;padding-inline:0}
+  .git-remote-open span {display:none}
+}
+@media(max-width:480px){
+  .git-remote.modal {padding:14px}
+  .git-remote .remote-choices {gap:6px}
+  .git-remote .remote-choices small {display:none}
+  .git-remote .remote-choices button {padding:10px 0;font-size:12px}
+  .git-remote section {padding-inline:9px}
+  .git-remote section code {font-size:13px}
+}

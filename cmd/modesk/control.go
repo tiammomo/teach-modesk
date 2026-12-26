@@ -86,7 +86,7 @@ func (c *control) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		reply(w, 200, map[string][]status{"services": services})
 		return
-	case "/open", "/stop", "/query/cache", "/query/queue", "/query/kube", "/query/loki", "/query/team":
+	case "/open", "/stop", "/query/cache", "/query/queue", "/query/kube", "/query/loki", "/query/team", "/query/access":
 		if r.Method != "POST" {
 			failure(w, 405, "不支持该操作。")
 			return

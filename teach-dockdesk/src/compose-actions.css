@@ -1,0 +1,99 @@
+.compose-open {
+  flex: none;
+  color: var(--accent);
+}
+.compose-dialog {
+  width: min(530px, 100%);
+  color: var(--text);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+.compose-dialog[open] {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(0, 1fr);
+}
+.compose-title,
+.compose-dialog footer,
+.compose-scope,
+.compose-members > div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  justify-content: space-between;
+}
+.compose-title h2 {
+  font-size: 17px;
+  font-weight: 650;
+  margin: 0;
+}
+.compose-scope {
+  background: var(--tint);
+  color: var(--accent);
+  border-radius: 10px;
+  padding: 12px;
+  justify-content: flex-start;
+  flex-wrap: wrap;
+}
+.compose-dialog p {
+  margin: 0;
+  color: var(--muted);
+  line-height: 1.75;
+}
+.compose-choices {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  background: var(--soft);
+  border-radius: 10px;
+  padding: 4px;
+  gap: 4px;
+}
+.compose-choices button {
+  height: 34px;
+  gap: 6px;
+}
+.compose-choices button[aria-pressed='true'] {
+  background: var(--surface);
+  color: var(--accent);
+  box-shadow: 0 1px 4px #19213914;
+  font-weight: 600;
+}
+.compose-members {
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  overflow: auto;
+  max-height: 26dvh;
+}
+.compose-members > div {
+  padding: 9px 12px;
+  font-weight: 500;
+}
+.compose-members > div + div {
+  border-top: 1px solid var(--line);
+}
+.compose-members b {
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--subtle);
+  flex: none;
+}
+.compose-dialog small {
+  color: var(--muted);
+  font-size: 12px;
+  display: block;
+  font-weight: 400;
+}
+.compose-dialog label .input {
+  display: block;
+  width: 100%;
+  margin-top: 6px;
+}
+.compose-dialog footer {
+  justify-content: flex-end;
+}
+.compose-dialog [role='alert'] {
+  color: var(--red);
+}
+.project-toolbar[data-ui-b9fcc27c]:has(.compose-open) {
+  flex-wrap: wrap;
+}

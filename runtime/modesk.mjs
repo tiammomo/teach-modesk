@@ -5,7 +5,7 @@ import { createHmac, randomBytes, timingSafeEqual } from 'node:crypto'
 import {endpoints as ports, validPort} from './ports.mjs'
 
 const endpoints = new Map(Object.entries(ports))
-const queries=new Set(['cache','queue','loki','kube','events','team'])
+const queries=new Set(['cache','queue','loki','kube','events','team','access'])
 const states = new Set(['stopped','ready','starting','unavailable'])
 const idPattern = /^[0-9a-f]{32}$/
 const tokenPattern = /^[0-9a-f]{64}$/

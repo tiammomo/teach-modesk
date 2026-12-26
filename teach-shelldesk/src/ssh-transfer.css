@@ -64,3 +64,4 @@ dialog.sf-confirm {
   padding: 7px 14px;
 }
 .sf-receipt span { max-height: 7em; overflow: auto; white-space: pre-wrap; }
+.sf-download-progress { width: 100%; accent-color: var(--sf-accent); height: 5px; }

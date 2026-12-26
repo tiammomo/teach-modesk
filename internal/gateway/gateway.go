@@ -190,7 +190,13 @@ func New(app App, local string, suite bool) (http.Handler, error) {
 					fail(w, 404, "不存在此接口。")
 					return
 				}
-				app.Upgrade(w, r, id)
+				finish, ok := authorize(w, app.Name, p)
+				if !ok {
+					return
+				}
+				response := &upgradeResult{ResponseWriter: w, status: 500}
+				defer func() { finish(response.status) }()
+				app.Upgrade(response, r, id)
 				return
 			}
 			ct, _, _ := mime.ParseMediaType(r.Header.Get("Content-Type"))
@@ -219,8 +225,18 @@ func New(app App, local string, suite bool) (http.Handler, error) {
 				return
 			}
 			if app.Handle != nil {
+				finish, ok := authorize(w, app.Name, p)
+				if !ok {
+					return
+				}
+				code := 500
+				defer func() { finish(code) }()
 				out, status, err := app.Handle(context.WithValue(r.Context(), originKey{}, origin), p, id, raw)
 				if status >= 400 && status <= 599 && err != nil {
+					code = status
+					if status == http.StatusForbidden {
+						w.Header().Set("X-Desk-Denial", "role")
+					}
 					fail(w, status, err.Error())
 					return
 				}
@@ -229,6 +245,7 @@ func New(app App, local string, suite bool) (http.Handler, error) {
 					return
 				}
 				if status >= 200 && status <= 299 {
+					code = status
 					reply(w, status, out)
 					return
 				}

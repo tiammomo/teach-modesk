@@ -16,7 +16,7 @@ import (
 	"time"
 )
 
-const version = "3.4.0"
+const version = "3.5.0"
 
 type options struct {
 	Port     int

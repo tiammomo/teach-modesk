@@ -8,6 +8,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
+	"github.com/moyuan-teach/teach-modesk/internal/governance"
 	"golang.org/x/crypto/ssh"
 )
 
@@ -117,6 +118,32 @@ type fileService struct {
 	directory   string
 	permit      *uploadPermit
 	upload      *uploadPipe
+	download    *downloadWindow
+	idle        *time.Timer
+}
+
+// The dispatch loop owns next. Only a complete, persisted window can
+// release the reader. Each transfer gets a separate channel, even if a
+// cancelled request ID is reused.
+type downloadWindow struct {
+	ack  chan struct{}
+	next uint32
+}
+
+func (f *fileService) retire() {
+	f.active.cancel()
+	f.active, f.upload, f.download = nil, nil, nil
+	if f.idle != nil {
+		f.idle.Stop()
+		f.idle = nil
+	}
+}
+
+func (f *fileService) idleDeadline() <-chan time.Time {
+	if f.idle == nil {
+		return nil
+	}
+	return f.idle.C
 }
 
 func newFiles(ctx context.Context) *fileService {
@@ -134,6 +161,18 @@ func (f *fileService) dispatch(req fileRequest, frame transferFrame, congested b
 		return nil
 	}
 	switch req.Action {
+	case "received":
+		d := f.download
+		if d == nil || f.active == nil || req.ID != f.active.id {
+			return nil
+		}
+		if d.next == 0 || frame.Offset != d.next {
+			f.retire()
+			return failure(req.ID, "下载分片确认异常，已停止。")
+		}
+		d.next = 0
+		d.ack <- struct{}{}
+		return nil
 	case "publish":
 		p := f.upload
 		if p != nil && p.publishing && f.active != nil && req.ID == f.active.id && frame.Ticket == p.permit.ticket {
@@ -151,9 +190,7 @@ func (f *fileService) dispatch(req fileRequest, frame transferFrame, congested b
 			f.permit = nil
 		}
 		if f.active != nil && f.active.id == req.ID {
-			f.active.cancel()
-			f.active = nil
-			f.upload = nil
+			f.retire()
 		}
 		return nil
 	case "prepare", "upload":
@@ -200,7 +237,13 @@ func (f *fileService) dispatch(req fileRequest, frame transferFrame, congested b
 	}
 	limit := f.timeout
 	if pipe != nil || req.Action == "stream" {
-		limit = transferTimeout
+		limit = transferDuration
+		f.idle = time.NewTimer(transferIdle)
+	}
+	var download *downloadWindow
+	if req.Action == "stream" && frame.Size != nil {
+		download = &downloadWindow{ack: make(chan struct{}, 1)}
+		f.download = download
 	}
 	ctx, cancel := context.WithTimeout(f.ctx, limit)
 	current := &task{id: req.ID, ctx: ctx, cancel: cancel}
@@ -210,18 +253,51 @@ func (f *fileService) dispatch(req fileRequest, frame transferFrame, congested b
 		report := func(data payload) error {
 			select {
 			case f.done <- result{task: current, data: data, progress: true}:
+				if download != nil {
+					select {
+					case <-ctx.Done():
+						return ctx.Err()
+					case <-download.ack:
+					}
+				}
 				return nil
 			case <-ctx.Done():
 				return ctx.Err()
 			}
 		}
-		data, err := readSFTP(ctx, f.client, req, pipe, report)
+		data, err := auditedTransfer(ctx, req.Action, func() (payload, error) {
+			return readSFTP(ctx, f.client, req, pipe, frame.Size, report)
+		})
 		select {
 		case f.done <- result{task: current, data: data, err: err, upload: pipe != nil}:
 		case <-f.ctx.Done():
 		}
 	}()
 	return nil
+}
+
+func auditedTransfer(ctx context.Context, action string, execute func() (payload, error)) (payload, error) {
+	switch action {
+	case "stream", "download":
+		action = "shell.download"
+	case "upload":
+		action = "shell.upload"
+	default:
+		return execute()
+	}
+	finish, status := governance.Begin(action)
+	if status != 0 {
+		return nil, fileError("当前角色或审计设置不允许传输文件。")
+	}
+	data, err := execute()
+	if err == nil {
+		finish(200)
+	} else if ctx.Err() != nil {
+		finish(499)
+	} else {
+		finish(500)
+	}
+	return data, err
 }
 
 func (f *fileService) deadline() <-chan struct{} {
@@ -233,10 +309,9 @@ func (f *fileService) deadline() <-chan struct{} {
 
 func (f *fileService) expire() payload {
 	current := f.active
-	current.cancel()
-	f.active = nil
-	if f.upload != nil {
-		f.upload = nil
+	uploading := f.upload != nil
+	f.retire()
+	if uploading {
 		return failure(current.id, "上传超时，请刷新目录核对文件。")
 	}
 	return failure(current.id, "读取超时，请重试。")
@@ -256,6 +331,12 @@ func (f *fileService) finish(r result) payload {
 		return f.expire()
 	}
 	if r.progress {
+		if f.idle != nil {
+			f.idle.Reset(transferIdle)
+		}
+		if f.download != nil {
+			f.download.next = uint32(r.data["offset"].(uint64)) + uint32(len(r.data["data"].([]byte)))
+		}
 		if f.upload != nil {
 			f.upload.ready = r.data["phase"] == "chunk"
 			f.upload.publishing = r.data["phase"] == "publishing"
@@ -264,10 +345,8 @@ func (f *fileService) finish(r result) payload {
 		r.data["id"] = r.task.id
 		return r.data
 	}
-	f.active.cancel()
-	f.active = nil
 	uploading := f.upload != nil
-	f.upload = nil
+	f.retire()
 	if r.err != nil {
 		if public, ok := r.err.(fileError); ok {
 			return failure(r.task.id, public.Error())

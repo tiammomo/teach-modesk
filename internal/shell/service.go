@@ -16,6 +16,7 @@ import (
 
 const (
 	maxFrame     = 128 << 10
+	maxSessions  = 32
 	heartbeat    = 20 * time.Second
 	writeTimeout = 8 * time.Second
 )
@@ -24,10 +25,11 @@ var protocolName = regexp.MustCompile(`^desk\.[a-f0-9]{64}$`)
 
 // Service owns upgraded connections, which net/http.Shutdown does not track.
 type Service struct {
-	mu     sync.Mutex
-	closed bool
-	active map[*websocket.Conn]context.CancelFunc
-	wg     sync.WaitGroup
+	mu       sync.Mutex
+	closed   bool
+	reserved int
+	active   map[*websocket.Conn]context.CancelFunc
+	wg       sync.WaitGroup
 }
 
 func New() *Service {
@@ -47,9 +49,20 @@ func (s *Service) Upgrade(w http.ResponseWriter, r *http.Request, session string
 		http.Error(w, "终端服务已停止。", http.StatusServiceUnavailable)
 		return
 	}
+	if s.reserved >= maxSessions {
+		s.mu.Unlock()
+		http.Error(w, "SSH 会话已满，请关闭部分会话后再连接。", http.StatusTooManyRequests)
+		return
+	}
+	s.reserved++
 	s.wg.Add(1)
 	s.mu.Unlock()
-	defer s.wg.Done()
+	defer func() {
+		s.mu.Lock()
+		s.reserved--
+		s.mu.Unlock()
+		s.wg.Done()
+	}()
 
 	u := websocket.Upgrader{
 		HandshakeTimeout: 5 * time.Second,
@@ -212,6 +225,10 @@ func run(parent context.Context, ws *websocket.Conn) {
 			return
 		case result := <-files.done:
 			if reply := files.finish(result); reply != nil && send(reply) != nil {
+				return
+			}
+		case <-files.idleDeadline():
+			if send(files.expire()) != nil {
 				return
 			}
 		case <-files.deadline():

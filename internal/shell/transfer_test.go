@@ -114,3 +114,64 @@ func TestJumpTrustCannotBeReusedForTarget(t *testing.T) {
 		t.Fatal("sent jump credentials on target confirmation")
 	}
 }
+
+func TestDownloadWindowIsBoundToTransferAndOffset(t *testing.T) {
+	f := newFiles(t.Context())
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	task := &task{id: "requested", ctx: ctx, cancel: cancel}
+	f.active = task
+	f.idle = time.NewTimer(transferIdle)
+	defer f.idle.Stop()
+	d := &downloadWindow{ack: make(chan struct{}, 1)}
+	f.download = d
+	f.finish(result{task: task, data: payload{"phase": "data", "offset": uint64(0), "data": []byte{1, 2, 3}}, progress: true})
+	received := func(id string, n uint32) payload {
+		return f.dispatch(fileRequest{id, "received", ""}, transferFrame{Offset: n}, false)
+	}
+	received("other", 3)
+	if d.next != 3 || len(d.ack) != 0 {
+		t.Fatal("another request released the window")
+	}
+	received(task.id, 3)
+	if d.next != 0 || len(d.ack) != 1 {
+		t.Fatal("missing acknowledgment")
+	}
+	if received(task.id, 3)["error"] == nil || f.active != nil || f.download != nil || f.idleDeadline() != nil || ctx.Err() == nil {
+		t.Fatal("duplicate acknowledgment accepted")
+	}
+}
+
+func TestDownloadRejectsStaleSizesAndLegacyOversize(t *testing.T) {
+	small := uint32(1)
+	large := uint32(transferLimit)
+	for _, test := range []struct {
+		actual   uint64
+		selected *uint32
+	}{
+		{2, &small}, {legacyLimit + 1, nil}, {transferLimit + 1, &large},
+	} {
+		m := &fixture{t: t, script: []exchange{{fxpLstat, fxpAttrs, statPacket(test.actual, 0100644)}}}
+		reader := sftpReader{channel: m}
+		if _, err := reader.streamSized("/selected", test.selected, nil); err == nil {
+			t.Fatal("opened a different file size")
+		}
+	}
+}
+
+func TestTransferCancelsIdleWindow(t *testing.T) {
+	f := newFiles(t.Context())
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	f.active = &task{id: "waiting", ctx: ctx, cancel: cancel}
+	f.download = &downloadWindow{ack: make(chan struct{}, 1)}
+	f.idle = time.NewTimer(0)
+	select {
+	case <-f.idleDeadline():
+		if f.expire()["id"] != "waiting" || f.download != nil || f.idleDeadline() != nil || ctx.Err() == nil {
+			t.Fatal("idle window survived expiry")
+		}
+	case <-time.After(time.Second):
+		t.Fatal("timeout disabled")
+	}
+}

@@ -401,7 +401,7 @@ func (s *sftpReader) read(path, action string) (payload, error) {
 	})
 }
 
-func readSFTP(ctx context.Context, client *ssh.Client, req fileRequest, upload *uploadPipe, report func(payload) error) (payload, error) {
+func readSFTP(ctx context.Context, client *ssh.Client, req fileRequest, upload *uploadPipe, selected *uint32, report func(payload) error) (payload, error) {
 	const noChannel = fileError("无法打开 SFTP，请检查服务器是否启用了此服务。")
 	ch, requests, err := client.OpenChannel("session", nil)
 	if err != nil {
@@ -448,7 +448,7 @@ func readSFTP(ctx context.Context, client *ssh.Client, req fileRequest, upload *
 		return reader.upload(ctx, upload, report)
 	}
 	if req.Action == "stream" {
-		return reader.stream(req.Path, report)
+		return reader.streamSized(req.Path, selected, report)
 	}
 	if req.Action == "list" {
 		return reader.list(req.Path)

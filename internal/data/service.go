@@ -1,4 +1,4 @@
-// Package data implements DataDesk's read-only query API and opt-in SQLite CSV import.
+// Package data implements DataDesk's read-only query API and opt-in SQLite mutations.
 // A handle is only a browser-scoped profile. Database resources exist for one
 // operation and are released even when the HTTP client goes away.
 package data
@@ -12,6 +12,8 @@ import (
 	"regexp"
 	"sync"
 	"time"
+
+	"github.com/moyuan-teach/teach-modesk/internal/governance"
 )
 
 const (
@@ -27,7 +29,8 @@ type profile struct {
 	pending  bool
 	seen     time.Time
 	cfg      config
-	importDB *importAccess
+	importDB *sqliteWriteGrant
+	editDB   *editAccess
 	lifetime context.Context
 	cancel   context.CancelFunc
 }
@@ -82,6 +85,7 @@ func (s *Service) expire(now time.Time) {
 type request struct {
 	ID          string `json:"id"`
 	Ticket      string `json:"ticket,omitempty"`
+	AllowEdit   bool   `json:"allowEdit,omitempty"`
 	AllowImport bool   `json:"allowImport,omitempty"`
 	SQL         string `json:"sql"`
 	Engine      string `json:"engine"`
@@ -105,13 +109,20 @@ func (s *Service) Handle(ctx context.Context, path, session string, body json.Ra
 	connect := path == "/api/connect"
 	plan := path == "/api/plan"
 	importing := path == "/api/import/preview" || path == "/api/import/commit"
-	if !importing && !connect && !plan && path != "/api/schema" && path != "/api/query" && path != "/api/disconnect" {
+	editing := path == "/api/edit/rows" || path == "/api/edit/preview" || path == "/api/edit/commit"
+	if !editing && !importing && !connect && !plan && path != "/api/schema" && path != "/api/query" && path != "/api/disconnect" {
 		return nil, 0, nil
 	}
 	var req request
 	var upload importRequest
 	var target *profile
-	if importing {
+	var edits editRequest
+	if editing {
+		if session == "" || !decodeEdit(body, &edits) {
+			return nil, 400, errors.New("编辑请求无效，最多允许 100 项变更和 512 KiB 请求内容。")
+		}
+		req.ID = edits.ID
+	} else if importing {
 		if err := decodeImport(body, &upload); err != nil || session == "" {
 			return nil, 400, errors.New("请使用完整的导入参数，CSV 最大 1 MiB。")
 		}
@@ -200,13 +211,16 @@ func (s *Service) Handle(ctx context.Context, path, session string, body json.Ra
 	}
 	s.mu.Unlock()
 
-	var grant *importAccess
+	var grant *sqliteWriteGrant
 	var sql string
 	var err error
 	if connect {
 		cfg, err = configFor(req)
-		if err == nil && req.AllowImport {
-			grant, err = allowNewTable(cfg)
+		if err == nil && (req.AllowImport || req.AllowEdit) {
+			if !governance.Allowed("data.edit") {
+				return nil, 403, errors.New("当前角色没有数据库写入权限，请取消导入和编辑授权后以只读方式连接。")
+			}
+			grant, err = allowSQLiteWrite(cfg)
 		}
 	} else if plan || path == "/api/query" {
 		sql, err = readStatement(req.SQL)
@@ -223,6 +237,9 @@ func (s *Service) Handle(ctx context.Context, path, session string, body json.Ra
 	defer stop()
 	if lifetime.Err() != nil || job.Err() != nil {
 		return nil, 499, canceled
+	}
+	if editing {
+		return s.editSQLite(job, target, &edits, path)
 	}
 	if importing {
 		return s.importCSV(job, target, &upload, path == "/api/import/commit")
@@ -253,7 +270,11 @@ func (s *Service) Handle(ctx context.Context, path, session string, body json.Ra
 			return nil, 499, canceled
 		}
 		opening.seen, opening.cfg, opening.pending = time.Now(), cfg, false
-		if grant != nil {
+		if req.AllowEdit && grant != nil {
+			opening.editDB = &editAccess{file: grant}
+			response["allowEdit"] = true
+		}
+		if req.AllowImport && grant != nil {
 			opening.importDB = grant
 			response["allowImport"] = true
 		}

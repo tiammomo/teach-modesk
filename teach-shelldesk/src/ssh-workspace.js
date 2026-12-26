@@ -1,7 +1,8 @@
 import * as deskUI from "../../packages/web/state"
-import { closeSidebar } from '../../packages/shared/client';
+import { closeSidebar, notify } from '../../packages/shared/client';
 import { bounds, clamp, one, remove, select, split } from './ssh-layout.js';
 import { demos } from './ssh-demo.js';
+export const sessionLimit = 12
 export function useWorkspace() {
   const tabs = deskUI.cell([]);
   const view = deskUI.cell(one());
@@ -98,6 +99,8 @@ export function useWorkspace() {
   }
   async function open(profile, credentials, retryId) {
     const index = tabs.value.findIndex(tab => tab.id === retryId && tab.state === 'closed');
+    if (index < 0 && tabs.value.length >= sessionLimit)
+      return notify('最多同时打开 12 个会话标签，请先关闭不再使用的会话。', 'info');
     const tab = newTab(profile);
     if (index !== -1) {
       tab.label = tabs.value[index].label;
@@ -115,7 +118,7 @@ export function useWorkspace() {
     const requested = mode === direction.value ? 'single' : mode;
     let other = tabs.value.find(tab => tab.id !== selected.value && tab.state !== 'closed');
     // Only simulated sessions may be created without a user login action.
-    if (!other && current.value.profile.demo && requested !== 'single' && !splitActive.value) {
+    if (!other && current.value.profile.demo && requested !== 'single' && !splitActive.value && tabs.value.length < sessionLimit) {
       other = newTab(demos.find(profile => profile.id !== current.value.profile.id));
       tabs.value.push(other);
     }
@@ -129,18 +132,31 @@ export function useWorkspace() {
     ratio.value = 100 - ratio.value;
     activate(selected.value);
   }
+  function pair(id) {
+    if (id === selected.value || current.value?.state !== 'ready' ||
+        !tabs.value.some(tab => tab.id === id && tab.state === 'ready')) return;
+    view.value = split(one(selected.value), wide.value ? 'columns' : 'rows', id);
+    ratio.value = 50;
+    activate(selected.value);
+  }
   function closeTab(tab) {
     if (!tab.profile.demo && tab.state !== 'closed' && !window.confirm('关闭“' + tab.label + '”将断开 SSH 会话，确定继续？')) return;
-    const index = tabs.value.indexOf(tab);
-    if (index < 0) return;
-    const active = selected.value === tab.id;
-    tabs.value.splice(index, 1);
-    const rest = tabs.value.slice(index).concat(tabs.value.slice(0, index));
-    view.value = remove(view.value, tab.id, rest.map(item => item.id));
-    if (active) activate(selected.value);
+    closeConfirmed([tab.id]);
+  }
+  // IDs are captured by the confirmation dialog. A reconnected PTY has
+  // a fresh id, so a delayed confirmation cannot close a new connection.
+  function closeConfirmed(ids) {
+    const keep = tabs.value.filter(tab => !ids.includes(tab.id));
+    let nextView = view.value;
+    for (const tab of tabs.value.filter(tab => ids.includes(tab.id))) {
+      nextView = remove(nextView, tab.id, keep.map(item => item.id));
+    }
+    tabs.value = keep;
+    view.value = nextView;
+    if (selected.value) activate(selected.value);
   }
   function closeDisconnected() {
-    for (const tab of tabs.value.filter(tab => tab.state === 'closed')) closeTab(tab);
+    closeConfirmed(tabs.value.filter(tab => tab.state === 'closed').map(tab => tab.id));
   }
   function cycle(step, focusedTab) {
     // Arrow keys on the strip stay on the strip. Terminal shortcuts transfer
@@ -177,6 +193,8 @@ export function useWorkspace() {
     changeLayout,
     swap,
     closeTab,
+    closeConfirmed,
+    pair,
     closeDisconnected,
     cycle,
     moveTab

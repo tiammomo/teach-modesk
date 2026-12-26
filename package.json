@@ -1,6 +1,6 @@
 {
   "name": "modesk",
-  "version": "3.4.0",
+  "version": "3.5.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -18,7 +18,9 @@
     "test:tools": "node scripts/test-tools.mjs",
     "test:ui": "playwright test",
     "test:ops": "node scripts/check-ops.mjs",
-    "test:changes": "node teach-datadesk/test/sqlite-import.mjs && node teach-gitdesk/test/local-actions.mjs",
+    "test:sftp": "node scripts/check-sftp.mjs",
+    "test:policy": "node scripts/check-policy.mjs",
+    "test:changes": "node teach-datadesk/test/sqlite-import.mjs && node teach-gitdesk/test/local-actions.mjs && node teach-gitdesk/test/remote-actions.mjs",
     "test:performance": "node scripts/check-performance.mjs",
     "test:queue": "node scripts/check-queue.mjs",
     "test:lifecycle": "node scripts/check-lifecycle.mjs",

@@ -58,10 +58,12 @@ npm run setup:compute
 npx playwright install chromium
 npm run review:full
 npm run review:compute
+npm run test:policy
 go test -race ./...
 ```
 
 - 仅改离线入口时可用 `npm run build:hub`。普通离线构建和回归用 `npm run review`。
+- [团队策略与审计](access.md)由 Go 控制器和各工具的本机网关校验。策略、审计目录与 Git 远程授权项仅传给需要的工具，浏览器不能指定角色、日志路径或远程仓库地址。
 - 完整回归包含[性能检查](performance.md)、TypeScript、两种 Web 构建、Go 测试与 vet、Node 单测、浏览器回归、服务启停和三工具联查。单独运行联查用 `npm run tour`。仅检查一个工作区可以运行 `npm test -w teach-apidesk` 或 `npm run test:ui -w teach-apidesk`。
 - 可设置 `CHROMIUM_EXECUTABLE_PATH` 指定浏览器。用 `DESK_CPU_ONLY=1` 固定 CPU，兼容的 NVIDIA 机器可用 `DESK_TEST_CUDA=1 npm run test:compute` 要求执行 CUDA 测试。
 - 浏览器验收使用示例和临时本机服务。真实数据库和第三方环境按各工作台的说明单独验收，不要将生产凭据写进测试文件。
@@ -73,9 +75,9 @@ go test -race ./...
 ```sh
 python3 scripts/prepare-runtimes.py linux-amd64
 npm run packaging:full -- --target linux-amd64 --runtime bin/runtimes/linux-amd64
-python3 scripts/package-full.py --verify release/MoDesk-3.4.0-linux-amd64.zip
+python3 scripts/package-full.py --verify release/MoDesk-3.5.0-linux-amd64.zip
 ```
 
 - 便携包在 `release/`。分发 ZIP 与同名 SHA-256 文件。内置依赖的来源与校验见[便携运行时](runtimes.md)。省略 `--runtime` 时依赖目标机器上的 Node 和 Python，适合已有统一环境的设备。可用 `--output` 选择文件名。
 - 解压后用 `MODESK_ROOT=/path/to/MoDesk node scripts/check-live.mjs` 在同平台执行真实启停测试。增加 `MODESK_TEST_FALLBACK=1` 验证默认工具端口已被占用的情况。浏览器测试依赖由源码工作区提供。
-- `npm run packaging` 生成带源码和预构建页面的 `releases/MoDesk-3.4.0-offline.zip`。打包范围由 Git 索引确定，不含已编译的独立服务。使用 Node.js 22.18+ 执行 `node classroom.mjs` 即可启动。
+- `npm run packaging` 生成带源码和预构建页面的 `releases/MoDesk-3.5.0-offline.zip`。打包范围由 Git 索引确定，不含已编译的独立服务。使用 Node.js 22.18+ 执行 `node classroom.mjs` 即可启动。

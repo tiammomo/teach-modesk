@@ -1,6 +1,6 @@
 import * as React from 'react'
 import { FileUp, LoaderCircle, ShieldCheck, Upload } from 'lucide-react'
-import { formatBytes, joinPath, transferLimit, transferTimeout, validName } from './ssh-files.js'
+import { confirmationTimeout, formatBytes, joinPath, transferProgress, transferLimit, transferTimeout, validName } from './ssh-files.js'
 import './ssh-transfer.css'
 
 type Upload = {
@@ -8,6 +8,8 @@ type Upload = {
   path: string
   file: File
   ticket?: string
+  started?: number
+  drawn?: number
   offset: number
   phase: 'prepare' | 'confirm' | 'sending' | 'publishing'
 }
@@ -18,20 +20,22 @@ type Props = {
   disabled: boolean
   send: (message: object) => boolean
   error: (message: string) => void
+  busyChange: (busy: boolean) => void
   complete: (name: string, warning?: string) => void
   ref?: React.Ref<{ receive: (value: any) => boolean }>
 }
 
 // A File stays in this mounted tab. Read exactly the block requested by Go
 // after the preceding write was acknowledged. No persistent transfer queue.
-export default function UploadButton({ active, disabled, directory, address, send, complete, error, ref }: Props) {
+export default function UploadButton({ active, disabled, directory, address, send, complete, error, busyChange, ref }: Props) {
   const picker = React.useRef<HTMLInputElement>(null)
   const dialog = React.useRef<HTMLDialogElement>(null)
   const pending = React.useRef<Upload | null>(null)
   const timer = React.useRef<number>(undefined)
   const [view, setView] = React.useState<Upload | null>(null)
   const title = React.useId()
-  const open = !!view
+  const [minimized, minimize] = React.useState(false)
+  const open = !!view && !minimized
 
   function update(job: Upload) {
     pending.current = job
@@ -43,6 +47,8 @@ export default function UploadButton({ active, disabled, directory, address, sen
     window.clearTimeout(timer.current)
     pending.current = null
     setView(null)
+    minimize(false)
+    busyChange(false)
     if (cancel && job) send({ type: 'files', action: 'cancel', id: job.id })
   }
   function fail(message: string) {
@@ -53,7 +59,7 @@ export default function UploadButton({ active, disabled, directory, address, sen
     window.clearTimeout(timer.current)
     timer.current = window.setTimeout(() => {
       if (pending.current === job) fail(job.phase === 'confirm' ? '确认已超时，请重新选择文件。' : '上传等待超时。请刷新目录核对文件。')
-    }, transferTimeout + 3000)
+    }, (job.phase === 'sending' ? transferTimeout : confirmationTimeout) + 3000)
   }
 
   React.useLayoutEffect(() => {
@@ -64,7 +70,10 @@ export default function UploadButton({ active, disabled, directory, address, sen
   }, [open])
 
   React.useEffect(() => {
-    if (!active && pending.current) close()
+    if (!active && pending.current) {
+      if (pending.current.phase === 'prepare' || pending.current.phase === 'confirm') close()
+      else minimize(true)
+    }
   }, [active])
 
   React.useEffect(() => () => {
@@ -76,7 +85,7 @@ export default function UploadButton({ active, disabled, directory, address, sen
 
   function begin(file: File) {
     if (!file || pending.current || !active || disabled || !directory) return
-    if (file.size > transferLimit) return error('单个文件不能超过 8 MiB。')
+    if (file.size > transferLimit) return error('单个文件不能超过 1 GiB。')
     if (!validName(file.name)) return error('文件名包含路径或不可见字符，请重命名。')
     const job: Upload = { id: crypto.randomUUID(), path: directory, file, offset: 0, phase: 'prepare' }
     update(job)
@@ -92,6 +101,8 @@ export default function UploadButton({ active, disabled, directory, address, sen
     if (!job?.ticket || job.phase !== 'confirm') return
     if (!active || disabled || directory !== job.path) return fail('当前会话或目录已切换，请重新选择文件。')
     job.phase = 'sending'
+    busyChange(true)
+    job.started = performance.now()
     update(job)
     startTimer(job)
     if (!send({
@@ -107,12 +118,17 @@ export default function UploadButton({ active, disabled, directory, address, sen
       const data = await job.file.slice(offset, offset + length).arrayBuffer()
       if (pending.current !== job) return
       if (data.byteLength !== length) return fail('文件大小已变化，请重新选择。')
-      const chunk = btoa(String.fromCharCode(...new Uint8Array(data)))
+      const bytes = new Uint8Array(data) as Uint8Array & { toBase64?: () => string }
+      const chunk = bytes.toBase64 ? bytes.toBase64() : btoa(String.fromCharCode(...bytes))
       if (!send({ type: 'files', id: job.id, action: 'chunk', transfer: { offset, chunk } }))
         return fail('本机通道未连接。')
       job.offset += length
       // Display acknowledged bytes, not merely queued bytes.
-      if (offset % (256 * 1024) === 0) setView({ ...job, offset })
+      const now = performance.now()
+      if (!job.drawn || now - job.drawn > 180) {
+        job.drawn = now
+        setView({ ...job, offset })
+      }
     } catch {
       if (pending.current === job) fail('无法读取所选文件，请重新选择。')
     }
@@ -149,11 +165,15 @@ export default function UploadButton({ active, disabled, directory, address, sen
       event.target.value = ''
       if (file) begin(file)
     }} />
-    <button type="button" className="sf-upload" title="上传新文件到当前目录" disabled={!directory || disabled || !active}
+    {busy && minimized ?
+      <button type="button" className="sf-upload" title="查看上传进度" onClick={() => minimize(false)}>
+        <Upload size={14} /> 上传 {Math.floor(view.offset * 100 / (view.file.size || 1))}%
+      </button> :
+      <button type="button" className="sf-upload" title="上传新文件到当前目录" disabled={!directory || disabled || !active}
       onClick={() => picker.current?.click()}>
       <Upload size={14} /> 上传
-    </button>
-    {view && <dialog className="sf-confirm" ref={dialog} aria-labelledby={title}
+    </button>}
+    {open && <dialog className="sf-confirm" ref={dialog} aria-labelledby={title}
       onKeyDown={event => event.stopPropagation()}
       onCancel={event => {
         event.preventDefault()
@@ -167,12 +187,13 @@ export default function UploadButton({ active, disabled, directory, address, sen
       </dl>
       {busy ? <div role="status">
         <progress aria-label="上传进度" max={view.file.size || 1} value={view.offset} />
-        {view.phase === 'publishing' ? '正在确认远端文件…' : formatBytes(view.offset) + ' / ' + formatBytes(view.file.size)}
+        {view.phase === 'publishing' ? '正在确认远端文件…' : transferProgress(view.offset, view.file.size, view.started)}
       </div> : <p><ShieldCheck size={16} />仅新增，同名文件或链接不会被覆盖。需要服务器支持 OpenSSH 硬链接扩展。</p>}
       <div className="sf-actions">
         <button type="button" disabled={view.phase === 'publishing'} onClick={() => close()}>
           {busy ? '取消上传' : '取消'}
         </button>
+        {busy && <button type="button" onClick={() => minimize(true)}>后台传输</button>}
         {!busy && <button type="button" disabled={view.phase !== 'confirm'} onClick={confirmUpload}>
           {view.phase === 'prepare' ? <LoaderCircle size={15} /> : <Upload size={15} />}
           确认上传

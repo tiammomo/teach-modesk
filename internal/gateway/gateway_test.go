@@ -205,3 +205,20 @@ func TestManagedStartPage(t *testing.T) {
 		}
 	}
 }
+
+func TestRoleDenialKeepsSession(t *testing.T) {
+	h := listener(t, func(context.Context, string, string, json.RawMessage) (any, int, error) {
+		return nil, 403, errors.New("未授权")
+	}, nil)
+	b := login(t, h)
+	r := serve(h, b.request("/api/mock", "{}"))
+	if r.Code != 403 || r.Header().Get("X-Desk-Denial") != "role" {
+		t.Fatal(r)
+	}
+	invalid := b.request("/api/mock", "{}")
+	invalid.Header.Del("X-Desk-Token")
+	r = serve(h, invalid)
+	if r.Code != 403 || r.Header().Get("X-Desk-Denial") != "" {
+		t.Fatal(r)
+	}
+}

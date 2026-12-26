@@ -10,7 +10,11 @@ import (
 )
 
 const (
-	transferLimit     = 8 << 20
+	transferLimit     = 1 << 30
+	legacyLimit       = 8 << 20
+	windowSize        = 256 << 10
+	transferDuration  = 2 * time.Hour
+	transferIdle      = 60 * time.Second
 	blockSize         = 32 << 10
 	transferTimeout   = 2 * time.Minute
 	hardlinkExtension = "hardlink@openssh.com"
@@ -44,7 +48,7 @@ func (f *fileService) prepare(req fileRequest, frame transferFrame) payload {
 		return failure(req.ID, "请检查文件名，不能包含路径、控制字符或首尾空白。")
 	}
 	if frame.Size == nil || *frame.Size > transferLimit {
-		return failure(req.ID, "单个文件不能超过 8 MiB。")
+		return failure(req.ID, "单个文件不能超过 1 GiB。")
 	}
 	// One confirmation per tab. Selecting a file never contacts the remote.
 	f.permit = &uploadPermit{
@@ -76,8 +80,7 @@ func (f *fileService) deliver(frame transferFrame) payload {
 		}
 	}
 	id := f.active.id
-	f.active.cancel()
-	f.active, f.upload = nil, nil
+	f.retire()
 	return failure(id, "上传分片不完整或顺序异常，已中止。")
 }
 
@@ -234,14 +237,24 @@ func (s *sftpReader) writeChunks(ctx context.Context, handle string, pipe *uploa
 // Stream a bounded number of chunks directly to the local socket. Neither
 // the SFTP channel nor JSON encoder retains a complete large download.
 func (s *sftpReader) stream(source string, report func(payload) error) (payload, error) {
-	const limitError = fileError("仅支持下载已知大小且不超过 8 MiB 的普通文件。")
+	return s.streamSized(source, nil, report)
+}
+
+// The browser chooses its destination using the size from the directory.
+// Refuse changes before the first block, including growth past the memory
+// threshold. Clients without flow control keep their original 8 MiB limit.
+func (s *sftpReader) streamSized(source string, selected *uint32, report func(payload) error) (payload, error) {
+	const limitError = fileError("仅支持下载已知大小且不超过 1 GiB 的普通文件。")
 	const changed = fileError("文件大小发生变化，请刷新后重试。")
 	expected, err := s.stat(fxpLstat, source, false)
 	if err != nil {
 		return nil, err
 	}
-	if expected == nil || *expected > transferLimit {
+	if expected == nil || *expected > transferLimit || selected == nil && *expected > legacyLimit {
 		return nil, limitError
+	}
+	if selected != nil && uint64(*selected) != *expected {
+		return nil, changed
 	}
 	return s.withHandle(source, false, func(handle string) (payload, error) {
 		size, err := s.stat(fxpFstat, handle, false)
@@ -252,7 +265,7 @@ func (s *sftpReader) stream(source string, report func(payload) error) (payload,
 			return nil, changed
 		}
 		for offset := uint64(0); offset < *size; {
-			want := min(blockSize, *size-offset)
+			want := min(windowSize, *size-offset)
 			data, err := s.readAt(handle, offset, int(want), false)
 			if err != nil {
 				return nil, err

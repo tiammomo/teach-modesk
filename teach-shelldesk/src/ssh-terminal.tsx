@@ -283,6 +283,7 @@ export default deskUI.view(
     }
     async function toggleFiles(open, event = undefined) {
       if (state.value !== 'ready') return notify('请先连接终端。', 'info')
+      if (!open && files.value?.allowClose?.() === false) return
       filesOpen.value = open
       searchOpen.value = false
       if (open && !filePanel.value) {
@@ -737,6 +738,7 @@ export default deskUI.view(
                 demo={$input.profile.demo}
                 active={$input.active}
                 reserveTail={reserveTail}
+                onTransfer={value => emit('transfer', value)}
                 onClose={($event: any) => {
                   toggleFiles(false, $event)
                 }}

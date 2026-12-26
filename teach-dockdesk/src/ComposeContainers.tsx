@@ -75,6 +75,7 @@ export default deskUI.view(
             />
             {'异常优先'}
           </label>
+          {$input.management}
           <div data-ui-b9fcc27c={''} className={'spacer'} />
           <span data-ui-b9fcc27c={''} className={'project-counter muted'}>
             {deskUI.text($input.entries.length)}

@@ -7,6 +7,7 @@ import {
   Layers,
   History,
   UsersRound,
+  ShieldCheck,
   Sun,
   Moon,
   Play,
@@ -22,6 +23,7 @@ import { builtins, maxSuites, readSuites, suiteStorageKey, validateDraft } from 
 import { byId } from './catalog.mjs'
 import './suites.css'
 import './ops.css'
+import Access from './Access'
 import ExtensionShelf from './ExtensionShelf'
 
 const tabs = [
@@ -39,6 +41,7 @@ const tabs = [
     desc: '通过指定的共享目录分发工具组合，保留各自的连接设置。',
     icon: UsersRound,
   },
+  { id: 'access', title: '权限与审计', desc: '查看本机身份、工具权限和跨会话操作记录。', icon: ShieldCheck },
   { id: 'extensions', title: '本地扩展', desc: '安装、组合和导入本地文本处理工具。', icon: Blocks },
   {
     id: 'events',
@@ -369,6 +372,7 @@ export default function Ops({ theme, onToggle }: SuiteProps) {
           {(active.id === 'kube' || active.id === 'loki') && (
             <Observe key={active.id} kind={active.id} ask={(text) => select(tabs[2], text)} />
           )}
+          {active.id === 'access' && <Access />}
           {active.id === 'events' && <Activity />}
           {active.id === 'team' && <Team />}
           {active.id === 'assist' && <Assist seed={seed} />}

@@ -29,7 +29,7 @@ const (
 
 // Only the explicit grant at connect time creates this capability. Never retain
 // CSV data or an open writable connection between the two independent requests.
-type importAccess struct {
+type sqliteWriteGrant struct {
 	file   os.FileInfo
 	intent *importIntent // protected by Service.mu
 }
@@ -49,9 +49,9 @@ type importRequest struct {
 	Confirm string `json:"confirm,omitempty"`
 }
 
-func allowNewTable(cfg config) (*importAccess, error) {
+func allowSQLiteWrite(cfg config) (*sqliteWriteGrant, error) {
 	if cfg.engine != "sqlite" {
-		return nil, errors.New("只有本机 SQLite 文件可以单独授权导入。")
+		return nil, errors.New("只有本机 SQLite 文件可以单独授权写入。")
 	}
 	info, err := os.Lstat(cfg.path)
 	// Never turn a placeholder, link or arbitrary empty file into a database.
@@ -59,10 +59,10 @@ func allowNewTable(cfg config) (*importAccess, error) {
 	if err != nil || !info.Mode().IsRegular() || info.Size() < 100 {
 		return nil, errors.New("请选择已经初始化的 SQLite 文件原件。")
 	}
-	return &importAccess{file: info}, nil
+	return &sqliteWriteGrant{file: info}, nil
 }
 
-func (a *importAccess) sameFile(path string) bool {
+func (a *sqliteWriteGrant) sameFile(path string) bool {
 	now, err := os.Lstat(path)
 	return err == nil && now.Mode().IsRegular() && now.Size() >= 100 && os.SameFile(a.file, now)
 }
@@ -190,10 +190,10 @@ func decodeImport(body json.RawMessage, req *importRequest) error {
 	return nil
 }
 
-// The sole writable SQLite path creates a fresh table and populates it in a
+// The SQLite import path creates a fresh table and populates it in a
 // single transaction. Never accept a filename, SQL, type or conflict policy
 // from the import request. All cell values are bound, including empty strings.
-func writeNewTable(ctx context.Context, path string, access *importAccess, name string, cols []string, rows [][]string) error {
+func writeNewTable(ctx context.Context, path string, access *sqliteWriteGrant, name string, cols []string, rows [][]string) error {
 	db, err := sqlite3.OpenFlags(path, sqlite3.OPEN_READWRITE|sqlite3.OPEN_NOFOLLOW)
 	if err != nil {
 		return err

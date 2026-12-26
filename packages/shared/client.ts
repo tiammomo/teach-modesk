@@ -44,7 +44,7 @@ export async function api<T = any>(
     throw new Error('无法访问本地工作台。请确认服务已启动，在底栏检查连接。')
   }
   if (!keepalive && proof === token) {
-    if (res.status === 403) record('expired')
+    if (res.status === 403 && res.headers.get('X-Desk-Denial') !== 'role') record('expired')
     else if (path === '/api/desk/status') record(res.ok && result?.app === appName ? 'online' : 'offline')
     else if (res.ok) record('online')
   }

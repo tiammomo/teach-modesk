@@ -309,3 +309,22 @@ func TestPinnedEncryptedKeyAndBadPassword(t *testing.T) {
 	}
 	p.wait(t)
 }
+
+func TestSessionCapacityRejectsHandshakeBeforeUpgrade(t *testing.T) {
+	s := New()
+	s.reserved = maxSessions
+	req := httptest.NewRequest(http.MethodGet, "http://127.0.0.1/api/ssh", nil)
+	req.Header.Set("Sec-WebSocket-Protocol", "desk."+strings.Repeat("a", 64))
+	response := httptest.NewRecorder()
+	s.Upgrade(response, req, "session")
+	if response.Code != http.StatusTooManyRequests || s.reserved != maxSessions {
+		t.Fatal("too many upgrades accepted")
+	}
+	s.reserved--
+	response = httptest.NewRecorder()
+	s.Upgrade(response, req, "session")
+	if response.Code != http.StatusBadRequest || s.reserved != maxSessions-1 {
+		t.Fatal("failed upgrade retained reserved slot")
+	}
+	s.Close()
+}

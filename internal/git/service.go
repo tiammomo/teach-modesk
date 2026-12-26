@@ -1,5 +1,5 @@
 // Package git reads a trusted local worktree through a bounded Git CLI.
-// Local changes are opt-in and require a single-use preview ticket.
+// Changes are opt-in and require a single-use preview ticket.
 package git
 
 import (
@@ -8,6 +8,8 @@ import (
 	"errors"
 	"os"
 	"sync"
+
+	"github.com/moyuan-teach/teach-modesk/internal/governance"
 )
 
 type object = map[string]any
@@ -22,6 +24,8 @@ func bad(message string) error              { return fail(400, message) }
 
 type Service struct {
 	allowStage bool
+	remote     *remoteTarget
+	changeMu   sync.Mutex
 	mu         sync.Mutex
 	tickets    map[string]ticket
 	lifetime   context.Context
@@ -30,7 +34,8 @@ type Service struct {
 
 func New() *Service {
 	ctx, cancel := context.WithCancel(context.Background())
-	return &Service{allowStage: os.Getenv("GITDESK_ALLOW_STAGE") == "1",
+	return &Service{allowStage: os.Getenv("GITDESK_ALLOW_STAGE") == "1" && governance.Allowed("git.write"),
+		remote:  authorizedRemote(),
 		tickets: make(map[string]ticket), lifetime: ctx, close: cancel}
 }
 func (s *Service) Close() {
@@ -42,7 +47,7 @@ func (s *Service) Close() {
 
 func (s *Service) Handle(ctx context.Context, path, session string, body json.RawMessage) (any, int, error) {
 	switch path {
-	case "/api/git/prepare-local", "/api/git/apply-local", "/api/git/overview", "/api/git/files", "/api/git/patch", "/api/git/conflict", "/api/git/prepare", "/api/git/stage", "/api/git/compare", "/api/git/file-log", "/api/git/file-revision":
+	case "/api/git/remote", "/api/git/prepare-remote", "/api/git/apply-remote", "/api/git/prepare-local", "/api/git/apply-local", "/api/git/overview", "/api/git/files", "/api/git/patch", "/api/git/conflict", "/api/git/prepare", "/api/git/stage", "/api/git/compare", "/api/git/file-log", "/api/git/file-revision":
 	default:
 		return nil, 0, nil
 	}
@@ -83,13 +88,35 @@ func (s *Service) dispatch(ctx context.Context, route, session string, input obj
 	group, _ := input["group"].(string)
 	base, _ := input["base"].(string)
 	oid, _ := input["oid"].(string)
+	// GitDesk can serve multiple tabs. Serialize writes to the authorized
+	// worktree with remote checks so another tab cannot stage or commit
+	// between the final branch check and the native fast-forward.
+	if s.remote != nil && s.remote.repo == r.cwd {
+		switch route {
+		case "/api/git/remote", "/api/git/prepare-remote", "/api/git/apply-remote", "/api/git/stage", "/api/git/apply-local":
+			if !s.changeMu.TryLock() {
+				return nil, fail(409, "正在处理另一次变更，请稍后重试。")
+			}
+			defer s.changeMu.Unlock()
+		}
+	}
 	switch route {
 	case "/api/git/overview":
 		ref, ok := input["ref"].(string)
 		if !ok && input["ref"] != nil {
 			return nil, bad("找不到该引用，请返回全部提交。")
 		}
-		return r.overview(ref, s.allowStage)
+		result, err := r.overview(ref, s.allowStage)
+		if err != nil {
+			return nil, err
+		}
+		result["allowRemote"] = s.remote != nil && r.cwd == s.remote.repo && session != ""
+		return result, nil
+	case "/api/git/remote", "/api/git/prepare-remote", "/api/git/apply-remote":
+		if s.remote == nil || r.cwd != s.remote.repo || session == "" {
+			return nil, fail(405, "此仓库未授权远程协作。")
+		}
+		return s.syncRemote(r, session, route, input)
 	case "/api/git/files":
 		return r.commitFiles(oid)
 	case "/api/git/patch":

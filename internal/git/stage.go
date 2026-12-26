@@ -72,6 +72,7 @@ type snapshot struct {
 
 type ticket struct {
 	local                     *localAction
+	remote                    *remoteAction
 	cwd, path, group, session string
 	state                     state
 	expires                   time.Time
@@ -292,7 +293,7 @@ func (s *Service) confirm(r *repository, path, group, session string, input obje
 	key, _ := input["token"].(string)
 	s.mu.Lock()
 	t, ok := s.tickets[key]
-	if !ok || t.local != nil || t.session != session || t.cwd != r.cwd || t.path != path || t.group != group || input["confirm"] != true || !t.expires.After(time.Now()) {
+	if !ok || t.local != nil || t.remote != nil || t.session != session || t.cwd != r.cwd || t.path != path || t.group != group || input["confirm"] != true || !t.expires.After(time.Now()) {
 		s.mu.Unlock()
 		return nil, fail(409, "确认已失效，请重新检查文件。")
 	}

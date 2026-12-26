@@ -110,3 +110,94 @@ test('无硬链接扩展时拒绝上传，仍可读取文件', async ({page}) =>
     await expect(files.locator('pre')).toHaveText(server.text.toString())
   } finally {server.close()}
 })
+
+test('超过 8 MiB 的下载逐块写入，慢磁盘只挂起一个窗口，取消中止写入并回收通道', async ({ page }) => {
+  const server = await startFiles()
+  try {
+    const name = 'big-stream.bin'
+    const content = Buffer.alloc(8 * 1024 * 1024 + 177, 123)
+    content.write('first')
+    content.write('last', content.length - 4)
+    server.records.set(name, content)
+    // A browser-managed private file exercises actual streaming writes without
+    // opening a system picker or touching any user-selected file.
+    await page.addInitScript(() => {
+      window.saved = { aborted: 0, blocks: 0, size: 0, slow: true }
+      window.showSaveFilePicker = async ({suggestedName}) => {
+        const dir = await navigator.storage.getDirectory()
+        const file = await dir.getFileHandle(suggestedName, {create:true})
+        window.saved.file = file
+        return {
+          getFile: () => file.getFile(),
+          async createWritable(options) {
+            const writer = await file.createWritable(options)
+            return {
+              async write(bytes) {
+                window.saved.blocks++
+                window.saved.size = Math.max(window.saved.size, bytes.byteLength)
+                if (window.saved.slow) await new Promise(resolve => { window.unblock = resolve })
+                return writer.write(bytes)
+              },
+              close: () => writer.close(),
+              async abort() {
+                await writer.abort()
+                window.saved.aborted++
+                window.unblock()
+              },
+            }
+          },
+        }
+      }
+    })
+    const {files} = await open(page, server)
+    const start = () => files.getByTitle('下载 ' + name, {exact:true}).click()
+    await start()
+    await expect.poll(() => page.evaluate(() => window.saved.blocks)).toBe(1)
+    expect(server.state.reads.at(-1).offset).toBeLessThan(262144)
+    await files.getByRole('button', {name:'取消',exact:true}).click()
+    await expect.poll(() => page.evaluate(() => window.saved.aborted)).toBe(1)
+    await expect.poll(() => server.state.closed).toBe(server.state.channels)
+    expect(server.state.reads.at(-1).offset).toBeLessThan(262144)
+    await page.evaluate(() => { window.saved.slow = false })
+    await start()
+    await expect(files.getByText('已保存 ' + name)).toBeVisible({ timeout: 20000 })
+    const result = await page.evaluate(async () => {
+      const file = await window.saved.file.getFile()
+      return {
+        size: file.size, start: await file.slice(0,5).text(), end: await file.slice(-4).text(),
+        largest: window.saved.size,
+      }
+    })
+    expect(result).toEqual({ size: content.length, start: 'first', end: 'last', largest: 262144 })
+    const reads = server.state.reads.length
+    await start()
+    await expect(files.getByRole('alert')).toContainText('无法覆盖已有内容')
+    expect(server.state.reads.length).toBe(reads)
+    expect(server.state.input).toBe('')
+  } finally {server.close()}
+})
+
+test('上传可最小化并切换到另一个会话，不转发内容，返回原会话可看到结果', async ({page}) => {
+  const server = await startFiles({uploads:true})
+  try {
+    const {files, dialog, choose, confirm} = await open(page, server)
+    server.state.slow = true
+    const name = 'background.bin'
+    const body = Buffer.alloc(512 * 1024, 82)
+    await choose(name, body)
+    await confirm()
+    await dialog.getByRole('button',{name:'后台传输'}).click()
+    await expect(files.getByTitle('查看上传进度')).toBeVisible()
+    await page.locator('.ssh-layout').getByTitle('会话管理').click()
+    const sessions = page.getByRole('dialog',{name:'会话管理'})
+    await expect(sessions).toContainText('上传中')
+    await sessions.getByRole('button', {name:/切换到 .*web-01/}).click()
+    await expect(page.locator('.ssh-pane:visible')).toContainText('本地演示')
+    await expect.poll(() => server.records.has(name), {timeout:10000}).toBe(true)
+    await page.locator('.ssh-tab-btn').filter({hasText:'127.0.0.1'}).click()
+    await expect(files.getByText('已上传 ' + name)).toBeVisible()
+    await expect(files.getByTitle(name, {exact:true})).toBeVisible()
+    expect(server.records.get(name).equals(body)).toBe(true)
+    expect(server.state.input).toBe('')
+  } finally {server.close()}
+})

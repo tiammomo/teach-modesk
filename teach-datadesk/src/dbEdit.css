@@ -1,0 +1,87 @@
+.db-edit-open svg { color:var(--accent) }
+.db-edit.modal { width:min(886px,calc(100vw - 28px)); max-height:92dvh; padding:0; font-size:13px; overflow:auto; overflow-wrap:anywhere }
+.db-edit header,.db-edit footer,.de-tools,.de-step,.de-pager,.de-tray,.de-confirm p { display:flex; align-items:center; gap:9px }
+.db-edit header { padding:17px 20px; border-bottom:1px solid var(--line); gap:12px }
+.de-logo { flex:none; width:38px; height:38px; color:var(--accent); background:var(--tint); display:grid; place-items:center; border-radius:11px }
+.de-heading { min-width:0 }
+.db-edit small,.de-pager,.de-step { color:var(--muted); font-size:12px; font-weight:400 }
+.de-heading small { display:block; margin-top:2px }
+.de-heading svg,.de-field svg,.de-table th svg { vertical-align:middle; margin-right:2px }
+.db-edit em { color:var(--muted); font-family:var(--mono); font-size:11px }
+.db-edit footer { padding:15px 20px; border-top:1px solid var(--line); background:var(--panel); justify-content:flex-end }
+.db-edit .de-delete { color:var(--red) }
+.de-content { padding:18px 20px; color:var(--subtle) }
+.de-content footer { margin:20px -20px -18px }
+.de-tools,.de-step { padding:15px 20px }
+.de-tools .input { height:33px }
+.de-tools select.input { width:33%; max-width:280px }
+.de-step { background:var(--panel); justify-content:space-between; flex-wrap:wrap }
+.de-step .mono { color:var(--accent); font-weight:600; font-size:14px }
+.de-search { display:flex; align-items:center; position:relative; flex:1; min-width:0; margin-left:auto; max-width:240px }
+.de-search .icon-btn { position:absolute; right:3px }
+.de-search .input { padding-right:30px }
+.de-error { color:var(--red); background:color-mix(in srgb,var(--red) 7%,var(--surface)); padding:11px 20px; font-size:12px }
+.de-table { overflow:auto; max-height:43dvh; margin:0 20px; border:1px solid var(--line); border-radius:9px; min-height:150px }
+.de-table table { border-spacing:0; min-width:100%; font-size:12px; line-height:1.6; font-variant-numeric:tabular-nums }
+.de-table td,.de-table th { padding:6px 13px; text-align:left; overflow:hidden; white-space:nowrap; text-overflow:ellipsis; max-width:248px; border-bottom:1px solid var(--line); border-right:1px solid var(--line) }
+.de-table th { position:sticky; top:0; z-index:2; font-weight:600; background:var(--panel); padding-block:9px }
+.de-table th small { font-family:var(--mono); font-size:10px }
+.de-table td:last-child,.de-table th:last-child { border-right:0 }
+.de-table tbody tr:last-child td { border-bottom:0 }
+.de-table tr:hover td { background-color:var(--soft) }
+.de-table tr>:first-child { position:sticky; left:0; text-align:center; padding-inline:6px; width:80px; min-width:80px }
+.de-table th:first-child { z-index:3 }
+.de-table td:first-child { background-color:var(--surface); padding-block:4px; z-index:1 }
+.de-table td:first-child button { vertical-align:middle }
+.de-table .de-trash:hover { color:var(--red) }
+.de-table .de-delete td:not(:first-child) { text-decoration:line-through }
+.de-table td.de-changed { background:var(--tint); font-weight:600 }
+.de-table p { text-align:center; color:var(--muted); padding:35px 14px }
+.de-pager { padding:6px 20px; font-variant-numeric:tabular-nums; gap:4px }
+.de-tray { padding:0 20px 12px; gap:6px; overflow:auto }
+.de-chip { max-width:180px; display:inline-flex; align-items:center; font-size:12px; padding:3px 7px; border-radius:6px; font-weight:500; flex:none; background:color-mix(in srgb,currentColor 9%,var(--surface)) }
+.de-tray .de-chip { gap:6px; padding:3px 6px 3px 9px }
+.de-tray button { font-size:12px; min-height:20px; min-width:19px }
+.de-revise { text-decoration:underline; text-underline-offset:3px; font-weight:600 }
+.de-path { max-height:5em; overflow:auto; word-break:break-all }
+.de-insert,.de-to { color:var(--green) }
+.de-update { color:var(--blue) }
+.de-delete,.de-from { color:var(--red) }
+.de-fields,.de-diffs { max-height:52dvh; overflow:auto; padding:4px 20px 14px }
+.de-field { display:grid; grid-template-columns:minmax(100px,1fr) minmax(0,3fr) 100px; align-items:center; gap:14px; padding:12px 0 }
+.de-field+.de-field { border-top:1px solid var(--line) }
+.db-edit .de-field label { gap:2px; color:var(--subtle); font-size:13px }
+.de-field .input:disabled { background:var(--panel); color:var(--muted) }
+.de-field textarea.input { min-height:35px }
+.de-diffs { max-height:34dvh }
+.de-diffs section { padding:11px 0 }
+.de-diffs section+section { border-top:1px solid var(--line) }
+.de-diffs h3,.de-diffs section>div { display:flex; align-items:baseline; gap:10px; font-weight:500; font-size:12px }
+.de-diffs section>div { padding:5px 0; color:var(--muted) }
+.de-diffs h3 { margin-bottom:6px }
+.de-diffs section>div span { flex:none; width:19% }
+.de-diffs code { flex:1; min-width:0; white-space:pre-wrap }
+.de-diffs section>div code { padding:3px 7px; border-radius:4px; background:color-mix(in srgb,currentColor 7%,var(--surface)) }
+.de-confirm { padding-top:4px }
+.de-confirm p { padding:10px; background:var(--tint); color:var(--accent); border-radius:7px; margin-bottom:12px; font-size:12px }
+@media(max-width:900px){
+ .db-edit-open.btn { width:32px; padding:0 }
+ .db-edit-open span { display:none }
+}
+@media(max-width:620px){
+ .db-edit header,.db-edit footer,.de-tools,.de-step,.de-pager,.de-tray,.de-error,.de-content,.de-fields,.de-diffs { padding-inline:12px }
+ .de-table { margin-inline:12px }
+ .de-content footer { margin-inline:-12px }
+ .de-heading small { font-size:11px }
+ .de-tools { flex-wrap:wrap; gap:7px }
+ .de-tools select.input { width:100%; max-width:none }
+ .de-search { margin:0; max-width:none }
+ .de-search input.input { font-size:12px }
+ .de-field { grid-template-columns:minmax(0,1fr) 90px; gap:6px }
+ .db-edit .de-field label { grid-column:1/-1; flex-direction:row; justify-content:space-between; flex-wrap:wrap }
+ .de-diffs section>div { gap:5px; flex-wrap:wrap }
+ .de-diffs section>div span { width:100% }
+ .db-edit footer { gap:5px }
+ .db-edit footer .btn,.de-add.btn { padding-inline:8px }
+ .db-edit footer small { font-size:11px }
+}

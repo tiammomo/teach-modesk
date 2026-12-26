@@ -39,6 +39,7 @@ import Shell from '../../packages/dev/Shell.tsx'
 import DockLogs from './DockLogs.tsx'
 import DockStats from './DockStats.tsx'
 import DockDiagnostic from './DockDiagnostic.tsx'
+import ComposeActions from './ComposeActions'
 import ComposeContainers from './ComposeContainers.tsx'
 import { issueFor, projectRows, projectServices } from './compose.mjs'
 import { api, notify, closeSidebar } from '../../packages/shared/client'
@@ -826,6 +827,16 @@ export default deskUI.view('App', ($input, $send) => {
           {project.value ? (
             <ComposeContainers
               project={project.value}
+              management={local.value && data.value.control ? (
+                <ComposeActions
+                  key={JSON.stringify([project.value,service.value])}
+                  project={project.value}
+                  service={service.value}
+                  disabled={busy.value || !!failure.value}
+                  lock={(value) => { controlling.value = busy.value = value }}
+                  refresh={() => readList()}
+                />
+              ) : null}
               groups={services.value}
               entries={projectEntries.value}
               selected={selected.value?.id}

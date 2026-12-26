@@ -53,6 +53,7 @@ import { layoutForRun, newLayout } from './dbLayout'
 import { engines, orders, products, revenue, sampleSQL, tab, dirty } from './db'
 import './db.css'
 
+const EditData = React.lazy(() => import('./dbEdit'))
 const ImportCSV = React.lazy(() => import('./dbImport'))
 
 export type Engine = keyof typeof engines
@@ -74,7 +75,7 @@ export type Profile = {
   tls: boolean
   needsCA: boolean
 }
-type Connected = { allowImport?: boolean; id: string; name: string; engine: Engine; schema: SchemaTable[]; profile?: Profile }
+type Connected = { allowEdit?: boolean; allowImport?: boolean; id: string; name: string; engine: Engine; schema: SchemaTable[]; profile?: Profile }
 type Snippet = { title: string; sql: string; time?: string }
 export type Result = {
   columns: string[]
@@ -392,7 +393,7 @@ WHERE o.order_no = 'MO20261208108';`
       releaseProfile({ id: source.id })
     }
   }
-  function connected({ id, schema, engine, name, profile = null, allowImport = false }: Connected, previous: Connection = null) {
+  function connected({ id, schema, engine, name, profile = null, allowImport = false, allowEdit = false }: Connected, previous: Connection = null) {
     if (previous) {
       if (!connections.value.includes(previous)) return releaseProfile({ id })
       stopTasks(previous)
@@ -401,6 +402,7 @@ WHERE o.order_no = 'MO20261208108';`
         id,
         expired: false,
         allowImport,
+        allowEdit,
         profile,
       })
       updateSchema(previous, schema)
@@ -441,6 +443,7 @@ WHERE o.order_no = 'MO20261208108';`
       schema,
       profile,
       allowImport,
+      allowEdit,
       tabs: demo ? [first, sales] : [first],
       active: first.id,
       history: [],
@@ -775,8 +778,25 @@ WHERE o.order_no = 'MO20261208108';`
           <>
             <span className="db-readonly optional">
               <ShieldCheck size={15} />
-              {connection.value?.allowImport ? ' SQL 只读' : ' 只读模式'}
+              {connection.value?.allowImport || connection.value?.allowEdit ? ' SQL 只读' : ' 只读模式'}
             </span>
+            {import.meta.env.MODE !== 'classroom' && connection.value?.allowEdit && (
+              <React.Suspense fallback={null}>
+                <EditData
+                  key={connection.value.id}
+                  id={connection.value.id}
+                  path={connection.value.profile.path}
+                  tables={connection.value.schema.filter(t => t.kind === 'table' && t.columns.filter(c => c.pk).length === 1).map(t => t.name)}
+                  preferred={active.value?.table?.name}
+                  disabled={!!connection.value.refresh || connection.value.closing || connection.value.expired}
+                  onCommitted={({table, count}) => {
+                    const changed = connection.value.schema.find(t => t.name === table)
+                    if (changed) preview(changed)
+                    notify(table + ' 已提交 ' + count + ' 项变更，其他查询结果请按需重新运行。')
+                  }}
+                />
+              </React.Suspense>
+            )}
             {import.meta.env.MODE !== 'classroom' && connection.value?.allowImport && (
               <React.Suspense fallback={null}>
                 <ImportCSV

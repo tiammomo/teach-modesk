@@ -15,6 +15,8 @@ import (
 	"time"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/moyuan-teach/teach-modesk/internal/governance"
 )
 
 // A shared folder contains immutable, explicitly published tool arrangements.
@@ -131,7 +133,7 @@ func teamQuery(data []byte) (any, int, error) {
 		return nil, 400, errors.New("只能共享组合名称和工具顺序。")
 	}
 	dir := os.Getenv("MODESK_TEAM_DIR")
-	result := teamResult{Enabled: filepath.IsAbs(dir), Editor: filepath.IsAbs(dir) && os.Getenv("MODESK_TEAM_ROLE") == "editor", Items: []publication{}}
+	result := teamResult{Enabled: filepath.IsAbs(dir), Editor: filepath.IsAbs(dir) && os.Getenv("MODESK_TEAM_ROLE") == "editor" && governance.Allowed("team.publish"), Items: []publication{}}
 	if req.Suite != nil && !result.Editor {
 		return nil, 403, errors.New("当前工作台没有发布权限。")
 	}
@@ -144,6 +146,22 @@ func teamQuery(data []byte) (any, int, error) {
 		return nil, 503, denied
 	}
 	defer root.Close()
+	if req.Suite != nil {
+		// A shared directory may have multiple publishers on different machines.
+		// Serialize the size check and publication without overwriting another file.
+		const lock = ".modesk-publish.lock"
+		file, err := root.OpenFile(lock, os.O_CREATE|os.O_EXCL|os.O_WRONLY, 0600)
+		if errors.Is(err, os.ErrExist) {
+			return nil, 409, errors.New("其他成员正在发布，请稍后再试。若持续占用请管理员检查发布锁。")
+		}
+		if err != nil {
+			return nil, 503, denied
+		}
+		defer root.Remove(lock)
+		if file.Close() != nil {
+			return nil, 503, denied
+		}
+	}
 	items, err := readTeam(root)
 	if err != nil {
 		return nil, 503, denied

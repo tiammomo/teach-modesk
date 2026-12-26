@@ -12,6 +12,7 @@ import {
   FolderOpen,
   KeyRound,
   Monitor,
+  PanelsTopLeft,
   Pencil,
   Plus,
   Rows2,
@@ -29,7 +30,8 @@ import {
 import Shell from '../../packages/core/Shell.tsx'
 import SshProfile from './ssh-profile.tsx'
 import SshPreferences from './ssh-preferences.tsx'
-import { useWorkspace } from './ssh-workspace.js'
+import { sessionLimit, useWorkspace } from './ssh-workspace.js'
+import Sessions from './ssh-sessions'
 import { preferences } from './ssh-themes.js'
 import SshTerminal from './ssh-terminal.tsx'
 import { managed, orderExample, closeSidebar, notify } from '../../packages/shared/client'
@@ -92,10 +94,26 @@ export default deskUI.view('App', ($input, $send) => {
     changeLayout,
     swap,
     closeTab,
+    closeConfirmed,
+    pair,
     closeDisconnected,
     cycle,
     moveTab,
   } = useWorkspace()
+  const sessionManager = deskUI.cell(false)
+  function duplicate(id) {
+    const host = tabs.value.find(tab => tab.id === id)?.profile
+    if (!host) return
+    retry.value = ''
+    if (host.demo) return openTerminal(host)
+    // New connection, independent credentials and no implicit host update.
+    editor.value.open({
+      name: host.name,
+      group: host.group,
+      ...routeFields(host),
+      ...(host.jump ? { jump: routeFields(host.jump) } : {}),
+    }, false)
+  }
   const rename = deskUI.cell(null)
   const renameTab = deskUI.cell(null)
   const label = deskUI.cell('')
@@ -115,6 +133,16 @@ export default deskUI.view('App', ($input, $send) => {
     target.toggleFiles(true)
   }
   const actions = [
+    {
+      id: 'ssh-sessions',
+      label: '会话管理',
+      alias: 'SSH 会话 分屏 复制',
+      icon: PanelsTopLeft,
+      run: () => {
+        if (tabs.value.length) sessionManager.value = true
+        else notify('请先打开会话。', 'info')
+      },
+    },
     {
       id: 'ssh-files',
       label: '打开文件浏览器',
@@ -336,6 +364,8 @@ export default deskUI.view('App', ($input, $send) => {
   }
   function edit(profile = null, replace = '') {
     if (import.meta.env.MODE === 'classroom') return notify('当前为示例终端。如需连接 SSH，请从完整版工作台打开本机 ShellDesk。', 'info')
+    if (!replace && !profile && tabs.value.length >= sessionLimit)
+      return notify('最多同时打开 12 个会话标签，请先关闭不再使用的会话。', 'info')
     retry.value = replace
     editor.value.open(profile, !profile || isSaved(profile))
   }
@@ -703,7 +733,7 @@ export default deskUI.view('App', ($input, $send) => {
               {' 查找输出。快捷命令仅插入文本。'}
             </p>
             <p>
-              {'分屏时只向高亮窗格输入。用 '}
+              {'在「会话管理」中筛选、另开会话、指定分屏或批量关闭。分屏时只向高亮窗格输入。用 '}
               <kbd>{'Ctrl ⇧ ←'}</kbd>
               {' 和 '}
               <kbd>{'Ctrl ⇧ →'}</kbd>
@@ -711,7 +741,7 @@ export default deskUI.view('App', ($input, $send) => {
             </p>
             <p>
               {
-                '点击「文件」预览 UTF-8 文本前 64 KiB。真实 SFTP 会话可下载或确认上传 8 MiB 内的普通文件，上传仅支持新增。'
+                '点击「文件」预览 UTF-8 文本前 64 KiB。真实 SFTP 传输上限 1 GiB，上传仅支持新增。内嵌页或无原生保存功能时，下载上限 32 MiB。'
               }
             </p>
             <p>
@@ -805,6 +835,10 @@ export default deskUI.view('App', ($input, $send) => {
             </button>
           </div>
           <div className={'ssh-layout'}>
+            <button type="button" title="会话管理" className="ss-button" aria-haspopup="dialog"
+              disabled={!tabs.value.length} onClick={() => { sessionManager.value = true }}>
+              <PanelsTopLeft size={15} /> {tabs.value.length}
+            </button>
             {tabs.value.some((tab) => tab.state === 'closed') ? (
               <button title={'关闭已断开标签'} onClick={closeDisconnected} className={'icon-btn'}>
                 <Trash2 size={15} />
@@ -885,6 +919,7 @@ export default deskUI.view('App', ($input, $send) => {
               onState={($event: any) => {
                 tab.state = $event
               }}
+              onTransfer={value => { tab.transfer = value }}
               onSize={($event: any) => {
                 tab.size = $event
               }}
@@ -953,6 +988,20 @@ export default deskUI.view('App', ($input, $send) => {
           ) : null}
         </div>
       </Shell>
+      {sessionManager.value && <Sessions
+        tabs={tabs.value.map(tab => ({
+          id: tab.id,
+          label: tab.label,
+          state: tab.state,
+          active: selected.value === tab.id,
+          demo: !!tab.profile.demo,
+          address: tab.profile.username + '@' + tab.profile.host + (tab.profile.demo ? '' : ':' + tab.profile.port),
+          via: tab.profile.jump && endpoint(tab.profile.jump),
+          transfer: tab.transfer,
+        }))}
+        limit={sessionLimit} wide={wide.value} activate={activate} duplicate={duplicate} pair={pair}
+        remove={closeConfirmed} dismiss={() => { sessionManager.value = false }}
+      />}
       <SshPreferences
         {...deskUI.attributeProps($input)}
         ref={deskUI.attach(settings)}

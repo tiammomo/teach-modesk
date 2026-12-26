@@ -66,6 +66,8 @@ func (r *repository) localState(root *os.Root, op, value string) (*localAction, 
 	}
 	act := &localAction{operation: op, value: value}
 	switch op {
+	case "remote":
+	// The remote flow reuses the same checked HEAD and worktree restrictions.
 	case "branch":
 		exists, err := r.optional("rev-parse", "--quiet", "--verify", "refs/heads/"+value)
 		if err != nil {

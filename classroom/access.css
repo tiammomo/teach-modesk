@@ -1,0 +1,113 @@
+.access-member,
+.access-grants > div {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.access-member > span {
+  padding: 11px;
+  color: var(--jade);
+  display: grid;
+  place-items: center;
+  border-radius: 13px;
+  background: var(--wash);
+}
+.access-grants {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 6px;
+  border-block: 1px solid var(--edge);
+  padding-block: 18px;
+}
+.access-grants > div {
+  color: var(--sub);
+  font-size: 13px;
+  gap: 6px;
+}
+.access-grants > div[data-on='true'] svg {
+  color: var(--jade);
+  stroke-width: 3;
+}
+.access-grants > div[data-on='true'] {
+  color: inherit;
+  font-weight: 550;
+}
+.access-sr {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+.access-filters {
+  display: grid;
+  gap: 10px;
+  grid-template-columns: minmax(155px, 1fr) minmax(100px, 1.6fr) minmax(120px, 0.8fr);
+}
+.access-scroll {
+  max-height: 475px;
+  overflow: auto;
+  border-block: 1px solid var(--edge);
+  scrollbar-width: thin;
+}
+.access-entry {
+  display: grid;
+  align-items: center;
+  grid-template-columns: 76px minmax(0, 1fr) 94px 88px;
+  gap: 10px;
+  padding: 12px 3px;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
+}
+.access-entry + .access-entry {
+  border-top: 1px solid var(--edge);
+}
+.access-entry b {
+  font-weight: 580;
+}
+.access-entry small {
+  display: block;
+  font-size: 12px;
+  color: var(--sub);
+}
+.access-entry code,
+.access-entry time {
+  font-size: 12px;
+  color: var(--sub);
+}
+.access-entry .access-state {
+  color: var(--jade);
+}
+.access-layout {
+  grid-template-columns: minmax(268px, 320px) minmax(0, 1fr);
+}
+@media (max-width: 1000px) {
+  .access-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 580px) {
+  .access-filters {
+    grid-template-columns: minmax(0, 1fr) minmax(115px, 0.7fr);
+  }
+  .access-filters label:nth-child(2) {
+    grid-column: 1/-1;
+    grid-row: 2;
+  }
+  .access-entry {
+    grid-template-columns: 62px minmax(0, 1fr) 72px;
+    gap: 6px;
+  }
+  .access-entry code {
+    grid-column: 2/4;
+  }
+  .access-grants > div {
+    font-size: 12px;
+  }
+}
+@media (max-width: 370px) {
+  .access-filters {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}

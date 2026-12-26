@@ -12,6 +12,8 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+
+	"github.com/moyuan-teach/teach-modesk/internal/governance"
 )
 
 type runner func(context.Context, ...string) (string, error)
@@ -22,18 +24,19 @@ type Service struct {
 	slots    chan struct{}
 	mu       sync.Mutex
 	changing map[string]bool
+	plans    map[string]composePlan
 	lifetime context.Context
 	stop     context.CancelFunc
 }
 
 func New() *Service {
-	return newService(cli, os.Getenv("DOCKDESK_ALLOW_CONTROL") == "1")
+	return newService(cli, os.Getenv("DOCKDESK_ALLOW_CONTROL") == "1" && governance.Allowed("dock.control"))
 }
 
 func newService(run runner, control bool) *Service {
 	lifetime, stop := context.WithCancel(context.Background())
 	return &Service{
-		run: run, control: control, slots: make(chan struct{}, 4), changing: make(map[string]bool),
+		run: run, control: control, slots: make(chan struct{}, 4), changing: make(map[string]bool), plans: make(map[string]composePlan),
 		lifetime: lifetime, stop: stop,
 	}
 }
@@ -55,9 +58,9 @@ type object = map[string]any
 
 var containerID = regexp.MustCompile("^[a-f0-9]{64}$")
 
-func (s *Service) Handle(ctx context.Context, path, _ string, body json.RawMessage) (any, int, error) {
+func (s *Service) Handle(ctx context.Context, path, session string, body json.RawMessage) (any, int, error) {
 	switch path {
-	case "/api/docker/list", "/api/docker/networks", "/api/docker/volumes", "/api/docker/logs", "/api/docker/stats", "/api/docker/diagnostic", "/api/docker/control":
+	case "/api/docker/list", "/api/docker/networks", "/api/docker/volumes", "/api/docker/logs", "/api/docker/stats", "/api/docker/diagnostic", "/api/docker/control", "/api/docker/compose/preview", "/api/docker/compose/apply":
 	default:
 		return nil, 0, nil
 	}
@@ -78,7 +81,13 @@ func (s *Service) Handle(ctx context.Context, path, _ string, body json.RawMessa
 	if json.Unmarshal(body, &request) != nil || request == nil {
 		return nil, 400, errors.New("请求需要有效的 JSON 对象。")
 	}
-	result, err := s.dispatch(ctx, path, request)
+	var result any
+	var err error
+	if strings.HasPrefix(path, "/api/docker/compose/") {
+		result, err = s.compose(ctx, path, session, request)
+	} else {
+		result, err = s.dispatch(ctx, path, request)
+	}
 	if err != nil {
 		var problem *problem
 		if errors.As(err, &problem) {

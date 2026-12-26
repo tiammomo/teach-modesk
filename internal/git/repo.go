@@ -20,26 +20,17 @@ var (
 )
 
 type repository struct {
-	ctx   context.Context
-	cwd   string
-	env   []string
-	flags []string
+	ctx     context.Context
+	cwd     string
+	env     []string
+	flags   []string
+	timeout time.Duration
 }
 
-func openRepository(ctx context.Context, path string) (*repository, error) {
-	if !filepath.IsAbs(path) || strings.ContainsRune(path, 0) {
-		return nil, bad("请输入仓库根目录的绝对路径。")
-	}
-	cwd, err := filepath.EvalSymlinks(path)
-	if err == nil {
-		_, err = os.Stat(filepath.Join(cwd, ".git"))
-	}
-	if err != nil {
-		return nil, bad("找不到 .git，请检查目录、读取权限与运行环境。")
-	}
+func isolatedGit(ctx context.Context, cwd string) *repository {
 	// Do not inherit GIT_DIR, credentials, user configuration, transfer
 	// protocols, or any client-supplied command-line options.
-	r := &repository{
+	return &repository{
 		ctx: ctx, cwd: cwd,
 		env: []string{
 			"PATH=" + os.Getenv("PATH"), "GIT_TERMINAL_PROMPT=0", "GIT_ALLOW_PROTOCOL=", "GIT_NO_LAZY_FETCH=1",
@@ -53,6 +44,20 @@ func openRepository(ctx context.Context, path string) (*repository, error) {
 			"-c", "diff.submodule=short", "-c", "core.quotePath=false",
 		},
 	}
+}
+
+func openRepository(ctx context.Context, path string) (*repository, error) {
+	if !filepath.IsAbs(path) || strings.ContainsRune(path, 0) {
+		return nil, bad("请输入仓库根目录的绝对路径。")
+	}
+	cwd, err := filepath.EvalSymlinks(path)
+	if err == nil {
+		_, err = os.Stat(filepath.Join(cwd, ".git"))
+	}
+	if err != nil {
+		return nil, bad("找不到 .git，请检查目录、读取权限与运行环境。")
+	}
+	r := isolatedGit(ctx, cwd)
 	inside, err := r.git("rev-parse", "--is-inside-work-tree")
 	if err != nil {
 		return nil, err
@@ -113,10 +118,17 @@ func (r *repository) optional(args ...string) (string, error) {
 	return r.command(true, maxOutput, args...)
 }
 func (r *repository) command(optional bool, limit int, args ...string) (string, error) {
-	ctx, cancel := context.WithTimeout(r.ctx, 10*time.Second)
+	timeout := r.timeout
+	if timeout == 0 {
+		timeout = 10 * time.Second
+	}
+	ctx, cancel := context.WithTimeout(r.ctx, timeout)
 	defer cancel()
 	cmd := exec.CommandContext(ctx, "git", append(r.flags, args...)...)
 	cmd.Dir, cmd.Env = r.cwd, r.env
+	if r.timeout > 0 {
+		cancelTransferGroup(cmd)
+	}
 	stdout, stderr := &stream{remaining: limit, stop: cancel}, &stream{remaining: limit, stop: cancel, discard: true}
 	cmd.Stdout, cmd.Stderr = stdout, stderr
 	cmd.WaitDelay = time.Second

@@ -26,7 +26,8 @@ import {
 import UploadButton from './ssh-transfer'
 import SshLogs from './ssh-logsPanel.tsx'
 import { demoFiles } from './ssh-demo-files.js'
-import { downloadLimit, formatBytes, joinPath, timeout, transferLimit, transferTimeout, validPath } from './ssh-files.js'
+import { downloadLimit, formatBytes, joinPath, timeout, transferLimit, transferProgress, transferTimeout, validPath } from './ssh-files.js'
+import { downloadCapacity, downloadSink, saveParts } from './ssh-download.js'
 import './ssh-files.module-view.css'
 
 export default deskUI.view(
@@ -44,7 +45,7 @@ export default deskUI.view(
     const openLog = deskUI.cell(null)
     let listScroll = 0
     function readLog() {
-      if (preview.value?.text == null || !props.active) return
+      if (preview.value?.text == null || !props.active || uploading.value || saving.value) return
       cancel()
       dismiss()
       listScroll = list.value.scrollTop
@@ -74,9 +75,15 @@ export default deskUI.view(
     const uploader = deskUI.handle(null)
     const receipt = deskUI.cell('')
     const progress = deskUI.cell('')
-    const limit = props.demo ? downloadLimit : transferLimit
-    let parts: Uint8Array<ArrayBuffer>[] = []
-    let received = 0
+    const limit = props.demo ? downloadLimit : downloadCapacity()
+    let sink: ReturnType<typeof downloadSink> | undefined
+    const doneBytes = deskUI.cell(0)
+    const saving = deskUI.cell(false)
+    const uploading = deskUI.cell(false)
+    let refreshReceipt = ''
+    let prepared = false
+    let started = 0
+    let drawn = 0
     const columns = {
       name: '名称',
       size: '大小',
@@ -125,6 +132,7 @@ export default deskUI.view(
       receipt.value = ''
     }
     function editPath() {
+      if (uploading.value || saving.value) return
       const previous = failed.value?.action === 'list' ? failed.value.path : null
       pathText.value = previous && previous !== '.' ? previous : folder.value.path || '/'
       dismiss()
@@ -165,11 +173,11 @@ export default deskUI.view(
     let timer
     function cancel() {
       const job = pending.value
-      if (!job) return
+      if (!job || saving.value) return
       clearTimeout(timer)
       pending.value = null
-      parts = []
-      received = 0
+      sink?.abort()
+      sink = undefined
       if (!props.demo)
         props.send({
           type: 'files',
@@ -177,8 +185,8 @@ export default deskUI.view(
           action: 'cancel',
         })
     }
-    function request(action, path, name?: string) {
-      if (!props.active) return
+    async function request(action, path, name?: string, size?: number) {
+      if (!props.active || saving.value || uploading.value) return
       cancel()
       dismiss()
       if (path !== '.' && !validPath(path)) {
@@ -192,6 +200,7 @@ export default deskUI.view(
         action,
         path,
         name,
+        size,
       }
       pending.value = job
       progress.value = ''
@@ -200,6 +209,28 @@ export default deskUI.view(
           id: job.id,
           ...demoFiles(job),
         })
+      if (action === 'download') {
+        prepared = false
+        doneBytes.value = 0
+        try {
+          sink = downloadSink(name, size)
+          if (sink.direct) progress.value = '请选择空白文件或使用新文件名…'
+          await sink.prepare()
+          if (pending.value?.id !== job.id) return
+          prepared = true
+          started = performance.now()
+          drawn = 0
+          progress.value = '正在下载…'
+        } catch (error) {
+          if (pending.value?.id !== job.id) return
+          cancel()
+          if (error.name !== 'AbortError') {
+            problem.value = error.message === 'nonempty' ? '无法覆盖已有内容，请另选文件名。' : '无法打开本机文件，请检查浏览器权限与保存位置。'
+            failed.value = job
+          }
+          return
+        }
+      }
       timer = setTimeout(() => {
         cancel()
         problem.value = '等待超时，请检查连接。'
@@ -210,6 +241,7 @@ export default deskUI.view(
           type: 'files',
           id: job.id,
           action: action === 'download' ? 'stream' : action,
+          ...(action === 'download' ? { transfer: { size } } : {}),
           path,
         })
       )
@@ -218,27 +250,35 @@ export default deskUI.view(
           error: '本机通道未连接。',
         })
     }
-    function appendBlock(data: string) {
-      const bytes = Uint8Array.from(atob(data), (c) => c.charCodeAt(0))
-      if (received + bytes.length > limit) throw new Error()
-      parts.push(bytes)
-      received += bytes.length
-    }
-    function saveFile(name, result) {
-      if (props.demo) appendBlock(result.data)
-      else if (result.phase !== 'complete' || result.size !== received) throw new Error()
-      const url = URL.createObjectURL(
-        new Blob(parts, {
-          type: 'application/octet-stream',
-        }),
-      )
+    async function download(job, frame) {
+      const destination = sink
       try {
-        const link = document.createElement('a')
-        link.href = url
-        link.download = name.replace(/[<>:"/\\|?*]/g, '_')
-        link.click()
-      } finally {
-        setTimeout(() => URL.revokeObjectURL(url), 1000)
+        if (frame.phase === 'data') {
+          const offset = await destination.append(frame)
+          if (pending.value?.id !== job.id) return
+          if (!props.send({ type: 'files', id: job.id, action: 'received', transfer: { offset } })) throw Error()
+          const now = performance.now()
+          if (!drawn || now - drawn >= 180 || offset === job.size) {
+            drawn = now
+            doneBytes.value = offset
+            progress.value = transferProgress(offset, job.size, started)
+          }
+          return
+        }
+        clearTimeout(timer)
+        saving.value = true
+        progress.value = '正在保存…'
+        await destination.commit(frame)
+        if (destination.direct) receipt.value = '已保存 ' + job.name
+        sink = undefined
+        pending.value = null
+        saving.value = false
+      } catch {
+        if (pending.value?.id !== job.id) return
+        saving.value = false
+        cancel()
+        problem.value = '文件读取或保存失败，请检查可用空间并刷新目录。'
+        failed.value = job
       }
     }
     function receive(result) {
@@ -246,19 +286,7 @@ export default deskUI.view(
       if (reading.value) return logs.value?.receive(result)
       const job = pending.value
       if (!job || result.id !== job.id) return
-      if (job.action === 'download' && result.phase === 'data') {
-        try {
-          if (result.offset !== received || result.size > limit) throw new Error()
-          appendBlock(result.data)
-          if (received % (256 * 1024) === 0 || received === result.size) {
-            progress.value = formatBytes(received) + ' / ' + formatBytes(result.size)
-          }
-        } catch {
-          cancel()
-          problem.value = '下载内容不完整，请刷新目录后重试。'
-        }
-        return
-      }
+      if (job.action === 'download' && !props.demo && !result.error) return void download(job, result)
       clearTimeout(timer)
       pending.value = null
       if (result.error) {
@@ -287,14 +315,16 @@ export default deskUI.view(
         })
       } else if (props.active) {
         try {
-          saveFile(job.name, result)
+          const data = Uint8Array.from(atob(result.data), c => c.charCodeAt(0))
+          if (data.length > downloadLimit) throw Error()
+          saveParts(job.name, [data])
         } catch {
           problem.value = '无法下载文件，请重试。'
           failed.value = job
         }
       }
-      parts = []
-      received = 0
+      sink?.abort()
+      sink = undefined
     }
     function open(row) {
       request(row.kind === 'dir' ? 'list' : 'preview', joinPath(folder.value.path, row.name), row.name)
@@ -302,14 +332,24 @@ export default deskUI.view(
     deskUI.track(
       () => props.active,
       (active) => {
-        if (!active && pending.value?.action === 'download') cancel()
+        if (!active && pending.value?.action === 'download' && !(prepared && sink?.direct)) cancel()
+        if (active && refreshReceipt) {
+          request('list', folder.value.path)
+          receipt.value = refreshReceipt
+          refreshReceipt = ''
+        }
       },
     )
     deskUI.mountEffect(() => {
       focus()
       request('list', '.')
     })
-    deskUI.cleanupEffect(cancel)
+    const transfer = deskUI.derive(() => uploading.value ? '上传中' : pending.value?.action === 'download' ? '下载中' : '')
+    deskUI.track(transfer, status => emit('transfer', status))
+    deskUI.cleanupEffect(() => {
+      cancel()
+      emit('transfer', '')
+    })
     function showExample() {
       if (!props.demo || !props.active) return
       request('list', '/home/demo/logs')
@@ -319,6 +359,7 @@ export default deskUI.view(
       receive,
       focus,
       showExample,
+      allowClose: () => !saving.value && (!uploading.value || window.confirm('关闭文件浏览器将停止当前上传。确定继续？')),
     })
     return () => (
       <>
@@ -367,11 +408,15 @@ export default deskUI.view(
                     address={$input.address}
                     disabled={!!pending.value || manual.value || !!failed.value}
                     send={$input.send}
+                    busyChange={busy => { uploading.value = busy }}
                     complete={(name, warning) => {
                       filter.value = ''
                       if (name.startsWith('.')) hidden.value = true
-                      request('list', folder.value.path)
-                      receipt.value = warning || '已上传 ' + name
+                      const text = warning || '已上传 ' + name
+                      if (props.active) {
+                        request('list', folder.value.path)
+                        receipt.value = text
+                      } else refreshReceipt = text
                     }}
                     error={(message) => {
                       dismiss()
@@ -382,6 +427,7 @@ export default deskUI.view(
                 <button
                   data-ui-30af64da={''}
                   title={'刷新目录'}
+                  disabled={uploading.value || saving.value}
                   className={'icon-btn'}
                   onClick={($event: any) => {
                     request('list', folder.value.path || '.')
@@ -400,7 +446,8 @@ export default deskUI.view(
                   <X data-ui-30af64da={''} size={16} />
                 </button>
               </header>
-              <div data-ui-30af64da={''} className={'sf-nav'}>
+              {uploading.value && <div className="sf-receipt" role="status">上传中 · 可切换会话，点击进度查看或取消</div>}
+              <div data-ui-30af64da={''} className={'sf-nav'} inert={uploading.value || saving.value}>
                 <button
                   data-ui-30af64da={''}
                   title={'返回主目录'}
@@ -520,7 +567,7 @@ export default deskUI.view(
               {receipt.value && (
                 <div role="status" className="sf-receipt">
                   <span>{receipt.value}</span>
-                  <button type="button" title="关闭上传提示" onClick={() => { receipt.value = '' }}>
+                  <button type="button" title="关闭传输提示" onClick={() => { receipt.value = '' }}>
                     <X size={15} />
                   </button>
                 </div>
@@ -530,7 +577,7 @@ export default deskUI.view(
                   <LoaderCircle data-ui-30af64da={''} size={14} className={'sf-spin'} />
                   {deskUI.text(pending.value.action === 'download' ? progress.value || '正在下载…' : '正在读取…')}{' '}
                   <span data-ui-30af64da={''} className={'spacer'} />
-                  <button data-ui-30af64da={''} onClick={cancel}>
+                  <button data-ui-30af64da={''} disabled={saving.value} onClick={cancel}>
                     {'取消'}
                   </button>
                 </div>
@@ -543,7 +590,7 @@ export default deskUI.view(
                     <button
                       data-ui-30af64da={''}
                       onClick={($event: any) => {
-                        request(failed.value.action, failed.value.path, failed.value.name)
+                        request(failed.value.action, failed.value.path, failed.value.name, failed.value.size)
                       }}
                     >
                       {'重试'}
@@ -554,6 +601,8 @@ export default deskUI.view(
                   </button>
                 </div>
               ) : null}
+              {pending.value?.action === 'download' && !props.demo &&
+                <progress className="sf-download-progress" aria-label="下载进度" max={pending.value.size || 1} value={doneBytes.value} />}
               <div data-ui-30af64da={''} className={'sf-head sf-row'}>
                 {deskUI.entries(columns).map(([label, key], $index1) => (
                   <button
@@ -572,7 +621,7 @@ export default deskUI.view(
                   </button>
                 ))}
               </div>
-              <div data-ui-30af64da={''} ref={deskUI.attach(list)} className={'sf-list'}>
+              <div data-ui-30af64da={''} ref={deskUI.attach(list)} className={'sf-list'} inert={uploading.value || saving.value}>
                 {deskUI.entries(entries.value).map(([row], $index2) => (
                   <div
                     data-ui-30af64da={''}
@@ -624,11 +673,13 @@ export default deskUI.view(
                     {row.kind === 'file' ? (
                       <button
                         data-ui-30af64da={''}
-                        title={allowed(row) ? '下载 ' + row.name : '只可下载已知大小且不超过 ' + formatBytes(limit) + ' 的文件'}
+                        title={allowed(row) ? '下载 ' + row.name : !$input.demo && limit < transferLimit && row.size <= transferLimit
+                          ? '大文件请在支持本机文件保存的浏览器中单独打开 ShellDesk'
+                          : '只可下载已知大小且不超过 ' + formatBytes(limit) + ' 的文件'}
                         disabled={!allowed(row)}
                         className={'icon-btn'}
                         onClick={($event: any) => {
-                          request('download', joinPath(folder.value.path, row.name), row.name)
+                          request('download', joinPath(folder.value.path, row.name), row.name, row.size)
                         }}
                       >
                         <Download data-ui-30af64da={''} size={14} />
@@ -650,7 +701,7 @@ export default deskUI.view(
                 ) : null}
               </div>
               {preview.value ? (
-                <section data-ui-30af64da={''} aria-label={'文件预览'} className={'sf-preview'}>
+                <section data-ui-30af64da={''} aria-label={'文件预览'} className={'sf-preview'} inert={uploading.value || saving.value}>
                   <header data-ui-30af64da={''}>
                     <FileText data-ui-30af64da={''} size={15} />
                     <strong data-ui-30af64da={''} title={preview.value.name} className={'truncate'}>
@@ -676,7 +727,7 @@ export default deskUI.view(
                         title={'下载原文件'}
                         className={'icon-btn'}
                         onClick={($event: any) => {
-                          request('download', preview.value.path, preview.value.name)
+                          request('download', preview.value.path, preview.value.name, preview.value.size)
                         }}
                       >
                         <Download data-ui-30af64da={''} size={14} />
@@ -713,7 +764,7 @@ export default deskUI.view(
                   {' 项'}
                 </span>
                 <span data-ui-30af64da={''} className={'spacer'} />
-                {$input.demo ? '预览 64 KiB · 下载 ≤ 2 MiB' : '预览 64 KiB · 传输 ≤ 8 MiB'}
+                {$input.demo ? '预览 64 KiB · 下载 ≤ 2 MiB' : limit === transferLimit ? '预览 64 KiB · 传输 ≤ 1 GiB' : '上传 ≤ 1 GiB · 下载 ≤ 32 MiB'}
               </footer>
             </React.Fragment>
           )}
