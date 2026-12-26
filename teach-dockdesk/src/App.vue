@@ -3,11 +3,14 @@ import { computed, ref, watch, nextTick, onUnmounted } from 'vue'
 import {
   Boxes, Box, Layers, Search, Container, ChevronDown, ChevronRight, Server, Database,
   Activity, RefreshCw, Play, Square, RotateCw, RotateCcw, CircleAlert, X, Monitor,
-  Radio, Globe, Workflow, Network, ScrollText, List, Cable, Unplug, Clipboard, Maximize2, Minimize2, HardDrive
+  Radio, Globe, Workflow, Network, ScrollText, List, Cable, Unplug, Clipboard, Maximize2, Minimize2, HardDrive, Stethoscope, ArrowLeft
 } from '@lucide/vue'
 import Shell from './Shell.vue'
 import DockLogs from './DockLogs.vue'
 import DockStats from './DockStats.vue'
+import DockDiagnostic from './DockDiagnostic.vue'
+import ComposeContainers from './ComposeContainers.vue'
+import { issueFor, projectRows, projectServices } from './compose.mjs'
 import { api, notify, closeSidebar } from './client'
 import { actionsFor, groupProjects, imageMatches, reference, states, verbs } from './docker.mjs'
 import { demo, simulate, demoHeartbeat } from './demo.mjs'
@@ -43,6 +46,8 @@ const sideQuery = ref('')
 const query = ref('')
 const state = ref('all')
 const project = ref('')
+const service = ref(null)
+const priority = ref(true)
 const image = ref(null)
 const updated = ref(new Date())
 const failure = ref('')
@@ -62,19 +67,28 @@ const collapsed = ref(new Set())
 const scoped = computed(() => data.value.containers.filter(c =>
   (!project.value || project.value === c.project) && (!image.value || imageMatches(image.value,c))
 ))
+const services = computed(() => projectServices(scoped.value))
+const projectEntries = computed(() => projectRows(services.value,{
+  service:service.value,state:state.value,query:query.value,priority:priority.value
+}))
+watch(services, current=>{
+  if (service.value!==null && !current.some(g=>g.name===service.value)) service.value=null
+})
 const filters = computed(() => {
-  const all = scoped.value.length
-  const running = scoped.value.filter(c=>c.state==='running').length
+  const members = service.value===null ? scoped.value : scoped.value.filter(c=>c.service===service.value)
+  const all = members.length
+  const running = members.filter(c=>c.state==='running').length
   return [
     {value:'all', label:'全部', count:all},
     {value:'up', label:'运行中', count:running},
-    {value:'off', label:'未运行', count:all-running}
+    {value:'off', label:'未运行', count:all-running},
+    ...(project.value ? [{value:'issue',label:'异常',count:members.filter(issueFor).length}] : [])
   ]
 })
 function match(fields, needle) {
   return fields.some(f => f.toLowerCase().includes(needle.trim().toLowerCase()))
 }
-const rows = computed(() => scoped.value.filter(c =>
+const rows = computed(() => project.value ? projectEntries.value.map(entry=>entry.c) : scoped.value.filter(c =>
   (state.value === 'all' || (c.state === 'running') === (state.value === 'up')) &&
   match([c.name,c.image,c.id,c.project,c.ports,c.service,c.state],query.value)))
 const selected = computed(() => rows.value.find(c=>c.id === selectedId.value) || rows.value[0])
@@ -82,7 +96,11 @@ const imageRows = computed(() => data.value.images.map(i=>({
   ...i, count:data.value.containers.filter(c=>imageMatches(i,c)).length
 })))
 const imageFilter = needle => imageRows.value.filter(i => match([reference(i),i.id], needle))
-const projectFilter = needle => projects.value.filter(g => match([g.name,...g.members.flatMap(c=>[c.name,c.service])], needle))
+const projectList = computed(() => projects.value
+  .filter(g=>match([g.name,...g.members.flatMap(c=>[c.name,c.service])],query.value))
+  .map(g=>({...g, issues:g.members.filter(issueFor).length,
+    services:projectServices(g.members).map(s=>s.name||'无服务标签').join(' · ')}))
+  .sort((a,b)=>b.issues-a.issues))
 const counts = computed(() => ({
   containers:data.value.containers.length, images:data.value.images.length,
   projects:projects.value.length, networks:data.value.networks?.length, volumes:data.value.volumes?.length
@@ -92,8 +110,9 @@ const category = computed(() => nav.find(n=>n.id===panel.value))
 const resourcesPending = ref(false)
 const resourceError = ref('')
 const resourceKey = ref('')
+const linked = ref(null)
 const resources = needle => (data.value[panel.value] || []).filter(r=>match(Object.values(r),needle))
-const visibleResources = computed(() => resources(query.value))
+const visibleResources = computed(() => resources(query.value).filter(r=>!linked.value || r.name===linked.value.name))
 const resource = computed(() => visibleResources.value.find(r=>r.name===resourceKey.value) || visibleResources.value[0])
 let resourcesRequest
 function stopResources() {
@@ -121,7 +140,25 @@ async function loadResources() {
   }
 }
 watch(panel,loadResources)
+async function inspectResource(type,name) {
+  const origin = {id:selected.value.id, name, focus:focus.value}
+  switchTab(type)
+  linked.value = origin
+  await nextTick()
+  document.querySelector('.back-diagnostic')?.focus()
+}
+async function backToDiagnostic() {
+  const origin = linked.value
+  const target = data.value.containers.find(c=>c.id===origin.id)
+  if (!target) return notify('原容器已不在列表中，请刷新后重试。','error')
+  await showContainer(target)
+  focus.value = origin.focus
+  detail.value = 'diagnostic'
+  await nextTick()
+  document.querySelector('.diagnostic')?.focus()
+}
 function pickResource(item) {
+  linked.value = null
   query.value = ''
   resourceKey.value = item.name
   closeSidebar()
@@ -142,6 +179,9 @@ function clearFilters() {
   focus.value = false
   query.value = sideQuery.value = project.value = resourceKey.value = ''
   image.value = null
+  linked.value = null
+  service.value = null
+  priority.value = true
   state.value = 'all'
 }
 watch(panel, clearFilters, {flush:'sync'})
@@ -159,9 +199,26 @@ async function showContainer(c) {
   await nextTick()
   document.querySelector('.container-list .picked')?.scrollIntoView({block:'nearest'})
 }
-function showProject(g) {
+async function showProject(g) {
+  // Project navigation uses the existing list only. Never re-open an old
+  // log, diagnostics or monitoring tab on behalf of a new selection.
+  detail.value = 'detail'
   switchTab('containers')
   project.value = g.name
+  selectedId.value = projectEntries.value[0]?.c.id || ''
+  await nextTick()
+  document.querySelector('.project-toolbar select')?.focus()
+}
+function selectMember(id) {
+  detail.value = 'detail'
+  selectedId.value = id
+}
+async function backToProjects() {
+  const name = project.value
+  switchTab('projects')
+  await nextTick()
+  const row = Array.from(document.querySelectorAll('button.project-row')).find(el=>el.dataset.project===name)
+  row?.focus()
 }
 function showImage(i) {
   switchTab('containers')
@@ -348,7 +405,7 @@ function short(id) { return id.replace(/^sha256:/,'').slice(0,12) }
     <div class="dock">
       <div v-if="failure" role="alert" class="alert"><CircleAlert :size="16"/>{{failure}}</div>
       <div class="tools">
-        <div v-if="panel==='containers'" class="filters">
+        <div v-if="panel==='containers'" class="filters" :class="{'project-filters':project}">
           <button v-for="f in filters" :key="f.value" :aria-pressed="state===f.value" @click="state=f.value">{{f.label}} <strong>{{f.count}}</strong></button>
         </div>
         <h1 v-else>{{panel==='images'?'本地镜像':panel==='projects'?'Compose 项目':category.label}}</h1>
@@ -358,10 +415,13 @@ function short(id) { return id.replace(/^sha256:/,'').slice(0,12) }
           <component :is="local?RefreshCw:RotateCcw" :size="14"/><span>{{busy?'请稍候':local?'刷新':'重置演示'}}</span>
         </button>
       </div>
-      <div v-if="image || project" class="constraint">
-        <button class="btn sm" @click="clearFilters"><span class="truncate">{{image ? '镜像 · '+reference(image) : '项目 · '+project}}</span><X :size="14"/></button>
+      <div v-if="image" class="constraint">
+        <button class="btn sm" @click="clearFilters"><span class="truncate">镜像 · {{reference(image)}}</span><X :size="14"/></button>
       </div>
-      <section v-if="panel==='containers'" v-show="!focus || !selected" class="container-list" :class="{full:!selected}" aria-label="容器列表" tabindex="0">
+      <ComposeContainers v-if="project" :project="project" :groups="services" :entries="projectEntries"
+        :selected="selected?.id" :focus="focus" v-model:service="service" v-model:priority="priority"
+        @back="backToProjects" @clear="clearFilters" @select="selectMember"/>
+      <section v-else-if="panel==='containers'" v-show="!focus || !selected" class="container-list" :class="{full:!selected}" aria-label="容器列表" tabindex="0">
         <div class="row heading">
           <span>容器名称</span><span>状态</span><span class="image-col">镜像</span><span class="port-col">端口</span><span class="duration-col">运行状态</span>
         </div>
@@ -390,6 +450,7 @@ function short(id) { return id.replace(/^sha256:/,'').slice(0,12) }
         <div class="inspect-tabs">
           <button :aria-pressed="detail==='logs'" @click="detail='logs'"><ScrollText :size="15"/>日志</button>
           <button :aria-pressed="detail==='stats'" @click="detail='stats'"><Activity :size="15"/>资源监控</button>
+          <button :aria-pressed="detail==='diagnostic'" @click="detail='diagnostic'"><Stethoscope :size="15"/>诊断</button>
           <button :aria-pressed="detail==='detail'" @click="detail='detail'"><Network :size="15"/>详情</button>
         </div>
         <DockLogs v-if="detail==='logs'" :key="generation+selected.id" :container="selected" :local="local" :revision="revision" @tick="demoHeartbeat(selected,data.containers)"/>
@@ -397,6 +458,7 @@ function short(id) { return id.replace(/^sha256:/,'').slice(0,12) }
           <DockStats v-if="selected.state==='running'" :key="generation+selected.id" :container="selected" :local="local" :revision="revision"/>
           <p v-else class="empty">当前容器未运行。运行中的容器才提供实时采样。</p>
         </template>
+        <DockDiagnostic v-else-if="detail==='diagnostic'" :key="generation+selected.id" :container="selected" :local="local" :revision="revision" @resource="inspectResource"/>
         <dl v-else class="container-info">
           <dt>容器 ID</dt><dd class="mono">{{selected.id}}</dd>
           <dt>状态</dt><dd>{{selected.status}}</dd>
@@ -408,6 +470,10 @@ function short(id) { return id.replace(/^sha256:/,'').slice(0,12) }
       </template>
 
       <template v-if="resourceTab">
+        <div v-if="linked" class="constraint linked">
+          <button class="btn sm back-diagnostic" @click="backToDiagnostic"><ArrowLeft :size="14"/>返回容器诊断</button>
+          <button class="btn sm" aria-label="取消资源限定" @click="linked=null"><span class="truncate">{{linked.name}}</span><X :size="14"/></button>
+        </div>
         <p v-if="resourceError" class="alert" role="alert">{{resourceError}} {{data[panel]?'保留上次快照。':''}}</p>
         <p v-if="resourcesPending" role="status" class="resource-pending">正在读取{{category.label}}…</p>
         <section class="resource-list" :aria-label="category.label+'列表'" tabindex="0">
@@ -418,7 +484,7 @@ function short(id) { return id.replace(/^sha256:/,'').slice(0,12) }
             </span>
             <span class="truncate">{{r.driver}}</span><span class="scope-col truncate">{{r.scope}}</span><span class="project-col truncate">{{r.project||'—'}}</span>
           </button>
-          <p v-if="!resource && !resourcesPending && !resourceError" class="empty">没有匹配的{{category.label}}</p>
+          <p v-if="!resource && !resourcesPending && !resourceError" class="empty">没有匹配的{{category.label}}。{{linked?'请核对资源是否仍存在，或取消资源限定。':''}}</p>
         </section>
         <template v-if="resource">
           <div class="inspector"><strong>{{category.label}}详情</strong>
@@ -444,20 +510,21 @@ function short(id) { return id.replace(/^sha256:/,'').slice(0,12) }
         <p v-if="!imageFilter(query).length" class="empty">没有匹配的镜像</p>
       </section>
       <section v-if="panel==='projects'" class="list" aria-label="Compose 项目列表" tabindex="0">
-        <div class="row project-row heading"><span>项目名称</span><span>运行容器</span><span class="services">服务</span></div>
-        <button v-for="g in projectFilter(query)" :key="g.name" class="row project-row" @click="showProject(g)">
+        <div class="row project-row heading"><span>项目名称</span><span>运行容器</span><span>异常</span><span class="services">服务</span></div>
+        <button v-for="g in projectList" :key="g.name" class="row project-row" :data-project="g.name" @click="showProject(g)">
           <span class="name truncate"><span class="symbol"><Boxes :size="18"/></span>{{g.name}}</span>
           <span class="state" :class="g.running===g.members.length?'up':'other'">{{g.running}} / {{g.members.length}}</span>
-          <span class="services truncate">{{g.members.map(c=>c.service||c.name).join(' · ')}}</span>
+          <span class="issue-count" :class="{warn:g.issues}"><CircleAlert v-if="g.issues" :size="13"/>{{g.issues}}</span>
+          <span class="services truncate">{{g.services}}</span>
         </button>
-        <p v-if="!projectFilter(query).length" class="empty">没有匹配的 Compose 项目</p>
+        <p v-if="!projectList.length" class="empty">没有匹配的 Compose 项目</p>
       </section>
     </div>
     <template #status>
       <Radio :size="13"/><span>{{local ? (data.control?'本机 Docker · 可控制':'本机 Docker · 只读') : '本地演示'}}</span>
       <span class="optional">{{local?data.host:'订单系统'}} · {{updated.toLocaleTimeString('zh-CN')}} 更新</span>
     </template>
-    <template #help>选择容器，在日志中跟随或按级别筛选。资源监控可暂停采样。点击镜像或 Compose 项目筛选容器，网络和数据卷通过项目标签查找同项目容器。</template>
+    <template #help>选择容器，在日志中跟随或按级别筛选。资源监控可暂停采样。诊断可核对健康状态与关联资源。点击镜像或 Compose 项目筛选容器，网络和数据卷通过项目标签查找同项目容器。</template>
   </Shell>
 
   <dialog ref="dialog" class="modal dock-dialog" aria-labelledby="ask-title" @cancel="connecting && cancelList()">
@@ -468,7 +535,7 @@ function short(id) { return id.replace(/^sha256:/,'').slice(0,12) }
       <p v-else>将在 <code>{{data.host}}</code> 对真实容器执行{{verbs[transition.action]}}。操作可能影响服务或写入数据，请核对目标及权限。</p>
     </template>
     <template v-else>
-      <p>使用本机 Docker CLI 读取容器、镜像和 Compose 项目。日志、资源监控、网络和数据卷按需读取。默认只读。</p>
+      <p>使用本机 Docker CLI 读取容器、镜像和 Compose 项目。日志、资源监控、诊断、网络和数据卷按需读取。默认只读。</p>
       <p>仅连接本机默认 Docker 套接字或 Windows 命名管道。请确认当前用户有访问权限。</p>
       <p v-if="dialogError" class="alert" role="alert">{{dialogError}}</p>
     </template>

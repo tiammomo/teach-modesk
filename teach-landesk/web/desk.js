@@ -51,25 +51,7 @@ function viewRecord(d) {
   );
 }
 function renderDesk() {
-  const a = data.access;
   const read = viewOnly();
-  $("#mode").innerHTML =
-    icon(demo ? "laptop" : "server") +
-    esc(demo ? "教学演示" : read ? "只读观察" : a?.site || "默认网络");
-  $("#mode").title = demo ? "查看课堂练习" : "管理本机网络工作区";
-  $("#export").hidden = read;
-  if (read) {
-    $("#routerText").innerHTML =
-      '<div class="sync">已暂停采集</div><h2>只读观察</h2><p>所有信息均为历史记录</p>';
-    $("#speed").innerHTML =
-      "<h3>已禁用实时流量采集</h3><p>可以查看设备台账和历史事件。退出后正常打开应用，可回到管理模式。</p>";
-    $("#actions").innerHTML = action("profiles", "网络工作区", "server");
-  }
-  if (tab === "devices" && !demo && !read)
-    $("#actions").insertAdjacentHTML(
-      "beforeend",
-      action("join", "接入路由器", "wifi"),
-    );
   if (tab === "topology") {
     $("#actions").innerHTML = demo
       ? action("load", "模拟高负载", "pulse", "primary")
@@ -86,7 +68,7 @@ function renderDesk() {
   if (tab === "events" && !read)
     $("#actions").insertAdjacentHTML(
       "beforeend",
-      action("audit", "导出记录", "enter"),
+      action("audit", "导出全部记录", "enter"),
     );
   const bar = $("#connectionBar");
   bar.hidden = !["topology", "devices"].includes(tab) || read || demo;
@@ -101,79 +83,6 @@ function renderDesk() {
     if (tab === "topology" && !receivingUntil)
       bar.querySelector("button").remove();
   }
-}
-function nodeFor(d) {
-  return (
-    client(d)?.node || (d.status === "self" ? "本机物理连接" : "节点未报告")
-  );
-}
-function drawTopology() {
-  const devices = data.devices;
-  const online = devices.filter(
-    (d) => activeEntry(client(d)) && client(d).online === true,
-  );
-  const offline = devices.filter(
-    (d) => activeEntry(client(d)) && client(d).online === false,
-  );
-  const buckets = new Map();
-  for (const d of devices) {
-    const k = nodeFor(d);
-    if (!buckets.has(k)) buckets.set(k, []);
-    buckets.get(k).push(d);
-  }
-  const nodes = Array.from(buckets.keys()).sort((a, b) =>
-    a.localeCompare(b, "zh-CN"),
-  );
-  if (!nodes.includes(topologyNode)) topologyNode = "";
-  const rates = (d, k) => {
-    let c = client(d);
-    return activeEntry(c) && c.online !== false && Number.isFinite(c[k])
-      ? c[k]
-      : null;
-  };
-  const total = (k) => {
-    let v = devices.map((d) => rates(d, k)).filter(Number.isFinite);
-    return v.length ? `${speedText(v.reduce((a, b) => a + b, 0))} Mbps` : "—";
-  };
-  const selected = topologyNode ? buckets.get(topologyNode) : devices;
-  const sorted = selected
-    .slice()
-    .sort(
-      (a, b) =>
-        (rates(b, sortRate) ?? -1) - (rates(a, sortRate) ?? -1) ||
-        label(a).localeCompare(label(b), "zh-CN"),
-    );
-  const peak = Math.max(0.0001, ...sorted.map((d) => rates(d, sortRate) ?? 0));
-  const header = demo ? "课堂实验室" : data.access?.site || "默认网络";
-  $("#topology").innerHTML = `
- <div class="graphBox card">
- <div class="mapRoot"><div class="rootGlyph">${icon("server")}</div><div><strong>${esc(header)}</strong><small>${esc(data.network?.gateway || "当前无网关")} · ${demo ? "模拟数据" : data.router?.last ? "来自终端快照" : "等待终端快照"}</small></div>
- <div class="mapStats">${[
-   [online.length + " 台", "报告在线"],
-   [offline.length + " 台", "报告离线"],
-   [total("downMbps"), "可见下载合计"],
-   [total("upMbps"), "可见上传合计"],
- ]
-   .map(([v, k]) => `<div><small>${k}</small><b>${v}</b></div>`)
-   .join("")}</div></div>
- <div class="mapBranches">${nodes.map((k) => `<button class="branch ${topologyNode === k ? "selected" : ""}" data-action="node" data-label="${esc(k)}" aria-pressed="${topologyNode === k}"><span class="tile teal">${icon(k === "节点未报告" ? "box" : "wifi")}</span><span><strong>${esc(k)}</strong><small>${buckets.get(k).length} 台记录 · ${buckets.get(k).filter((d) => online.includes(d)).length} 台报告在线</small></span></button>`).join("") || "<p>暂无节点信息</p>"}</div>
- <p class="mapCaption">连线按接入节点归类。${devices.length - online.length - offline.length} 台状态未知或已过期。合计仅含 90 秒内有速率且未报告离线的设备。</p></div>
- <section class="card traffic"><div class="tools"><h2>${esc(topologyNode || "全部节点")} <small>· ${sorted.length} 台</small></h2><div class="filters">${topologyNode ? action("allNodes", "查看全部", "", "link") : ""}
- ${action("byDown", "下载排序", "", sortRate === "downMbps" ? "active" : "")}${action("byUp", "上传排序", "", sortRate === "upMbps" ? "active" : "")}</div></div>
- <div class="rateRow head"><span>设备 / 接入方式</span><span>状态</span><span>下载 Mbps</span><span>上传 Mbps</span><span>操作</span></div>
- ${
-   sorted
-     .map((d) => {
-       const r = client(d),
-         value = rates(d, sortRate);
-       const showToggle = demo && d.status !== "self";
-       return `<div class="rateRow"><div class="device"><span class="tile ${deviceIcon(d)[1]}">${icon(deviceIcon(d)[0])}</span><div><strong>${esc(label(d))}</strong><small>${esc(nodeFor(d))} · ${kind(r?.link)}</small></div></div><div><span class="chip ${online.includes(d) ? "" : "neutral"}">${reported(r)}</span></div>
-   ${["downMbps", "upMbps"].map((k) => `<div class="metric"><small>${k === "downMbps" ? "下载" : "上传"}</small>${speedText(rates(d, k))}${sortRate === k && value != null ? `<meter aria-label="与最高速率比较" min="0" max="${peak}" value="${value}"></meter>` : ""}</div>`).join("")}
-   <div class="rowBtns">${showToggle ? `<button class="link" data-action="toggleDemo" data-key="${esc(d.mac)}">${r?.online ? "模拟离线" : "模拟上线"}</button>` : ""}<button class="link" data-action="look" data-key="${esc(d.mac)}">详情</button></div></div>`;
-     })
-     .join("") || '<div class="empty">暂时没有可展示的设备</div>'
- }
- <div class="foot">点开详情可查历史样本。速率阈值提醒采用下载 100 或上传 20 Mbps，同一设备 10 分钟内只提醒一次。</div></section>`;
 }
 function profileDialog() {
   if (demo) return help();
@@ -336,7 +245,7 @@ function join() {
   dialog(
     "接入路由器",
     `<p>在同一个 Chrome 或 Edge 窗口中打开本机工作台与 <a href="http://192.168.31.1/" target="_blank" rel="noopener noreferrer">小米路由器后台 ↗</a>。扩展只读取可见表格，不需要提供密码。</p>
- <div class="detail"><h3>浏览器扩展同步</h3><p>先从本机交付目录加载「extension」文件夹，刷新本页。点开启接收，再在已登录的终端列表页点击扩展。第一次须预览确认，之后可选择自动合并。</p>
+ <div class="detail"><h3>浏览器扩展同步</h3><p>先确认工作台端口是 4314 或 14314。从本机交付目录加载「extension」文件夹，刷新本页。点开启接收，再在已登录的终端列表页点击扩展。第一次须预览确认，之后可选择自动合并。</p>
  ${receivingUntil ? action("stopReceive", "停止接收", "close", "minor") : action("allow", "开启接收 30 分钟", "wifi", "primary")}</div>
  <h3>手动录入快照</h3><p>支持从表格粘贴带表头的数据，或粘贴 JSON 数组。仅 MAC 必填。速率用 Mbps，未报告的值留空。简易清单可用「导入设备」。</p>
  <label>制表符分隔的快照<textarea rows="4" id="telemetry" placeholder="粘贴终端快照，不要粘贴密码或会话信息"></textarea></label>
@@ -480,6 +389,9 @@ function askQuestion(value) {
 async function deskAction(k, p) {
   if (k === "profiles") profileDialog();
   if (k === "node" || k === "allNodes") {
+    mapOffset = 0;
+    pickedNode = "";
+    rateLimit = 30;
     topologyNode =
       k === "node" && topologyNode !== p.dataset.label ? p.dataset.label : "";
     drawTopology();
@@ -521,8 +433,7 @@ async function deskAction(k, p) {
     if (d) edit(d);
   }
   if (k === "gotoTopology") {
-    tab = "topology";
-    paint();
+    navigate("topology");
   }
   if (k === "suggest") askQuestion(p.dataset.q);
   if (k === "repeat") askQuestion(question);

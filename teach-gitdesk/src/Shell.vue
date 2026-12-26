@@ -9,6 +9,9 @@ import { version } from '../package.json'
 import CommandPalette from './CommandPalette.vue'
 import ServiceStatus from './ServiceStatus.vue'
 import Practice from './Practice.vue'
+import StartPrefs from './StartPrefs.vue'
+import { initialView } from './preferences.mjs'
+import { views } from './views.js'
 
 const props = defineProps({
   nav: { type: Array, required: true },
@@ -49,9 +52,31 @@ const dialog = ref(null)
 const section = ref('')
 const toast = ref(null)
 const accents = ['#bb4c24', '#2465c6', '#8050c8', '#078263', '#c55523']
-const prefKey = 'GitDesk.ui'
+const appName = document.querySelector('meta[name="desk-app"]').content
+const prefKey = appName + '.ui'
 let saved
 try { saved = JSON.parse(localStorage.getItem(prefKey)) } catch { /* Use defaults in private browsing. */ }
+const home = ref(initialView('',saved?.home,views).id)
+const currentView = computed(()=>props.openTabs.find(t=>t.active)?.id)
+const ui = computed(()=>({ mode:mode.value, accent:accent.value, tight:tight.value, font:font.value, width:sideWidth.value, home:home.value }))
+const savedHere = ref(true)
+function applySettings(update) {
+  const next = {...ui.value,...update}
+  mode.value = next.mode
+  accent.value = next.accent
+  font.value = next.font
+  tight.value = next.tight
+  sideWidth.value = next.width
+  home.value = next.home
+  savePrefs()
+}
+function startView() {
+  // Only the initial load can open a static view or a confirmation dialog.
+  const {id} = initialView(location.hash,home.value,views)
+  if (id===views[0].id) return
+  const target = [...props.openTabs,...props.actions].find(item=>item.id===id)
+  if (target && !target.disabled) target.run()
+}
 const mode = ref(appearance.some(t => t.value === saved?.mode) ? saved.mode : 'system')
 const dark = computed(() => mode.value === 'system' ? systemDark.value : mode.value === 'dark')
 const sideWidth = ref(Number.isFinite(saved?.width) && saved.width >= 214 && saved.width <= 430 ? saved.width : 254)
@@ -84,6 +109,8 @@ const keymap = [
 let timer
 let saveTimer
 function resetPrefs() {
+  home.value = views[0].id
+  section.value = 'prefs'
   mode.value = 'system'
   accent.value = accents[0]
   font.value = 13
@@ -113,6 +140,7 @@ const commands = computed(() => [
   { id:'search', label:'搜索侧栏', group:'导航', icon:Search, shortcut:cmd+' + K', run:search },
   { id:'sidebar', label:open.value ? '收起侧栏' : '展开侧栏', group:'导航', icon:PanelLeftOpen, shortcut:cmd+' + B', run:() => { focused.value = false; open.value = !open.value } },
   { id:'theme', label:dark.value ? '切换到浅色模式' : '切换到深色模式', alias:'外观 主题', group:'工作区', icon:dark.value ? Sun : Moon, run:toggleTheme },
+  { id:'start-settings', label:'启动与迁移', alias:'导出设置 导入设置 入口 链接 启动页', group:'工作区', icon:PanelsTopLeft, run:() => show('launch') },
   { id:'settings', label:'界面设置', group:'工作区', icon:Settings2, run:() => show('prefs') },
   { id:'help', label:'快捷键与帮助', shortcut:'F1', group:'工作区', icon:CircleHelp, run:() => show('help') }
 ])
@@ -126,11 +154,13 @@ watch([dark, accent, tight, font], () => {
 }, { immediate: true })
 function savePrefs() {
   clearTimeout(saveTimer)
+  saveTimer = undefined
   try {
-    localStorage.setItem(prefKey, JSON.stringify({ mode:mode.value, accent:accent.value, tight:tight.value, font:font.value, width:sideWidth.value }))
-  } catch { /* Private browsing may block storage. */ }
+    localStorage.setItem(prefKey, JSON.stringify(ui.value))
+    savedHere.value = true
+  } catch { savedHere.value = false }
 }
-watch([mode, accent, tight, font], savePrefs)
+watch([mode, accent, tight, font, home], savePrefs)
 watch(sideWidth, () => { clearTimeout(saveTimer); saveTimer = setTimeout(savePrefs, 150) })
 
 function mediaChange() {
@@ -184,14 +214,17 @@ function onNotice(event) {
   clearTimeout(timer)
   timer = setTimeout(() => { toast.value = null }, 4000)
 }
-const events = { pagehide:savePrefs, keydown: onKey, 'desk-notice': onNotice, 'desk-dismiss-sidebar': dismiss }
+// A tab that only viewed a demo must not overwrite a newer preference from another tab.
+function savePending() { if (saveTimer!==undefined) savePrefs() }
+const events = { pagehide:savePending, keydown: onKey, 'desk-notice': onNotice, 'desk-dismiss-sidebar': dismiss }
 onMounted(() => {
+  nextTick(startView)
   systemTheme.addEventListener('change', assignTheme)
   smallScreen.addEventListener('change', mediaChange)
   for (const [key, fn] of Object.entries(events)) window.addEventListener(key, fn)
 })
 onUnmounted(() => {
-  savePrefs()
+  savePending()
   clearTimeout(timer)
   systemTheme.removeEventListener('change', assignTheme)
   smallScreen.removeEventListener('change', mediaChange)
@@ -270,10 +303,16 @@ onUnmounted(() => {
   <CommandPalette ref="palette" :commands="commands" :tabs="openTabs" />
   <dialog ref="dialog" aria-labelledby="workspace-dialog-title" class="desk-dialog" @click.self="dialog.close()">
     <div class="dialog-inner">
-      <div class="dialog-title"><span id="workspace-dialog-title">{{ section === 'prefs' ? '界面设置' : '快捷键与帮助' }}</span>
+      <div class="dialog-title"><span id="workspace-dialog-title">{{ section === 'help' ? '快捷键与帮助' : '界面设置' }}</span>
         <button class="icon-btn" aria-label="关闭" @click="dialog.close()"><X :size="17" /></button>
       </div>
-      <template v-if="section === 'prefs'">
+      <div class="pref-pages" v-if="section!=='help'" role="group" aria-label="设置类别">
+        <button :aria-pressed="section==='prefs'" @click="section='prefs'">外观</button>
+        <button :aria-pressed="section==='launch'" @click="section='launch'">启动与迁移</button>
+      </div>
+      <p v-if="!savedHere" role="alert" class="storage-error">无法保存本机偏好，本次修改仅在此页生效。</p>
+      <StartPrefs v-if="section==='launch'" :app="appName" :accents="accents" :ui="ui" :current="currentView" @apply="applySettings"/>
+      <template v-else-if="section === 'prefs'">
         <div class="appearance" role="group" aria-label="外观模式">
           <button v-for="option in appearance" :key="option.value" :aria-pressed="mode === option.value" @click="mode = option.value">
             <component :is="option.icon" :size="17" />{{ option.label }}
@@ -297,7 +336,7 @@ onUnmounted(() => {
         <div class="tips"><slot name="help" /></div>
       </template>
       <div class="dialog-credit">墨圆 · GitDesk v{{ version }}
-        <button class="btn sm ghost" v-if="section === 'prefs'" @click="resetPrefs"><RotateCcw :size="13"/>恢复默认</button>
+        <button class="btn sm ghost" v-if="section !== 'help'" @click="resetPrefs"><RotateCcw :size="13"/>恢复默认</button>
       </div>
     </div>
   </dialog>
@@ -321,6 +360,10 @@ onUnmounted(() => {
 .command-trigger span { flex:1; text-align:left; }
 .command-trigger kbd { background:var(--surface); font-size:10.5px; padding:1px 5px; }
 .command-trigger:hover:enabled { border-color:var(--accent); }
+.pref-pages { display:flex; gap:18px; border-bottom:1px solid var(--line); margin:0 0 14px; }
+.pref-pages button { color:var(--subtle); padding:7px 1px 9px; border-radius:0; border-bottom:2px solid transparent; }
+.pref-pages button[aria-pressed=true] { font-weight:600; border-bottom-color:var(--accent); color:var(--accent); }
+.storage-error { color:var(--red); margin-bottom:10px; }
 .appearance { display:flex; align-items:stretch; padding:4px; gap:6px; margin:12px 0; background:var(--soft); border-radius:10px; }
 .appearance button { flex:1; min-height:36px; color:var(--muted); font-size:12px; }
 .appearance button[aria-pressed=true] { background:var(--surface); color:var(--accent); font-weight:550; box-shadow:0 1px 4px #0001; }

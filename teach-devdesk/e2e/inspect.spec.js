@@ -1,0 +1,118 @@
+import { test, expect } from '@playwright/test'
+import { readFile } from 'node:fs/promises'
+
+const button=(page,name)=>page.getByRole('button',{name,exact:true})
+async function replace(page,text) {
+  await page.getByRole('textbox',{name:'输入文本'}).click()
+  await page.keyboard.press('ControlOrMeta+a')
+  await page.keyboard.insertText(text)
+}
+async function open(page,name) {
+  await page.keyboard.press('ControlOrMeta+Shift+p')
+  const input=page.getByRole('combobox',{name:'搜索操作和标签'})
+  await input.fill(name)
+  await input.press('Enter')
+  await expect(page.getByRole('region',{name,exact:true})).toBeVisible()
+}
+
+test('JSON 树保留长整数，支持搜索、双向路径与跨页定位',async({page})=>{
+  await page.addInitScript(()=>Object.defineProperty(navigator,'clipboard',{
+    configurable:true,value:{writeText:async text=>{window.lastCopy=text}}
+  }))
+  await page.goto('/')
+  await open(page,'JSON 树浏览')
+  const selected=page.locator('.selection pre')
+  const path=page.getByLabel('查询路径')
+  await expect(selected).toHaveText('9387249568216345019')
+  await button(page,'复制值').click()
+  await expect.poll(()=>page.evaluate(()=>window.lastCopy)).toBe('9387249568216345019')
+  await path.fill('$.items[1].gift')
+  await path.press('Enter')
+  await expect(selected).toHaveText('true')
+  await page.getByLabel('复制路径格式').selectOption('pointer')
+  await button(page,'复制路径').click()
+  await expect.poll(()=>page.evaluate(()=>window.lastCopy)).toBe('/items/1/gift')
+  await page.getByLabel('搜索键或值').fill('SKU')
+  await expect(path).toHaveValue('/items/0/sku')
+  await button(page,'下一个匹配').click()
+  await expect(path).toHaveValue('/items/1/sku')
+  await page.getByLabel('搜索键或值').fill('杭州')
+  await expect(path).toHaveValue('/customer/city')
+  await page.getByLabel('搜索键或值').clear()
+  await replace(page,JSON.stringify(Array.from({length:305},(_,i)=>i)))
+  await expect(page.locator('.dev-title').last()).toContainText('306')
+  await path.fill('/304')
+  await button(page,'查询').click()
+  await expect(selected).toHaveText('304')
+  await expect(page.locator('.nodes .chosen')).toBeInViewport()
+  await path.fill('/500')
+  await path.press('Enter')
+  await expect(page.getByRole('alert')).toContainText('节点')
+  await replace(page,'{"bad":}')
+  await expect(page.getByRole('alert')).toContainText('JSON 语法错误')
+  await expect(button(page,'复制值')).toBeDisabled()
+})
+
+test('JSON 转 TypeScript 生成、修改、文件导入与下载',async({page})=>{
+  await page.goto('/')
+  await open(page,'JSON 转 TypeScript')
+  const output=page.getByRole('textbox',{name:'TypeScript 类型'})
+  await expect(output).toContainText('gift?: boolean')
+  await expect(page.locator('.warning')).toContainText('长整数')
+  await page.getByLabel('输入文件').setInputFiles({name:'orders.json',mimeType:'application/json',
+    buffer:Buffer.from('[{"paid":true,"note":null},{"paid":false,"note":"ok"}]')})
+  await page.getByLabel('类型名').fill('OrderList')
+  await page.getByLabel('只读',{exact:true}).check()
+  await page.getByLabel('全部可选').check()
+  await expect(output).toContainText('readonly paid?: boolean')
+  await expect(output).toContainText('readonly note?: null | string')
+  const downloaded=page.waitForEvent('download')
+  await button(page,'下载 .ts').click()
+  const file=await downloaded
+  expect(await readFile(await file.path(),'utf8')).toContain('export type OrderList = ReadonlyArray<{')
+  await page.getByLabel('类型名').fill('class')
+  await expect(page.getByRole('alert')).toContainText('保留字')
+  await expect(button(page,'下载 .ts')).toBeDisabled()
+})
+
+test('URL 参数按顺序编辑，禁用与编码不发送请求',async({page})=>{
+  const hits=[]
+  page.on('request',req=>{if(req.url().includes('example.invalid')) hits.push(req.url())})
+  await page.goto('/')
+  await open(page,'URL 解析')
+  await page.getByLabel('输入网址').fill('https://example.invalid/a%2Fb?tag=one&tag=two&dryrun#abc')
+  const output=page.getByLabel('编码结果')
+  await page.getByLabel('参数值 2').fill('+ a')
+  await page.getByLabel('片段 #').fill('图')
+  await expect(output).toHaveValue('https://example.invalid/a%2Fb?tag=one&tag=%2B%20a&dryrun#%E5%9B%BE')
+  await button(page,'上移参数 2').click()
+  await page.getByLabel('启用参数 2').uncheck()
+  await page.getByLabel('空格编码').selectOption({label:'+'})
+  await button(page,'空值保留等号 3').click()
+  await expect(output).toHaveValue('https://example.invalid/a%2Fb?tag=%2B+a&dryrun=#%E5%9B%BE')
+  await button(page,'添加参数').click()
+  await page.getByLabel('参数名 4').fill('order')
+  await page.getByLabel('参数值 4').fill('2')
+  await button(page,'删除参数 3').click()
+  await expect(output).toHaveValue(/&order=2#/)
+  await page.getByLabel('输入网址').fill('https://u:p@example.invalid')
+  await expect(page.getByRole('alert')).toContainText('用户名和密码')
+  expect(hits).toEqual([])
+})
+
+test('文本统计可识别多码点表情，窄屏切换四个工具保留输入',async({page})=>{
+  await page.setViewportSize({width:360,height:770})
+  await page.goto('/')
+  await open(page,'文本统计')
+  await replace(page,"汉字\nHello hello\n👨‍👩‍👧‍👧")
+  await expect(page.locator('[data-metric="characters"]')).toHaveText('16')
+  await expect(page.locator('[data-metric="english"]')).toHaveText('2')
+  await expect(page.locator('[data-metric="bytes"]')).toHaveText('44')
+  await button(page,'汉字频次').click()
+  await expect(page.locator('.frequency').first()).toContainText('汉')
+  for(const name of ['JSON 树浏览','JSON 转 TypeScript','URL 解析','文本统计']) {
+    await open(page,name)
+    expect(await page.locator('.dev-tool').evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true)
+  }
+  await expect(page.getByRole('textbox',{name:'输入文本'})).toContainText('Hello hello')
+})

@@ -1,0 +1,38 @@
+{
+  "id": "/",
+  "name": "DevDesk",
+  "short_name": "DevDesk",
+  "description": "开发者工具箱",
+  "lang": "zh-CN",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#7950c7",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "JSON 树浏览",
+      "url": "/#view=tree"
+    },
+    {
+      "name": "表格转换",
+      "url": "/#view=sheet"
+    },
+    {
+      "name": "URL 解析",
+      "url": "/#view=link"
+    }
+  ]
+}

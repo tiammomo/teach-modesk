@@ -1,20 +1,10 @@
 import { statSync } from 'node:fs'
 import { seedDemo } from './db-demo.mjs'
+import { readSchema } from './db-schema.mjs'
 
 const MAX_ROWS = 500
 const MAX_FIELDS = 128
 const MAX_BYTES = 2 * 1024 * 1024
-
-function schema(rows) {
-  if (rows.length > 5000) throw new Error('此数据库的字段超过 5,000 个，请缩小只读账户的访问范围。')
-  const tables = new Map()
-  for (const [namespace,name,kind,column,type,pk] of rows) {
-    const key = JSON.stringify([namespace,name])
-    if (!tables.has(key)) tables.set(key, { namespace,name,kind,columns:[] })
-    tables.get(key).columns.push({ name:column, type, pk:!!pk })
-  }
-  return [...tables.values()]
-}
 
 function cell(value) {
   if (value === null || typeof value === 'boolean') return value
@@ -67,13 +57,12 @@ async function sqlite(config, sql) {
     if (demo) seedDemo(db)
     db.exec('PRAGMA query_only=ON')
     if (!sql) {
-      const stmt = db.prepare(`
-        SELECT '',m.name,m.type,p.name,p.type,p.pk
-        FROM sqlite_schema m JOIN pragma_table_info(m.name) AS p
-        WHERE m.type IN ('table','view') AND m.name NOT LIKE 'sqlite_%'
-        ORDER BY m.type,m.name,p.cid LIMIT 5001`)
-      stmt.setReturnArrays(true)
-      return schema(stmt.all())
+      db.exec('BEGIN')
+      return await readSchema(config.engine, text => {
+        const stmt=db.prepare(text)
+        stmt.setReturnArrays(true)
+        return stmt.all()
+      })
     }
     const stmt = db.prepare(sql)
     stmt.setReturnArrays(true)
@@ -98,21 +87,8 @@ async function postgres(config, sql, plan) {
     await client.query('BEGIN READ ONLY')
     await client.query("SET LOCAL statement_timeout='8s'")
     await client.query("SET LOCAL lock_timeout='2s'")
-    if (!sql) {
-      const columns = await client.query({ rowMode:'array', text:`
-        SELECT c.table_schema,c.table_name,
-          CASE WHEN t.table_type='VIEW' THEN 'view' ELSE 'table' END,
-          c.column_name,c.data_type,EXISTS(
-            SELECT 1 FROM pg_catalog.pg_constraint pk
-            JOIN pg_catalog.pg_class r ON r.oid=pk.conrelid
-            JOIN pg_catalog.pg_namespace n ON n.oid=r.relnamespace
-            WHERE pk.contype='p' AND n.nspname=c.table_schema AND r.relname=c.table_name
-              AND c.ordinal_position=ANY(pk.conkey))
-        FROM information_schema.columns c JOIN information_schema.tables t USING (table_schema,table_name)
-        WHERE c.table_schema NOT IN ('pg_catalog','information_schema')
-        ORDER BY c.table_schema,c.table_name,c.ordinal_position LIMIT 5001` })
-      return schema(columns.rows)
-    }
+    if (!sql) return await readSchema(config.engine, async text =>
+      (await client.query({rowMode:'array',text})).rows)
     if (plan) {
       // EXPLAIN cannot be wrapped in DECLARE. Use the extended protocol to
       // require one statement here too. Keep JSON text intact for copying.
@@ -139,15 +115,7 @@ async function mysql(config, sql, plan) {
   const client = connection.promise()
   try {
     await client.query('START TRANSACTION READ ONLY')
-    if (!sql) {
-      const [columns] = await client.query(`
-        SELECT '',c.table_name,IF(t.table_type='VIEW','view','table'),c.column_name,
-          c.column_type,c.column_key='PRI'
-        FROM information_schema.columns c JOIN information_schema.tables t USING (table_schema,table_name)
-        WHERE c.table_schema=DATABASE()
-        ORDER BY c.table_name,c.ordinal_position LIMIT 5001`)
-      return schema(columns)
-    }
+    if (!sql) return await readSchema(config.engine, async text => (await client.query(text))[0])
     // Bound work on the server even if a client disconnects before the first row.
     try {
       await client.query('SET SESSION max_execution_time=8000')

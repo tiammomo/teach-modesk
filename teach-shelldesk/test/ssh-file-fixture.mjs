@@ -12,6 +12,7 @@ export async function startFiles() {
   const records = new Map([
     ['订单  明细.txt', text], ['retry.txt', text], ['fstat-denied.txt', text],
     ['边界.txt', Buffer.concat([Buffer.alloc(previewLimit - 1, 97), Buffer.from('日')])],
+    ['live.log', Buffer.from('09:30 INFO   order=108\n09:31 ERROR  upstream HTTP 503\n')],
     ['access.log', text], ['.dotfile', text], ['demo.bin', binary],
     ['special; name.txt', text], ['waiting.txt', text], ['long.txt', Buffer.alloc(previewLimit+80, 97)],
     ['changed.txt', Buffer.from('not empty')], ['big.bin', null], ['symlink', null],
@@ -85,7 +86,7 @@ export async function startFiles() {
         sftp.on('READ', (id, handle, offset, length) => {
           state.reads.push({ file, offset, length })
           if (file === 'retry.txt' && state.reads.filter(item=>item.file===file).length === 1) return sftp.status(id, 3)
-          if (file === 'waiting.txt') { state.waiting++; return }
+          if (file === 'waiting.txt' || file === state.stallOn) { state.waiting++; return }
           const data = records.get(file)
           if (!data || offset >= data.length) return sftp.status(id, 1)
           sftp.data(id, data.subarray(offset, offset + Math.min(length, 16000)))
@@ -99,5 +100,5 @@ export async function startFiles() {
   })
   server.listen(0, '127.0.0.1')
   await once(server, 'listening')
-  return { port:server.address().port, password, text, binary, state, close: () => server.close() }
+  return { port:server.address().port, password, text, binary, state, records, close: () => server.close() }
 }

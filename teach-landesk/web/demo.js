@@ -426,6 +426,26 @@
         return snapshot(false);
       case "refresh":
         return snapshot(true);
+      case "bulk": {
+        if (
+          !Array.isArray(body.macs) ||
+          body.macs.length < 1 ||
+          body.macs.length > 512
+        )
+          throw Error("请选择 1 至 512 台设备");
+        const rows = [...new Set(body.macs)].map((mac) => findDevice({ mac }));
+        let changed = 0;
+        for (const d of rows) {
+          const before = JSON.stringify(d);
+          for (const k of ["owner", "group"])
+            if (Object.hasOwn(body, k)) d[k] = String(body[k]).trim();
+          if (typeof body.known === "boolean")
+            d.known = d.status === "self" || body.known;
+          if (before !== JSON.stringify(d)) changed++;
+        }
+        if (changed) event("edit", "批量更新了 " + changed + " 台设备");
+        return { changed };
+      }
       case "edit":
         update(body, false);
         break;

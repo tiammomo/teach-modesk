@@ -34,7 +34,7 @@ test('本地演示支持目录导航、过滤隐藏项、排序、预览和原�
   await expect(panel.locator('.sf-preview')).toHaveCount(0)
   await page.keyboard.press('Escape')
   await expect(panel).toHaveCount(0)
-  await expect(page.locator('.ssh-pane textarea')).toBeFocused()
+  await expect(page.locator('.ssh-file-toggle')).toBeFocused()
   expect(sockets).toEqual([])
 })
 

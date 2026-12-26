@@ -2,11 +2,11 @@
 import { computed, nextTick, ref, shallowRef } from 'vue'
 import {
   ArrowDown, ArrowLeftRight, ArrowUp, Braces, Check, ClipboardCopy, Columns2, FileInput,
-  FileText, GitCompareArrows, ListFilter, Pencil, Plus, RotateCcw, ShieldCheck, X
+  Table2, FileText, GitCompareArrows, ListFilter, Pencil, Plus, RotateCcw, ShieldCheck, X
 } from '@lucide/vue'
 import { checkText, compare, fileText } from './compare.mjs'
 
-const props = defineProps({ read: Function, captureLabel:String })
+const props = defineProps({ read: Function, captureLabel:String, fromViewer:Function })
 const emit = defineEmits(['draft'])
 const dialog = ref(null)
 const page = ref(null)
@@ -30,7 +30,8 @@ const rows = computed(() => result.value?.rows.filter(r => !changedOnly.value ||
 const sizes = computed(() => inputs.value.map(text=>Array.from(text).length.toLocaleString('en-US')))
 const hasText = computed(() => inputs.value.some(Boolean))
 
-async function open() {
+async function open(fromTable=false) {
+  if (fromTable) edit()
   error.value=''
   shown.value=true
   await nextTick()
@@ -63,6 +64,14 @@ function capture(i) {
   try {
     const value=props.read()
     setText(i,value.text,value.label)
+  } catch (err) { error.value=err.message }
+}
+function captureTable(i) {
+  try {
+    const {text,label}=props.fromViewer()
+    const value=checkText(text)
+    if (!hasText.value) json.value=true
+    replace(i,value,label)
   } catch (err) { error.value=err.message }
 }
 function swap() {
@@ -192,6 +201,8 @@ function keydown(e) {
             <div class="bar">
               <b>{{name}}</b>
               <span class="spacer"></span>
+              <button v-if="fromViewer" class="btn sm from-table" :disabled="pending" @click="captureTable(i)"
+                title="取查看器中的匹配行和可见列" :aria-label="'取查看器数据为'+name"><Table2 :size="14"/>取表格</button>
               <button v-if="read" class="btn sm" :disabled="pending" @click="capture(i)" :title="captureLabel">
                 <ClipboardCopy :size="14"/>{{captureLabel}}
               </button>
@@ -304,12 +315,19 @@ textarea { padding:14px; flex:1; min-height:0; width:100%; resize:none; outline:
 .change:not(.same) :is(.num,.sign) { color:var(--shade); }
 .change.selected { box-shadow:inset 3px 0 var(--accent); }
 mark { background:color-mix(in srgb,var(--shade) 22%,transparent); color:var(--text); border-radius:2px; }
+@media (min-width:721px) and (max-width:920px) {
+  .bar { gap:4px; padding-inline:8px; }
+  .bar .btn { padding-inline:6px; }
+}
 @media(max-width:720px) {
   .comparison { height:96dvh; width:96vw; border-radius:12px; }
   header,footer,.options { padding:9px 11px; gap:7px; }
   .drafts,.report { margin:0 10px; }
   .drafts { grid-template-columns:1fr; grid-template-rows:repeat(2,minmax(0,1fr)); gap:8px; }
-  .bar { padding:4px 7px; }
+  .bar { padding:4px 7px; gap:4px; }
+  .bar .btn { padding-inline:5px; font-size:11px; gap:4px; }
+  .bar b { font-size:12px; }
+  .bar .btn svg { display:none; }
   .meta { padding:4px 8px; }
   .modes button { padding:4px 6px; }
   .options { font-size:11px; }

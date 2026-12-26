@@ -1,0 +1,38 @@
+{
+  "id": "/",
+  "name": "GitDesk",
+  "short_name": "GitDesk",
+  "description": "版本管理",
+  "lang": "zh-CN",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#bb4c24",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "打开本机仓库",
+      "url": "/#view=open"
+    },
+    {
+      "name": "比较版本",
+      "url": "/#view=compare"
+    },
+    {
+      "name": "工作区",
+      "url": "/#view=work"
+    }
+  ]
+}

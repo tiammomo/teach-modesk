@@ -26,7 +26,8 @@ export function formatBytes(n) {
 export function previewText(bytes, truncated) {
   try {
     // A truncated UTF-8 sequence at the edge of a prefix isn't a decoding error.
-    const decoded = new TextDecoder('utf-8', { fatal: true }).decode(bytes, { stream: truncated })
+    // Keep a leading BOM so prefix and tail encode to the same byte offsets.
+    const decoded = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes, { stream: truncated })
     if (!/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f]/u.test(decoded)) {
       return decoded.replace(/\p{Bidi_Control}/gu, '�')
     }

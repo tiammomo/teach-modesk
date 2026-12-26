@@ -6,19 +6,34 @@ import { api, notify } from './client.js'
 import { demoCompare } from './demo.mjs'
 import { download } from './history.mjs'
 
-const props = defineProps({repo:String,data:Object,selected:Object})
+const props = defineProps({repo:String,data:Object,selected:Object,restore:Object})
+const emit = defineEmits(['compared'])
 const head = props.selected || props.data.commits[0]
-const start = head?.parents[0] || props.data.commits[1]?.hash
+const start = head?.parents[0] || props.data.commits.find(c=>c.hash!==head?.hash)?.hash
 const options = computed(()=>{
   const names = new Map()
   for (const item of props.data.refs) names.set(item.name,(names.get(item.name)||0)+1)
   return [
-    ...props.data.refs.map(r=>({name:names.get(r.name)>1?r.id:r.name,hash:r.hash,hint:r.hash.slice(0,8)})),
+    ...props.data.refs.map(r=>({id:r.id,name:names.get(r.name)>1?r.id:r.name,hash:r.hash,hint:r.hash.slice(0,8)})),
     ...props.data.commits.map(c=>({name:c.hash,hint:c.subject,hash:c.hash}))
   ]
 })
 const label = hash => options.value.find(r=>r.hash===hash)?.name || hash || ''
 const left = ref(label(start)), right = ref(label(head?.hash))
+const notice=ref('')
+function remember(input,hash) {
+  return {name:input.trim(),id:options.value.find(r=>r.name===input.trim())?.id,hash}
+}
+function restored(side) {
+  if (side.id) return options.value.find(r=>r.id===side.id)?.name
+  return options.value.some(r=>r.name===side.name && r.hash===side.hash) ? side.name : side.hash
+}
+function resetComparison() {
+  left.value=label(start)
+  right.value=label(head?.hash)
+  notice.value='上次比较的分支、标签或提交已失效，已恢复默认版本。'
+  emit('compared',null)
+}
 const selection = ref(null), error = ref(''), loading = ref(false), saving = ref(false)
 const valid = computed(()=>left.value.trim() && right.value.trim())
 let request
@@ -47,7 +62,7 @@ function swap() {
   right.value=old
   if(valid.value) run()
 }
-async function run() {
+async function run(restoring=false) {
   clear()
   request=new AbortController()
   const signal=request.signal
@@ -55,9 +70,17 @@ async function run() {
   try {
     const base=resolve(left.value), oid=resolve(right.value)
     const result = props.repo ? await api('/api/git/compare',{repo:props.repo,base,oid},{signal}) : demoCompare(base,oid)
-    if (!signal.aborted) selection.value={...result,base,oid}
+    if (!signal.aborted) {
+      selection.value={...result,base,oid}
+      emit('compared',{left:remember(left.value,base),right:remember(right.value,oid)})
+    }
   } catch(err) {
-    if (!signal.aborted) error.value=err.message
+    if (signal.aborted) return
+    if (restoring===true && err.status===400) {
+      resetComparison()
+      if (valid.value) return run()
+    }
+    error.value=err.message
   } finally {
     if (!signal.aborted) loading.value=false
   }
@@ -76,17 +99,25 @@ async function save() {
     if (!signal.aborted) saving.value=false
   }
 }
-if (valid.value) run()
+if (props.restore) {
+  const a=restored(props.restore.left), b=restored(props.restore.right)
+  if (a && b) {
+    left.value=a
+    right.value=b
+  } else resetComparison()
+}
+if (valid.value) run(!!props.restore && !notice.value)
 </script>
 
 <template>
-  <form class="compare-bar" @submit.prevent="run">
+  <form class="compare-bar" @submit.prevent="notice='';run()">
     <label>基准<input v-model="left" list="git-refs" class="mono input" spellcheck="false" placeholder="分支或哈希" @focus="$event.target.select()"/></label>
     <button type="button" title="交换比较方向" aria-label="交换比较方向" class="icon-btn" @click="swap"><ArrowLeftRight :size="16"/></button>
     <label>目标<input v-model="right" list="git-refs" class="mono input" spellcheck="false" placeholder="分支或哈希" @focus="$event.target.select()"/></label>
     <button class="btn primary" :disabled="loading||!valid"><GitCompareArrows :size="15"/>比较</button>
     <datalist id="git-refs"><option v-for="item in options" :key="item.name" :value="item.name">{{item.hint}}</option></datalist>
   </form>
+  <p v-if="notice" class="compare-note" role="status">{{notice}}</p>
   <p v-if="error" class="empty" role="alert">{{error}}</p>
   <p v-else-if="loading" class="empty">正在读取两个版本…</p>
   <p v-else-if="!selection" class="empty">选择两个分支、标签或提交进行比较。也可以粘贴完整提交哈希。</p>
@@ -105,6 +136,7 @@ if (valid.value) run()
   </template>
 </template>
 <style scoped>
+.compare-note {font-size:12px;color:var(--orange);padding:0 16px 10px}
 .compare-bar,.stats,label {display:flex;align-items:center;gap:10px;min-width:0}
 .compare-bar,.stats {padding:14px 16px}
 .compare-bar label {flex:1;max-width:440px;font-weight:550}

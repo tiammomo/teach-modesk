@@ -22,6 +22,7 @@ function inputs() {
 }
 
 const config=inputs()
+const checkRelations=process.argv.includes('--relations')
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM_EXECUTABLE_PATH})
 let server
 try {
@@ -65,10 +66,36 @@ try {
       await page.getByRole('button',{name:'原始计划',exact:true}).click()
       const raw=JSON.parse(await page.locator('.db-plan-raw').textContent())
       assert.ok(key==='postgres' ? raw[0]?.Plan : raw.query_block)
+      if (checkRelations) {
+        step='可见外键和索引'
+        const requests=[]
+        page.on('request',request=>{if(request.url().endsWith('/api/query')) requests.push('query')})
+        await page.getByRole('button',{name:'表关系图'}).click()
+        const graph=page.getByRole('dialog',{name:'表关系图'})
+        const link=graph.locator('.relationship').filter({hasText:'fk_location'})
+        await link.waitFor()
+        assert.equal(await link.locator('.mapping').count(),2)
+        await graph.getByRole('button',{name:/^索引/}).click()
+        const index=graph.locator('.index-row').filter({hasText:'ix_city'})
+        assert.deepEqual(await index.locator('.keys span').allTextContents(),['city','amount'])
+        await graph.getByRole('button',{name:/^关联/}).click()
+        await link.locator('.inspect').click()
+        step='复合 JOIN 草稿'
+        const sql=(await graph.locator('.draft pre').textContent()).replace(/["`]/g,'')
+        assert.match(sql,/ON src\.region = dst\.region\s+AND src\.site = dst\.site/)
+        await graph.getByRole('button',{name:'生成 JOIN 草稿'}).click()
+        await editor.filter({hasText:'warehouses'}).waitFor()
+        assert.equal(requests.length,0)
+        step='运行复合 JOIN'
+        await page.locator('.db-go').click()
+        await row.first().waitFor()
+        assert.equal(await row.count(),2)
+        assert.equal(requests.length,1)
+      }
       step='浏览器存储'
       assert.equal(await page.evaluate(password =>
         JSON.stringify([localStorage,sessionStorage]).includes(password),password),false)
-      console.log('✓',label,'· TLS、结构、查询、十进制文本、执行计划')
+      console.log('✓',label,'· TLS、结构、查询、十进制文本、执行计划'+(checkRelations?'、复合外键、索引、JOIN':''))
     } catch {
       // Browser error details can include input values. Report the stage only.
       console.error('✗',label,'·',step)

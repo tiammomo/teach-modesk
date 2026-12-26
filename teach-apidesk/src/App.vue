@@ -4,12 +4,13 @@ import {
   ArrowDownToLine, ArrowRight, ChevronDown, ChevronRight, Clock3, CodeXml,
   Copy, CornerDownLeft, Database, Expand, Folder, FolderOpen, Folders, Globe2, History,
   LoaderCircle, Minimize2, Plus, Save, Search, Send, Server, Settings2, Shield,
-  CirclePlay, Square, Trash2, X, CircleAlert, CircleCheck, Braces, Layers3, CopyPlus, ClipboardPaste,
+  FileInput, CirclePlay, Square, Trash2, X, CircleAlert, CircleCheck, Braces, Layers3, CopyPlus, ClipboardPaste,
 } from '@lucide/vue'
 import Shell from './Shell.vue'
 import Pairs from './api-Pairs.vue'
 import Code from './api-Code.vue'
 import CurlImport from './api-Import.vue'
+import Documents from './api-Documents.vue'
 import Runner from './api-Runner.vue'
 import Checks from './api-Checks.vue'
 import { createChecks } from './response-checks.mjs'
@@ -31,7 +32,31 @@ function showRunner() {
   closeSidebar()
   runner.value.open()
 }
+const documents = ref()
+function showDocuments() {
+  closeSidebar()
+  documents.value.open()
+}
+function importDocuments(entries, target) {
+  if (target === 'tabs') {
+    const drafts = entries.map(entry => makeTab(entry, true))
+    tabs.value.push(...drafts)
+    selectTab(drafts[0].id)
+    notify('已打开 ' + drafts.length + ' 个草稿，请核对后再发送。','info')
+  } else {
+    const records = entries.map(entry => ({
+      ...clone(entry), local: true, persist: false, temporary: true, id: crypto.randomUUID(),
+    }))
+    saved.value.unshift(...records)
+    records.forEach(record => folded.value.delete(record.group))
+    panel.value = 'collection'
+    query.value = ''
+    open(records[0])
+    notify('已导入 ' + records.length + ' 个临时请求，刷新后清除。','info')
+  }
+}
 const actions = [
+  { id: 'documents', label: '导入接口文档', alias: 'Postman OpenAPI JSON', icon: FileInput, run: showDocuments },
   { id: 'runner', label: '集合运行器', icon: CirclePlay, run: showRunner },
   { id: 'new', label: '新建请求', icon: Plus, run: () => open() },
   { id: 'import', label: '导入 cURL', icon: ClipboardPaste, run: () => beginImport() },
@@ -154,6 +179,7 @@ function duplicate() {
   delete next.group
   delete next.local
   delete next.persist
+  delete next.temporary
   next.name = next.name.slice(0, 55) + ' 副本'
   next.replay = false
   const pane = tab.value.pane
@@ -305,7 +331,7 @@ function commitEnv() {
 }
 function beginSave() {
   if (pendingClose.value) selectTab(pendingClose.value.id)
-  saveDraft.value = { name: spec.value.name, group: spec.value.local ? spec.value.group : '我的接口', persist: !!spec.value.persist }
+  saveDraft.value = { name: spec.value.name, group: (spec.value.local || spec.value.documentSource) && spec.value.group || '我的接口', persist: !!spec.value.persist }
   show('保存请求')
 }
 function store(items) {
@@ -323,7 +349,7 @@ function save() {
   const { name, group, persist } = saveDraft.value
   if (!name.trim() || !group.trim()) return dialogError.value = '请填写请求名称和集合'
   const id = spec.value.local ? spec.value.id : crypto.randomUUID()
-  const meta = { local: true, id, name: name.trim(), group: group.trim(), persist }
+  const meta = { local: true, temporary: false, id, name: name.trim(), group: group.trim(), persist }
   const record = { ...withoutAuth(spec.value), ...meta }
   if (hasSensitiveFields(record)) {
     dialogError.value = '参数或正文可能包含明文凭证，请改用环境变量后再保存。'
@@ -350,6 +376,17 @@ function remove(item) {
   if (t) { delete t.spec.id; delete t.spec.local; delete t.spec.persist }
 }
 
+function clearTemporary() {
+  const ids = new Set(saved.value.filter(s => s.temporary && !s.persist).map(s => s.id))
+  if (!confirm('移除本页临时导入的 ' + ids.size + ' 个请求？已打开的标签将保留为未保存草稿。')) return
+  saved.value = saved.value.filter(s => !ids.has(s.id))
+  for (const { spec } of tabs.value) {
+    if (!ids.has(spec.id)) continue
+    delete spec.id
+    delete spec.local
+    delete spec.temporary
+  }
+}
 async function send() {
   const t = tab.value
   if (t.controller) return t.controller.abort()
@@ -358,7 +395,15 @@ async function send() {
     const payload = compile(t.spec, env.value.variables)
     const destination = new URL(payload.url)
     const local = destination.origin === location.origin && destination.pathname.startsWith('/demo/')
-    if (!local && !['GET', 'HEAD', 'OPTIONS'].includes(payload.method) && t.spec.example) {
+    if (t.spec.documentSource) {
+      // Confirm the resolved host, without revealing private environment values in the path.
+      const template = t.spec.url.trim().split('?')[0]
+      const path = env.value.id === 'local' ? template.replace(/^\{\{baseUrl\}\}/,'') : template
+      const target = destination.origin + (path.includes('{{') ? '/…' : destination.pathname)
+      const prompt = '请核对导入请求的实际目标（不展示查询参数）。\n' + payload.method + '  ' + target +
+        '\n\n请确认参数、正文及认证信息可发送至该服务。'
+      if (!confirm(prompt)) return
+    } else if (!local && !['GET', 'HEAD', 'OPTIONS'].includes(payload.method) && t.spec.example) {
       if (!confirm('示例请求已指向其他服务。确认向 ' + destination.origin + ' 发送 ' + payload.method + ' 吗？')) return
     }
     t.controller = controller
@@ -485,6 +530,10 @@ onBeforeUnmount(() => {
           <Search :size="14" /><input v-model="query" placeholder="搜索接口、路径或方法" aria-label="搜索接口" />
           <button v-if="query" class="icon-btn" title="清除搜索" @click="query = ''"><X :size="13" /></button>
         </label>
+        <div class="api-docs-trigger">
+          <button class="btn sm" aria-label="导入接口文档" @click="showDocuments"><FileInput :size="14" />导入接口文档</button>
+          <button v-if="saved.some(s => s.temporary && !s.persist)" class="icon-btn" title="清空临时导入" @click="clearTemporary"><Trash2 :size="14" /></button>
+        </div>
         <div class="tree api-tree">
           <section v-for="[group, items] of groups" :key="group">
             <button class="tree-row api-group" :aria-expanded="isOpen(group)" @click="fold(group)">
@@ -678,6 +727,7 @@ onBeforeUnmount(() => {
         </template>
         <div v-else-if="tab.controller" class="api-empty"><LoaderCircle class="api-spin" :size="22" />等待响应…</div>
         <div v-else-if="tab.error" class="api-empty api-error"><CircleAlert :size="20" />{{ tab.error }}</div>
+        <div v-else-if="spec.documentSource" class="api-empty"><Shield :size="23" />已从 {{ spec.documentSource }} 导入，发送前请核对地址和参数。</div>
         <div v-else class="api-empty"><Send :size="24" />发送请求后，在这里查看响应</div>
       </section>
     </div>
@@ -689,10 +739,12 @@ onBeforeUnmount(() => {
     <template #help>
       <p><kbd>Ctrl / ⌘</kbd> + <kbd>Enter</kbd> 发送或取消请求，<kbd>Ctrl / ⌘</kbd> + <kbd>S</kbd> 保存。</p>
       <p><kbd>Ctrl / ⌘</kbd> + <kbd>F</kbd> 查找响应正文。直接把 cURL 命令粘贴到地址栏，可预览并导入草稿。</p>
+      <p>在集合侧栏选择「导入接口文档」，可预览本地 Postman v2.1 或 OpenAPI 3 的 JSON 文件，选为草稿或临时集合。</p>
       <p>拖动分隔线调整响应区高度，双击恢复。请求中的 <code v-pre>{{baseUrl}}</code> 指向当前环境的服务地址。内置示例只模拟写入。</p>
     </template>
   </Shell>
 
+  <Documents ref="documents" @import="importDocuments" />
   <Runner ref="runner" :tabs="tabs" :saved="saved" :environments="environments" />
   <dialog ref="modal" class="modal api-modal" :aria-label="mode" @cancel.prevent="closeDialog" @close="resetDialog">
     <div class="api-modal-head"><strong>{{ mode }}</strong><button class="icon-btn" title="关闭" @click="closeDialog"><X :size="17" /></button></div>

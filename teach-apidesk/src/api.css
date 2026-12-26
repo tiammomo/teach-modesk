@@ -226,3 +226,5 @@
   .api-modal form.api-environment { gap: 12px; }
   .api-pairs.masked > div { grid-template-columns: 23px minmax(0,.9fr) minmax(0,1.1fr) 26px 26px; }
 }
+.api-docs-trigger { flex: none; display: flex; align-items: center; gap: 4px; padding: 0 12px 8px; }
+.api-docs-trigger .btn { color: var(--accent); background: var(--tint); border: 0; box-shadow: none; flex: 1; height: 30px; }

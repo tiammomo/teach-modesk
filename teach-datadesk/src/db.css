@@ -227,3 +227,17 @@
 @media (max-width:720px), (min-width:900px) and (max-width:1090px) {
   .db-toolbar .btn span,.db-toolbar i {display:none}
 }
+
+/* Relationship explorer */
+.db-erd svg {color:var(--accent)}
+.db-table-row .db-table-graph {width:25px;margin-inline:2px}
+@media (hover:hover) {
+  .db-table-row:not(.on,:hover,:focus-within) .db-table-graph {opacity:0}
+}
+@media (max-width:830px) {
+  .desk-tools .db-readonly {display:none}
+}
+@media (max-width:430px) {
+  .db-erd {width:32px;padding-inline:0}
+  .db-erd span {display:none}
+}

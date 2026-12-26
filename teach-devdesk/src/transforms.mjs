@@ -1,4 +1,4 @@
-import { parseTree } from 'jsonc-parser'
+import { jsonTree } from './json-parse.mjs'
 import * as toml from 'smol-toml'
 import * as yaml from 'yaml'
 import Papa from 'papaparse'
@@ -9,43 +9,12 @@ const utf8 = new TextEncoder()
 const limit = 512 * 1024
 const maxOutput = 2 * 1024 * 1024
 function fail(message) { throw new Error(message) }
-function locate(text, offset) {
-  const lines = text.slice(0, offset).split('\n')
-  return `第 ${lines.length} 行，第 ${lines.at(-1).length + 1} 列`
-}
 function validate(v, depth = 0) {
   if (depth > 80) fail('最多处理 80 层嵌套。')
   if (typeof v === 'bigint' || (typeof v === 'number' && (!Number.isFinite(v) || (Number.isInteger(v) && !Number.isSafeInteger(v))))) {
     fail('跨格式转换不支持非有限数或超出安全整数范围的数值。请把长编号写成字符串。')
   }
   if (v && typeof v === 'object') Object.values(v).forEach(item => validate(item, depth + 1))
-}
-
-// The native parser checks strict JSON grammar. The tree retains key order and raw number tokens.
-function jsonTree(text) {
-  try {
-    JSON.parse(text)
-  } catch (e) {
-    const offset = /position (\d+)/.exec(e.message)?.[1]
-    const point = offset ? locate(text, +offset) : locate(text, text.length)
-    fail('JSON 语法错误 · ' + point + '\n' + e.message)
-  }
-  const errors = []
-  const tree = parseTree(text, errors, {disallowComments:true})
-  if (errors.length || !tree) fail('无法解析此 JSON 文档。')
-  function check(node, depth) {
-    if (depth > 80) fail('最多处理 80 层嵌套。')
-    if (node.type === 'object') {
-      const seen = new Set()
-      for (const { children: [key, value] } of node.children) {
-        if (seen.has(key.value)) fail(locate(text,key.offset) + ' · 对象内存在重复的字段名。')
-        seen.add(key.value)
-        check(value, depth + 1)
-      }
-    } else if (node.type === 'array') node.children.forEach(child => check(child, depth + 1))
-  }
-  check(tree, 0)
-  return tree
 }
 
 function renderJSON(text, {indent, mode}) {

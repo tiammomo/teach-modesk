@@ -1,3 +1,4 @@
+import { history, revision } from './file-history.mjs'
 import { compare, comparisonArgs } from './compare.mjs'
 import { stage, stagingEnabled } from './stage.mjs'
 import { execFile } from 'node:child_process'
@@ -150,9 +151,11 @@ async function patch(git,{oid,base,group,path}) {
 }
 
 export async function handle({path,body,signal,session}) {
-  if (!['/api/git/overview','/api/git/files','/api/git/patch','/api/git/conflict','/api/git/prepare','/api/git/stage','/api/git/compare'].includes(path)) return
+  if (!['/api/git/overview','/api/git/files','/api/git/patch','/api/git/conflict','/api/git/prepare','/api/git/stage','/api/git/compare','/api/git/file-log','/api/git/file-revision'].includes(path)) return
   const source = await reader(body.repo, signal)
   if (path === '/api/git/prepare' || path === '/api/git/stage') return stage(source,{path,body,session,patch})
+  if (path === '/api/git/file-log') return history(source.git,body)
+  if (path === '/api/git/file-revision') return revision(source.git,body)
   if (path === '/api/git/overview') return overview(source,body.ref)
   if (path === '/api/git/compare') return compare(source.git,body,safeDiff)
   if (path === '/api/git/files') return commitFiles(source.git,body.oid)

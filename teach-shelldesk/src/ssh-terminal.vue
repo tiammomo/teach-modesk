@@ -1,5 +1,5 @@
 <script setup>
-import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { Terminal } from '@xterm/xterm'
 import { FitAddon } from '@xterm/addon-fit'
 import { SearchAddon } from '@xterm/addon-search'
@@ -11,7 +11,7 @@ import {
 import { notify, socket } from './client.js'
 import { demoShell } from './ssh-demo.js'
 import { palettes, xtermOptions } from './ssh-themes.js'
-import SshFiles from './ssh-files.vue'
+import { tailInterval } from './ssh-logs.js'
 import DemoLab from './demo-lab.vue'
 
 const props = defineProps({
@@ -30,8 +30,19 @@ const challenge = ref(null)
 const fingerprint = ref('')
 const state = ref('connecting')
 const fullscreen = ref(false)
+const filePanel = shallowRef(null)
 const files = ref(null)
 const filesOpen = ref(false)
+const fileToggle = ref(null)
+// The gateway rate-limits tail reads per SSH transport. Keep the same
+// boundary even if a file browser or its reader is closed and reopened.
+let nextTailAt = 0
+function reserveTail() {
+  const now = performance.now()
+  if (now < nextTailAt) return Math.ceil(nextTailAt - now)
+  nextTailAt = now + tailInterval + 100
+  return 0
+}
 const lab = ref(null)
 const labOpen = ref(false)
 const searchOpen = ref(false)
@@ -127,6 +138,7 @@ function launchDemo() {
   demoInput = demoShell(term, props.profile, disconnect, event => lab.value?.observe(event))
 }
 function start(credentials) {
+  nextTailAt = 0
   setState('connecting')
   searchOpen.value = false
   query.value = ''
@@ -184,13 +196,35 @@ function paste(event) {
     if (props.profile.demo) notify('演示会话请逐行输入命令。', 'info')
   }
 }
-async function toggleFiles(open) {
+// A held activation key must never dismiss another layer, activate the
+// returning toggle or reach the PTY. Normal xterm key repeat is independent.
+function guardFileKeys(event) {
+  if (!event.repeat || !event.target.closest('.ssh-files, .ssh-file-toggle')) return
+  if (event.key === 'Escape' || event.key === 'Enter' || (event.key === ' ' && event.target.closest('button'))) {
+    event.preventDefault()
+    event.stopPropagation()
+  }
+}
+async function toggleFiles(open, event) {
   if (state.value !== 'ready') return notify('请先连接终端。', 'info')
   filesOpen.value = open
   searchOpen.value = false
   labOpen.value = false
+  if (open && !filePanel.value) {
+    try {
+      const panel = await import('./ssh-files.vue')
+      if (disposed || !filesOpen.value) return
+      if (!props.active) { filesOpen.value = false; return }
+      filePanel.value = panel.default
+    } catch {
+      filesOpen.value = false
+      notify('文件浏览器加载失败，请检查本机服务后重试。', 'error')
+    }
+  }
   await nextTick()
-  focus()
+  if (!open && event?.detail === 0) {
+    if (props.active && visible.value) fileToggle.value?.focus({ preventScroll: true })
+  } else focus()
 }
 function insert(command, clickCount = 1) {
   if (!props.active || !visible.value) return
@@ -342,7 +376,7 @@ defineExpose({ start, insert, focus, toggleFiles, selection: () => term.getSelec
 <template>
   <section v-show="visible" class="ssh-pane" :aria-label="name + ' · ' + address" :style="themeStyle"
     :class="['ssh-' + prefs.theme, { 'ssh-max': fullscreen, 'ssh-focused': active, 'ssh-second': index === 1 }]"
-    @pointerdown.capture="$emit('choose')" @focusin.capture="$emit('choose')">
+    @keydown.capture="guardFileKeys" @pointerdown.capture="$emit('choose')" @focusin.capture="$emit('choose')">
     <div class="ssh-toolbar" @click.self="focus">
       <button v-if="split" class="ssh-position" :title="name + ' · 点击切换输入目标'" @click="focus">{{ index + 1 }}</button>
       <span class="ssh-indicator" :class="state"></span>
@@ -351,8 +385,8 @@ defineExpose({ start, insert, focus, toggleFiles, selection: () => term.getSelec
       <button v-if="profile.demo && state === 'ready'" class="ssh-practice" :aria-expanded="labOpen"
         @click="labOpen = !labOpen; searchOpen = false; filesOpen = false; nextTick(focus)"><GraduationCap :size="15" />日志练习</button>
       <span class="spacer"></span>
-      <button v-if="state==='ready'" class="ssh-file-toggle" title="文件浏览器" aria-label="文件浏览器"
-        :aria-expanded="filesOpen" @click="toggleFiles(!filesOpen)"><FolderOpen :size="16" /><span>文件</span></button>
+      <button v-if="state==='ready'" ref="fileToggle" class="ssh-file-toggle" title="文件浏览器" aria-label="文件浏览器"
+        :aria-expanded="filesOpen" @click="toggleFiles(!filesOpen, $event)"><FolderOpen :size="16" /><span>文件</span></button>
       <button class="icon-btn" title="搜索终端 (Ctrl + Shift + F)" @click="toggleSearch(!searchOpen)"><Search :size="16" /></button>
       <button class="icon-btn ssh-wider" title="复制选中内容" @click="copy"><Copy :size="15" /></button>
       <button class="icon-btn ssh-wider" title="清除滚动记录" @click="term.clear(); focus()"><Eraser :size="16" /></button>
@@ -381,7 +415,7 @@ defineExpose({ start, insert, focus, toggleFiles, selection: () => term.getSelec
     </div>
     <div class="ssh-content">
       <div ref="area" class="ssh-xterm" @paste.capture="paste"></div>
-      <SshFiles v-if="filesOpen" ref="files" :send="send" :demo="profile.demo" :active="active" @close="toggleFiles(false)" />
+      <component :is="filePanel" v-if="filesOpen && filePanel" ref="files" :send="send" :demo="profile.demo" :active="active" :reserve-tail="reserveTail" @close="toggleFiles(false, $event)" />
     </div>
     <div v-if="!profile.demo && state === 'connecting'" class="ssh-connecting" role="status">
       <span class="truncate">正在建立 SSH 会话 · {{ address }}</span>

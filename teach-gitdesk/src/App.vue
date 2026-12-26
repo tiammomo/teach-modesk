@@ -1,10 +1,11 @@
 <script setup>
-import { computed, ref, watch, nextTick } from 'vue'
+import { computed, ref, watch, nextTick, onBeforeUnmount } from 'vue'
 import {
   Search, GitBranch, GitCommitHorizontal, GitMerge, FolderOpen, Network, Files, Tags, History, GitCompareArrows,
   RefreshCw, X, BookOpen, FolderGit2, LockKeyhole, ChevronDown, Check, Cloud, ArrowLeft
 } from '@lucide/vue'
 import Shell from './Shell.vue'
+import RecentRepositories from './RecentRepositories.vue'
 import Changes from './Changes.vue'
 import ConflictLab from './ConflictLab.vue'
 import Compare from './Compare.vue'
@@ -75,54 +76,121 @@ function showDialog() {
   dialog.value.showModal()
   nextTick(()=>input.value.select())
 }
-function refresh() { return load(repo.value,refId.value,true) }
+// Only remember successful opens for this page. Keep locations, never file contents.
+const limit = 8
+const recent = ref([]), comparePair = ref(null), switching = ref(''), switchIssue = ref('')
+function here() {
+  return {
+    path:repo.value, name:data.value.name, mode:mode.value, ref:refId.value,
+    selected:current.value?.hash || selected.value, label:focus.value?.name || '全部提交',
+    pair:comparePair.value
+  }
+}
+const entries = computed(()=>recent.value.map(item=>item.path===repo.value ? here() : item))
+let pending
+function stop() {
+  pending?.abort()
+  busy.value=false
+  switching.value=''
+}
+onBeforeUnmount(stop)
+function forget(path) {
+  if (switching.value && (!path || switching.value===path)) stop()
+  recent.value=path ? recent.value.filter(item=>item.path!==path) : []
+  switchIssue.value=''
+  notify(path?'已移除此条记录，当前工作区保持不变。':'已清空清单，当前工作区保持不变。','info')
+}
+function openRepo(path,fromList=false) {
+  if (!path || (busy.value && dialog.value.open)) return
+  if (fromList) closeSidebar()
+  if (path.startsWith('/')) path=path.replace(/\/+$/,'') || '/'
+  const saved=entries.value.find(item=>item.path===path)
+  return load(path,{saved,remember:true,fromList})
+}
+function refresh() { return load(repo.value,{saved:here(),keep:true}) }
 async function updateStage(change) {
-  if (repo.value) await load(repo.value,'',true)
-  else {
-    demoChanges.value = demoStage(demoChanges.value,change)
-    data.value.changes = demoChanges.value
+  if (repo.value) {
+    const loaded=await refresh()
+    if (!loaded) return
+  } else {
+    demoChanges.value=demoStage(demoChanges.value,change)
+    data.value.changes=demoChanges.value
   }
   focused.value=data.value.changes.find(f=>f.path===change.path) || null
 }
-let pending
-async function load(target,reference='',keep=false) {
-  pending?.abort()
-  pending = new AbortController()
-  const signal = pending.signal
-  busy.value = true
-  error.value = ''
+async function load(target,{reference='',saved,remember=false,fromList=false,keep=false}={}) {
+  stop()
+  pending=new AbortController()
+  const signal=pending.signal
+  busy.value=true
+  switching.value=fromList ? target : ''
+  switchIssue.value=error.value=''
+  let activeRef=saved?.ref || reference
+  const read=ref=>api('/api/git/overview',{repo:target,ref},{signal})
+  let warning=''
   try {
-    const result = target ? await api('/api/git/overview',{repo:target,ref:reference},{signal}) : demoOverview(reference)
-    if (signal.aborted) return
-    repo.value = target
+    let result
+    try {
+      result=target ? await read(activeRef) : demoOverview(activeRef)
+    } catch (err) {
+      // Only retry a vanished saved reference. A failed repository read must
+      // leave the visible project, its selection and the recent list untouched.
+      if (!saved?.ref || signal.aborted || err.status!==400 || !err.message.includes('找不到该引用')) throw err
+      result=await read('')
+      activeRef=''
+      warning='上次的分支或标签已不存在，已返回全部提交。'
+    }
+    if (signal.aborted) return false
+    const previous=saved?.selected
+    const available=result.commits.some(c=>c.hash===previous)
+    if (previous && !available && !warning) {
+      warning=result.commits.length?'上次的提交不在当前列表中，已选中首条提交。':'该仓库目前没有可查看的提交。'
+    }
+    const list=entries.value
+    if (remember) {
+      recent.value=[{path:target,name:result.name},...list.filter(item=>item.path!==target)].slice(0,limit)
+    } else if (repo.value!==target) recent.value=list
+    repo.value=target
     if (!target) result.changes=demoChanges.value
-    data.value = result
-    focused.value = null
+    data.value=result
+    focused.value=null
     refreshId.value++
-    refId.value = reference
+    refId.value=activeRef
+    comparePair.value=saved?.pair || null
+    selected.value=available ? previous : result.commits[0]?.hash
     if (!keep) {
-      mode.value = 'history'
-      panel.value = 'refs'
-      search.value = filter.value = ''
-      selected.value = result.commits[0]?.hash
-      if (timeline.value) timeline.value.scrollTop=0
+      mode.value=saved?.mode || 'history'
+      panel.value=fromList?'repos':'refs'
+      search.value=filter.value=''
     }
     if (dialog.value.open) dialog.value.close()
-    folder.value = ''
-    if (keep) notify('已刷新仓库')
+    folder.value=''
+    if (warning) notify(warning,'info')
+    else if (keep) notify('已刷新仓库')
+    nextTick(()=>{
+      if (signal.aborted || !timeline.value) return
+      const row=timeline.value.querySelector('button[aria-pressed=true]')
+      if (saved && row) row.scrollIntoView({block:'center',inline:'nearest'})
+      else timeline.value.scrollTop=0
+    })
+    return true
   } catch (err) {
-    if (signal.aborted) return
-    if (dialog.value.open) error.value = err.message
+    if (signal.aborted) return false
+    if (dialog.value.open) error.value=err.message
+    else if (fromList) switchIssue.value='切换失败，已保留当前仓库。'+err.message
     else notify(err.message,'error')
+    return false
   } finally {
-    if (!signal.aborted) busy.value=false
+    if (!signal.aborted) {
+      busy.value=false
+      switching.value=''
+    }
   }
 }
 function cancel() {
-  pending?.abort()
-  busy.value = false
+  stop()
   dialog.value.close()
-  folder.value = ''
+  folder.value=''
 }
 function dateTime(value) { return value.slice(5,10).replace('-','/')+' '+value.slice(11,16) }
 </script>
@@ -157,7 +225,7 @@ function dateTime(value) { return value.slice(5,10).replace('-','/')+' '+value.s
             </button>
             <template v-if="!collapsed.has(group.type)">
               <button v-for="r in group.rows" :key="r.id" class="tree-row ref-row" :title="r.name"
-                :class="{active:refId===r.id && mode==='history'}" @click="load(repo,r.id)">
+                :class="{active:refId===r.id && mode==='history'}" @click="load(repo,{reference:r.id})">
                 <component :is="icons[group.type]" :size="14"/><span class="truncate">{{r.name}}</span>
                 <template v-if="r.type==='heads' && headName===r.name">
                   <span class="spacer"/><Check :size="14" class="current" aria-label="当前分支"/>
@@ -172,15 +240,19 @@ function dateTime(value) { return value.slice(5,10).replace('-','/')+' '+value.s
             @click="mode='work'; focused={...item}"><span class="truncate">{{item.path}}</span><span class="spacer"/><small>{{names[item.group]}}</small></button>
           <p v-if="!worklist.length" class="empty">没有匹配的变更</p>
         </template>
-        <template v-if="panel==='repos'">
-          <button class="tree-row" @click="showDialog"><FolderOpen :size="15"/>打开本机仓库</button>
-          <button v-if="repo && includes(data.name,filter)" class="tree-row active" @click="refresh"><FolderGit2 :size="15"/>{{data.name}}</button>
-          <button v-if="includes('order-service 订单示例',filter)" class="tree-row" :class="{active:!repo}" @click="load('')"><BookOpen :size="15"/>订单示例</button>
-        </template>
+        <RecentRepositories v-if="panel==='repos'" :entries="entries" :query="filter" :current="repo"
+          :limit="limit" :switching="switching" @switch="openRepo($event,true)" @open="showDialog"
+          @sample="load('')" @forget="forget" @clear="forget()"/>
       </div>
       <div class="side-footer"><LockKeyhole :size="13"/>{{data.allowStage?'允许逐文件暂存':'只读浏览'}} · 保持当前分支</div>
     </template>
 
+    <div v-if="switching || switchIssue" class="switch-notice" role="status">
+      <span v-if="switching" class="truncate">正在切换到 {{switching}}</span>
+      <span v-else>{{switchIssue}}</span>
+      <button v-if="switching" class="btn sm" @click="stop">取消切换</button>
+      <button v-else class="icon-btn" aria-label="关闭切换提示" @click="switchIssue=''"><X :size="15"/></button>
+    </div>
     <div class="tabbar">
       <button v-for="tab in tabs" :key="tab.id" class="tab" :class="{active:tab.active}" :aria-pressed="tab.active" @click="tab.run">
         <component :is="tab.icon" :size="15"/>{{tab.label}}
@@ -204,7 +276,7 @@ function dateTime(value) { return value.slice(5,10).replace('-','/')+' '+value.s
         <div ref="timeline" class="timeline" :style="{'--graph':graphWidth+'px'}">
           <div class="commit-row heading"><span>图谱</span><span>提交信息</span><span class="author">作者</span><span class="date">提交时间</span><span class="sha">哈希</span></div>
           <button v-for="item in visible" :key="item.hash" class="commit-row" :title="item.subject+' · '+item.author+' · '+item.time"
-            :aria-pressed="item.hash===current?.hash" @click="selected=item.hash">
+            :aria-pressed="item.hash===current?.hash" @click="selected=item.hash; comparePair=null">
             <svg aria-hidden="true" v-if="!search.trim() && item.at<9" :width="graphWidth" height="38" class="links">
               <path v-for="(edge,i) in item.edges" :key="i" :d="edge.d" :stroke="colors[edge.color%colors.length]" stroke-width="2" fill="none"/>
               <circle :cx="14+15*item.at" cy="19" :r="item.parents.length>1?6:4.5" :stroke="colors[item.at%colors.length]" stroke-width="2" fill="var(--surface)"/>
@@ -227,8 +299,8 @@ function dateTime(value) { return value.slice(5,10).replace('-','/')+' '+value.s
         <Changes v-if="current" :repo="repo" :oid="current.hash" :subject="current.subject" :key="refreshId"/>
       </template>
     </template>
-    <Compare v-else-if="mode==='compare'" :repo="repo" :data="data" :selected="current" :key="refreshId"/>
-    <Changes v-else-if="mode==='work'" :allow-stage="!repo||data.allowStage" :branch="headName" @updated="updateStage" :repo="repo" :changes="data.changes" :more-changes="data.moreChanges" :focused="focused"
+    <Compare v-else-if="mode==='compare'" :repo="repo" :data="data" :selected="current" :key="refreshId" :restore="comparePair" @compared="comparePair=$event"/>
+    <Changes v-else-if="mode==='work'" :key="repo" :allow-stage="!repo||data.allowStage" :branch="headName" @updated="updateStage" :repo="repo" :changes="data.changes" :more-changes="data.moreChanges" :focused="focused"
       :subject="'当前工作区 · '+headName" />
     <ConflictLab v-show="mode==='lab'"/>
     <template #status>
@@ -244,9 +316,9 @@ function dateTime(value) { return value.slice(5,10).replace('-','/')+' '+value.s
     </template>
   </Shell>
   <dialog class="modal repo-dialog" ref="dialog" aria-labelledby="open-title" @cancel.prevent="cancel">
-    <form @submit.prevent="load(folder.trim())">
+    <form @submit.prevent="openRepo(folder.trim())">
       <header><h2 id="open-title">打开本机仓库</h2><button type="button" class="icon-btn" aria-label="关闭" @click="cancel"><X :size="18"/></button></header>
-      <label>仓库根目录的绝对路径<input ref="input" class="input mono" placeholder="/home/user/projects/order-service" v-model="folder" spellcheck="false" required autocomplete="off"/></label>
+      <label>仓库根目录的绝对路径<input ref="input" class="input mono" placeholder="/home/user/projects/order-service" v-model="folder" :readonly="busy" spellcheck="false" required autocomplete="off"/></label>
       <p>只打开你信任的 Git 工作区。路径以运行 GitDesk 的电脑为准。浏览时不会切换分支或写入文件。</p>
       <p v-if="error" role="alert">{{error}}</p>
       <footer>
@@ -256,3 +328,9 @@ function dateTime(value) { return value.slice(5,10).replace('-','/')+' '+value.s
     </form>
   </dialog>
 </template>
+
+<style scoped>
+.switch-notice {display:flex;align-items:center;justify-content:space-between;gap:12px;flex:none;padding:8px 12px;
+  background:var(--tint);color:var(--subtle);font-size:12px;overflow-wrap:anywhere}
+.switch-notice .btn {flex:none}
+</style>

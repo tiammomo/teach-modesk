@@ -23,10 +23,17 @@ export function tab(title, sql = '', table = null) {
   return { title, sql, table, original:sql, layout:newLayout(), id:crypto.randomUUID(), result:null, busy:false, error:'', pane:'result' }
 }
 
-export function sampleSQL(engine, table) {
+export function quoteIdentifier(engine,part) {
   const quote = engine === 'mysql' ? '`' : '"'
-  const name = [table.namespace, table.name].filter(Boolean)
-    .map(part => quote+part.replaceAll(quote,quote+quote)+quote).join('.')
+  return quote+part.replaceAll(quote,quote+quote)+quote
+}
+
+export function sqlTable(engine,table) {
+  return [table.namespace,table.name].filter(Boolean).map(part=>quoteIdentifier(engine,part)).join('.')
+}
+
+export function sampleSQL(engine,table) {
+  const name=sqlTable(engine,table)
   return 'SELECT *\nFROM '+name+'\nLIMIT 100;'
 }
 

@@ -1,4 +1,5 @@
 import { downloadLimit, previewLimit, entryLimit, timeout, validName, validPath, previewText } from '../src/ssh-files.js'
+import { tailInterval, tailLimit, tailSnapshot } from '../src/ssh-logs.js'
 
 class FileError extends Error {}
 const type = attrs => attrs.isDirectory() ? 'dir' : attrs.isFile() ? 'file' : attrs.isSymbolicLink() ? 'link' : 'special'
@@ -50,7 +51,8 @@ async function readDirectory(call, path, handle) {
   return { path, entries, skipped, truncated }
 }
 
-async function read(call, path, download) {
+async function read(call, path, action) {
+  const download = action === 'download'
   function check(attrs) {
     if (!attrs.isFile()) throw new FileError('只支持读取普通文件。')
     if (download && (size(attrs) ?? Infinity) > downloadLimit) {
@@ -61,8 +63,27 @@ async function read(call, path, download) {
   return withHandle(call, await call('open', path, 'r'), async handle => {
     const attrs = await call('fstat', handle)
     check(attrs)
+    if (action === 'tail') return readTail(call, handle, size(attrs))
     return readFile(call, handle, attrs, download)
   })
+}
+
+// Only read the last window at the FSTAT size. Appends during a read are
+// left for the next sample. A short read must never be padded or stitched.
+async function readTail(call, handle, length) {
+  if (length == null) throw new FileError('文件大小未知，无法定位日志末尾。')
+  const bytes = Buffer.alloc(Math.min(tailLimit, length))
+  const start = length - bytes.length
+  let used = 0
+  for (let i = 0; used < bytes.length; i++) {
+    if (i === 64) throw new FileError('服务器分片过小，请稍后重试。')
+    const n = await call('read', handle, bytes, used, Math.min(32768, bytes.length - used), start + used)
+    if (!n) throw new FileError('读取期间文件可能被截断或轮转，请重新读取末尾。')
+    used += n
+  }
+  const snapshot = tailSnapshot(bytes, length)
+  if (!snapshot) throw new FileError('末尾包含二进制或非 UTF-8 内容，无法作为日志查看。')
+  return snapshot
 }
 
 async function readFile(call, handle, attrs, download) {
@@ -94,7 +115,7 @@ function explain(error) {
 // A short-lived SFTP channel shares the verified SSH transport with the PTY.
 // Closing this channel cancels outstanding reads without ending the terminal.
 export function fileService(client, send, deadline = timeout) {
-  let task, opening = 0
+  let task, opening = 0, lastTail = -Infinity
   function stop() {
     if (!task) return
     const current = task
@@ -109,7 +130,7 @@ export function fileService(client, send, deadline = timeout) {
       return
     }
     const reply = result => send({ type: 'files', id, ...result })
-    if (!['list', 'preview', 'download'].includes(action) ||
+    if (!['list', 'preview', 'download', 'tail'].includes(action) ||
         !(validPath(path) || (action === 'list' && path === '.'))) {
       return reply({ error: '文件请求或路径无效。' })
     }
@@ -118,6 +139,11 @@ export function fileService(client, send, deadline = timeout) {
     // ssh2 exposes no channel before its callback. Leave room for one retry
     // after an interrupted handshake, and close late arrivals immediately.
     if (opening >= 2) return reply({ error: 'SFTP 未响应。请稍后重试或重新连接。' })
+    if (action === 'tail') {
+      const now = performance.now()
+      if (now - lastTail < tailInterval) return reply({ error: '读取过于频繁，请稍后重试。' })
+      lastTail = now
+    }
     const current = task = { id }
     function finish(result) {
       if (current !== task) return
@@ -138,7 +164,7 @@ export function fileService(client, send, deadline = timeout) {
           if (current !== task) return reject(new Error())
           channel[method](...args, (err, value) => err ? reject(err) : resolve(value))
         })
-        const operation = action === 'list' ? list(call, path) : read(call, path, action === 'download')
+        const operation = action === 'list' ? list(call, path) : read(call, path, action)
         operation.then(finish, err => finish({ error: explain(err) }))
       })
     } catch {

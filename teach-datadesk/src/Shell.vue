@@ -1,7 +1,7 @@
 <script setup>
-import { computed, ref, nextTick, onMounted, onUnmounted, watch } from 'vue'
+import { computed, ref, shallowRef, nextTick, onMounted, onUnmounted, watch } from 'vue'
 import {
-  GitCompareArrows, Activity, Monitor, Sun, Moon, RotateCcw, Check, ChevronDown, Database, Layers, SquareTerminal, ArrowUpRight, CircleHelp, CircleCheck, CircleAlert, Info, Keyboard, X, Settings2, Search, PanelsTopLeft,
+  Table2, GitCompareArrows, Activity, Monitor, Sun, Moon, RotateCcw, Check, ChevronDown, Database, Layers, SquareTerminal, ArrowUpRight, CircleHelp, CircleCheck, CircleAlert, Info, Keyboard, X, Settings2, Search, PanelsTopLeft,
   PanelLeftClose, PanelLeftOpen
 } from '@lucide/vue'
 
@@ -21,6 +21,21 @@ const palette = ref(null)
 const service = ref(null)
 const comparison = ref(null)
 const hasDraft = ref(false)
+const DataViewer = shallowRef(null)
+const viewer = ref(null)
+const hasData = ref(false)
+const tableReady = ref(false)
+const readTable = () => viewer.value.snapshot()
+async function inspectData(source) {
+  dismiss()
+  try {
+    DataViewer.value ??= (await import('./DataViewer.vue')).default
+    await nextTick()
+    await viewer.value.open(source)
+  } catch {
+    onNotice({detail:{type:'error',message:'无法打开查看器，请检查本机服务。'}})
+  }
+}
 function compare() {
   dismiss()
   comparison.value.open()
@@ -121,6 +136,7 @@ function cycleTab(step) {
 
 const commands = computed(() => [
   ...props.actions.map(item => ({ ...item, group:'常用操作' })),
+  { id:'inspect', label:'数据查看器', alias:'表格 转换 JSON CSV TSV 查看数据 解析 日志', group:'常用操作', icon:Table2, run:() => inspectData() },
   { id:'compare', label:'内容对比', alias:'diff compare 比较 变化 文本 JSON', group:'常用操作', icon:GitCompareArrows, run:compare },
   ...props.nav.map(item => ({
     ...item, id:'nav-' + item.id, label: '打开' + item.label + '侧栏', group:'导航',
@@ -263,6 +279,7 @@ onUnmounted(() => {
         <component :is="item.icon" :size="19" :stroke-width="1.8" />{{ item.label }}
       </button>
       <div class="rule" />
+      <button class="compare-action" :class="{draft:hasData}" aria-label="数据查看器" :title="hasData?'继续查看数据 · 本页有草稿':'数据查看器'" @click="inspectData()"><Table2 :size="19"/>查看</button>
       <button class="compare-action" :class="{draft:hasDraft}" aria-label="内容对比" :title="hasDraft ? '继续对比 · 本页有草稿' : '内容对比'" @click="compare"><GitCompareArrows :size="19" />对比</button>
       <button title="搜索侧栏" @click="search"><Search :size="18" />搜索</button>
       <div class="spacer" />
@@ -300,7 +317,8 @@ onUnmounted(() => {
     </footer>
   </div>
 
-  <Comparison ref="comparison" :read="readComparison" capture-label="取当前内容" @draft="hasDraft=$event" />
+  <component v-if="DataViewer" :is="DataViewer" ref="viewer" :read="readComparison" capture-label="取当前内容" @draft="hasData=$event" @ready="tableReady=$event" @compare="comparison.open(true)" />
+  <Comparison ref="comparison" :from-viewer="tableReady ? readTable : undefined" :read="readComparison" capture-label="取当前内容" @draft="hasDraft=$event" />
   <CommandPalette ref="palette" :pins="pins" @pin="togglePin" :commands="commands" :tabs="openTabs" />
   <dialog ref="dialog" aria-labelledby="workspace-dialog-title" class="desk-dialog" @click.self="dialog.close()">
     <div class="dialog-inner">

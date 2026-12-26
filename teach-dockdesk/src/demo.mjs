@@ -33,6 +33,7 @@ export function demo() {
   const now = Date.now()
   const containers = examples.map(([id, name, image, ports, , service, project], i) => ({
     id, name, image, ports, service, project, state:service === 'worker' ? 'exited' : 'running',
+    exit:service==='worker' ? 1 : null, restarts:service==='worker' ? 3 : 0,
     status:service === 'worker' ? 'Exited (1) 2 minutes ago' : 'Up ' + (i < 2 ? '3 hours' : '2 days'),
     lines: sampleLines[service].map((line, n) =>
       new Date(now - (service === 'worker' ? 120000 : 0) - (sampleLines[service].length - n)*6000).toISOString()+' '+line)
@@ -58,6 +59,8 @@ export function simulate(container, action) {
   if (!container.lines || !actionsFor(container.state).includes(action)) return
   const stopped = action === 'stop'
   container.state = stopped ? 'exited' : 'running'
+  container.exit = stopped ? 0 : null
+  if (!stopped) container.restarts = 0
   container.status = stopped ? 'Exited (0) · 演示' : 'Up · 演示'
   container.lines.push(new Date().toISOString()+' INFO  '+container.name+' 已'+verbs[action]+' · 本地演示')
   if (!stopped && container.service === 'worker') {
@@ -74,4 +77,22 @@ export function demoHeartbeat(c, containers) {
   }
   c.lines.push(new Date().toISOString()+' '+text)
   if (c.lines.length > 500) c.lines.splice(0, c.lines.length - 500)
+}
+
+export function demoDiagnostic(c) {
+  const running = c.state==='running'
+  const worker = c.service==='worker'
+  const volumes = { db:'moyuan-store_orders-data', cache:'moyuan-store_cache', metrics:'observability_metrics-data' }
+  const mounts = []
+  if (volumes[c.service]) mounts.push({type:'volume', name:volumes[c.service], writable:true})
+  if (c.service==='web' || c.service==='api') mounts.push({type:'bind',name:'',writable:false})
+  const [published, target] = c.ports.split(':')
+  return {
+    id:c.id, state:c.state, exit:running ? null : c.exit, oom:false,
+    health:worker ? 'none' : !running ? 'none' : c.service==='metrics' ? 'unhealthy' : 'healthy',
+    failures:running && c.service==='metrics' ? 3 : 0,
+    restarts:c.restarts, policy:worker ? 'on-failure' : 'unless-stopped', retries:worker ? 3 : 0,
+    ports:running && target ? [{target:target+'/tcp',published,scope:c.service==='web'?'all':'loopback'}] : [],
+    networks:[c.project+'_default'], mounts
+  }
 }

@@ -2,16 +2,34 @@
 import { computed, nextTick, onBeforeUnmount, onBeforeUpdate, onMounted, onUpdated, ref, watch } from 'vue'
 import {
   ArrowDown, ArrowUp, ArrowUpFromLine, ChevronRight, CircleAlert, Download, Eye, EyeOff,
-  File, FileText, Folder, FolderOpen, House, Link2, LoaderCircle, LockKeyhole, PencilLine,
+  File, FileText, Folder, FolderOpen, House, Link2, Logs, LoaderCircle, LockKeyhole, PencilLine,
   RefreshCw, Search, X,
 } from '@lucide/vue'
+import SshLogs from './ssh-logs.vue'
 import { demoFiles } from './ssh-demo-files.js'
 import { downloadLimit, formatBytes, joinPath, timeout, validPath } from './ssh-files.js'
 
-const props = defineProps({ demo: Boolean, send: Function, active: Boolean })
+const props = defineProps({ demo: Boolean, send: Function, active: Boolean, reserveTail: Function })
 const emit = defineEmits(['close'])
 const folder = ref({ entries: [], path: '' })
 const preview = ref(null)
+const reading = ref(false)
+const logs = ref(null)
+const openLog = ref(null)
+let listScroll = 0
+function readLog() {
+  if (preview.value?.text == null || !props.active) return
+  cancel()
+  dismiss()
+  listScroll = list.value.scrollTop
+  reading.value = true
+}
+async function returnToFile() {
+  reading.value = false
+  await nextTick()
+  if (list.value) list.value.scrollTop = listScroll
+  if (props.active) openLog.value?.focus()
+}
 const filter = ref('')
 const hidden = ref(false)
 const by = ref('name')
@@ -66,7 +84,8 @@ function editPath() {
   nextTick(() => pathField.value?.select())
 }
 function focus() {
-  if (manual.value) pathField.value?.focus()
+  if (reading.value) logs.value?.focus()
+  else if (manual.value) pathField.value?.focus()
   else search.value?.focus({ preventScroll: true })
 }
 // When navigation or cancellation removes the focused control, keep Esc
@@ -86,7 +105,7 @@ function escape(event) {
   if (pending.value) cancel()
   else if (manual.value) closePath()
   else if (preview.value) { preview.value = null; focus() }
-  else emit('close')
+  else emit('close', event)
 }
 let timer
 function cancel() {
@@ -128,6 +147,7 @@ function saveFile(name, data) {
   } finally { setTimeout(() => URL.revokeObjectURL(url), 1000) }
 }
 function receive(result) {
+  if (reading.value) return logs.value?.receive(result)
   const job = pending.value
   if (!job || result.id !== job.id) return
   clearTimeout(timer)
@@ -174,13 +194,15 @@ defineExpose({ receive, focus, showExample })
 </script>
 
 <template>
-  <section ref="panel" class="ssh-files" aria-label="只读文件浏览器" @keydown.esc.stop.prevent="escape">
+  <section ref="panel" class="ssh-files" :class="{'sf-reading':reading}" aria-label="只读文件浏览器" @keydown.esc.stop.prevent="escape">
+    <SshLogs v-if="reading" ref="logs" :source="preview" :active="active" :demo="demo" :send="send" :reserve-tail="reserveTail" @close="returnToFile" />
+    <template v-else>
     <header class="sf-title">
       <FolderOpen :size="17" /><strong>文件</strong>
       <span class="sf-mode"><LockKeyhole :size="11" />{{ demo ? '本地演示' : 'SFTP' }} · 只读</span>
       <span class="spacer"></span>
       <button class="icon-btn" title="刷新目录" @click="request('list', folder.path || '.')"><RefreshCw :size="14" /></button>
-      <button class="icon-btn" title="关闭文件浏览器" @click="$emit('close')"><X :size="16" /></button>
+      <button class="icon-btn" title="关闭文件浏览器" @click="$emit('close', $event)"><X :size="16" /></button>
     </header>
     <div class="sf-nav">
       <button class="icon-btn" title="返回主目录" @click="request('list', '.')"><House :size="15" /></button>
@@ -238,6 +260,7 @@ defineExpose({ receive, focus, showExample })
       <header>
         <FileText :size="15" /><strong class="truncate" :title="preview.name">{{ preview.name }}</strong>
         <span class="spacer"></span><span>{{ formatBytes(preview.size) }}</span>
+        <button v-if="preview.text!==null" ref="openLog" class="sf-reader-button" title="打开日志阅读器" @click="readLog"><Logs :size="15" />日志阅读</button>
         <button v-if="allowed(preview)" class="icon-btn" title="下载原文件" @click="request('download', preview.path, preview.name)"><Download :size="14" /></button>
         <button class="icon-btn" title="关闭预览" @click="preview=null"><X :size="15" /></button>
       </header>
@@ -245,6 +268,7 @@ defineExpose({ receive, focus, showExample })
       <pre ref="reader" tabindex="0">{{ preview.text === null ? '二进制或非 UTF-8 文件，无法预览。' : preview.text || '空文件' }}</pre>
     </section>
     <footer><span>{{ entries.length }} 项</span><span class="spacer"></span>预览 64 KiB · 下载 ≤ 2 MiB</footer>
+    </template>
   </section>
 </template>
 
@@ -264,7 +288,13 @@ defineExpose({ receive, focus, showExample })
   --sf-dim:#596883; --sf-accent:#414fb4; --sf-tint:#e4ebff; --sf-gold:#a16316; --sf-err:#b23856;
 }
 @container (max-width:760px) { .ssh-content .ssh-files { width:100%; border-left:none; } }
-.ssh-files > :not(.sf-list, .sf-preview) { flex:none; }
+.ssh-files > :not(.sf-list, .sf-preview, .sf-log) { flex:none; }
+.ssh-files.sf-reading { width:100%; border:0; }
+.sf-reader-button { flex:none; gap:4px; padding:4px 7px; color:var(--sf-accent); background:var(--sf-base); border:1px solid var(--sf-edge); }
+@container (max-width:370px) {
+  .sf-preview header { gap:3px; padding-inline:8px; }
+  .sf-preview header > span:not(.spacer) { display:none; }
+}
 .ssh-files :is(header,footer,form,nav,label,.sf-nav,.sf-search,.sf-status,.sf-open) { display:flex; align-items:center; min-width:0; gap:7px; }
 .ssh-files .icon-btn { flex:none; width:26px; height:26px; color:var(--sf-dim); }
 .ssh-files button:hover:enabled, .ssh-files button[aria-pressed=true] { background:var(--sf-tint); color:var(--sf-txt); }

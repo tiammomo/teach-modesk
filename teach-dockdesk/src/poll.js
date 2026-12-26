@@ -61,5 +61,5 @@ export function usePoll(read, receive, { auto=false, delay=5000, initial=true }=
     cancel()
     document.removeEventListener('visibilitychange', visibility)
   })
-  return { following, pending, failure, time, refresh }
+  return { following, pending, failure, time, refresh, cancel }
 }

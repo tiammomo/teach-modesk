@@ -1,4 +1,5 @@
 import { spawn } from 'node:child_process'
+import { inspect } from './diagnostic.mjs'
 
 const fail = (status, message) => Object.assign(new Error(message), { status })
 const host = process.platform === 'win32' ? 'npipe:////./pipe/docker_engine' : 'unix:///var/run/docker.sock'
@@ -61,6 +62,7 @@ function cli(args, signal) {
         return resolve(logs ? joinLogs(text, Buffer.concat(errors).toString('utf8')) : text)
       }
       reject(fail(502, logs ? '无法读取容器日志。请核对日志驱动和容器状态。'
+        : args[0] === 'inspect' ? '读取容器诊断失败，请核对权限和容器是否仍存在。'
         : args[0] === 'stats' ? '无法读取资源快照。请刷新容器列表并确认容器仍在运行。'
         : args[0] === 'container' ? '操作未完成，请刷新核对实际状态。'
         : '无法连接本机 Docker。请检查 Docker 是否运行，以及当前用户是否有权访问 ' + host + '。'))
@@ -123,9 +125,10 @@ export function dockerHandler(run = cli, control = false) {
       const refs = parse(await run(['image', 'ls', '--no-trunc', '--format', format(images)], signal), images)
       return { containers: rows, images: refs, control, host }
     }
-    if (!['/api/docker/logs','/api/docker/control','/api/docker/stats'].includes(path)) return
+    if (!['/api/docker/logs','/api/docker/control','/api/docker/stats','/api/docker/diagnostic'].includes(path)) return
     const { id, action, name, state, tail } = body
     if (typeof id !== 'string' || !containerId.test(id)) throw fail(400, '请使用完整的容器 ID。')
+    if (path === '/api/docker/diagnostic') return inspect(run,id,signal)
     if (path === '/api/docker/stats') {
       const rows = parse(await run(['stats', '--no-stream', '--no-trunc', '--format', format(stats), id], signal), stats)
       if (rows.length !== 1 || rows[0].id !== id || rows[0].cpu === '--') {

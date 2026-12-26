@@ -3,7 +3,7 @@ import { randomBytes, createHmac, timingSafeEqual } from 'node:crypto'
 import { once } from 'node:events'
 import { readFile } from 'node:fs/promises'
 
-const mime = { js: 'text/javascript', css: 'text/css', svg: 'image/svg+xml', woff2: 'font/woff2' }
+const mime = { js: 'text/javascript', css: 'text/css', svg: 'image/svg+xml', woff2: 'font/woff2', png: 'image/png', webmanifest:'application/manifest+json' }
 const limit = 4 * 1024 * 1024
 const problem = (status, message) => Object.assign(new Error(message), { status })
 
@@ -104,7 +104,7 @@ export async function start({ port = 0, tool, suite = false, dist = new URL('../
       return res.end(page.replace('__DESK_TOKEN__', auth.issue(req, res)).replace('__SUITE__', suite ? 'on' : 'off'))
     }
     const ext = path.split('.').pop()
-    if (path === '/mark.svg' || (/^\/assets\/[\w.-]+$/.test(path) && Object.hasOwn(mime, ext))) {
+    if (['/mark.svg','/app.webmanifest','/icon-192.png','/icon-512.png'].includes(path) || (/^\/assets\/[\w.-]+$/.test(path) && Object.hasOwn(mime, ext))) {
       const asset = await readFile(new URL(path.slice(1), dist))
       if (path.startsWith('/assets/')) res.setHeader('Cache-Control', 'private, max-age=31536000, immutable')
       res.setHeader('Content-Type', mime[ext])

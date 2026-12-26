@@ -1,0 +1,38 @@
+{
+  "id": "/",
+  "name": "DockDesk",
+  "short_name": "DockDesk",
+  "description": "容器管理",
+  "lang": "zh-CN",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#1666cb",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "连接本机 Docker",
+      "url": "/#view=connect"
+    },
+    {
+      "name": "Compose 项目",
+      "url": "/#view=projects"
+    },
+    {
+      "name": "数据卷",
+      "url": "/#view=volumes"
+    }
+  ]
+}

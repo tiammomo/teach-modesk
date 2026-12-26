@@ -8,7 +8,11 @@
 
 ![ShellDesk 桌面工作区](docs/workspace.png)
 
-**0.3.0 网页端**　[只读 SFTP 文件浏览](docs/files.png) · [内容对比](docs/compare.png) · [示例订单联查](docs/order.png)
+**0.4.0 网页端**　[日志阅读器](docs/logs.png) · [数据查看器](docs/viewer.png) · [只读 SFTP 文件浏览](docs/files.png) · [内容对比](docs/compare.png) · [示例订单联查](docs/order.png)
+
+在演示会话点击「文件」，打开 `logs/orders.log`，选择「日志阅读」。搜索 `MO20261208111`，查看通知失败和重试成功的先后顺序。可按级别筛选，再用 Enter 和 Shift + Enter 前后跳转。
+
+先选中终端文本，再点「查看」和「取当前选区」。也可以在日志阅读器筛选后点「数据查看器」，暂停跟随并带入匹配行。查看器支持搜索、排序、隐藏列和导出，也可以将筛选结果放入「对比」。
 
 点击会话中的「文件」，在本地演示中打开 `logs/access.log`。连接真实主机时，文件浏览器沿用已验证的 SSH 会话，支持目录筛选与排序、UTF-8 预览和下载。最多检查 500 项，预览前 64 KiB，普通文件下载上限 2 MiB。
 

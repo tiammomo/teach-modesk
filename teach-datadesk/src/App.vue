@@ -1,7 +1,7 @@
 <script setup>
 import { ref, computed, watch, onMounted, nextTick, onBeforeUnmount, defineAsyncComponent } from 'vue'
 import {
-  Database, ChartNoAxesColumn, ListTree, History, Star, Plus, Search, RefreshCw, FolderOpen, Folder, Table2, PanelsTopLeft, KeyRound,
+  Database, Waypoints, ChartNoAxesColumn, ListTree, History, Star, Plus, Search, RefreshCw, FolderOpen, Folder, Table2, PanelsTopLeft, KeyRound,
   ChevronDown, ChevronRight, Unplug, FileCode2, Play, Square, X, WandSparkles, ShieldCheck,
   Maximize2, Minimize2, PanelBottomOpen, PanelBottomClose, TextCursorInput, Hash, Type, CalendarClock, Trash2, FileInput, Save, WrapText, CopyPlus, PencilLine, CircleAlert,
 } from '@lucide/vue'
@@ -9,6 +9,8 @@ import Shell from './Shell.vue'
 import { orderExample, api, notify, closeSidebar } from './client'
 
 import Grid from './dbGrid.vue'
+import Relations from './dbRelations.vue'
+import { tableId, tableLabel as key } from './dbRelations'
 import Connect from './dbConnect.vue'
 import Scripts from './dbScripts.vue'
 import { layoutForRun, newLayout } from './dbLayout'
@@ -39,6 +41,13 @@ function readComparison() {
   return {text:item.sql,label:'SQL 脚本'}
 }
 const dialog = ref()
+const relations = ref()
+function explore(table=active.value?.table) {
+  if (connection.value) relations.value.open(table)
+}
+function addDraft(title,sql) {
+  add(title,sql,null,true)
+}
 const line = ref(1)
 const column = ref(1)
 const editorHeight = ref(null)
@@ -63,6 +72,7 @@ const switchTabs=computed(() => tabs.value.map(item => ({
 const actions=computed(() => [
   {id:'connect',label:'新建数据库连接',icon:Database,run:() => dialog.value.open()},
   ...(active.value ? [
+    {id:'relations',label:'打开表关系图',alias:'ERD 外键 结构 索引 JOIN',icon:Waypoints,run:()=>explore()},
     {id:'query',label:'新建 SQL 查询',alias:'新建查询',icon:Plus,run:() => add()},
     {id:'copy',label:'复制当前查询页签',icon:CopyPlus,run:() => scripts.value.duplicate()},
     {id:'rename',label:'重命名查询',icon:PencilLine,run:() => scripts.value.manage()},
@@ -79,10 +89,6 @@ const actions=computed(() => [
   ] : []),
 ])
 let sequence = 0
-
-function key(table) {
-  return [table.namespace,table.name].filter(Boolean).join('.')
-}
 
 const groups = computed(() => {
   const term = search.value.toLowerCase()
@@ -118,7 +124,7 @@ function fieldIcon(type) {
 }
 function select(source) {
   connection.value=source
-  openTable.value=active.value?.table ? key(active.value.table) : ''
+  openTable.value=active.value?.table ? tableId(active.value.table) : ''
   search.value=''
   collapsed.value={table:false,view:false}
   panel.value='database'
@@ -140,7 +146,7 @@ function pick(item, focusEditor=false) {
 function updateSchema(source,schema) {
   source.schema=schema
   for (const item of source.tabs) {
-    item.table=schema.find(t => item.table && key(t)===key(item.table))
+    item.table=schema.find(t => item.table && tableId(t)===tableId(item.table))
     if (!item.table && item.pane==='fields') item.pane='result'
   }
 }
@@ -192,10 +198,17 @@ function connected({id,schema,engine,name,profile},previous) {
   })
   // A slow automatic demo load should not steal focus from a user connection.
   if (demo && connection.value) return
-  select(connections.value.at(-1))
-  closeSidebar()
-  if (demo) run(false)
-  else notify('已连接 '+name)
+  const next=connections.value.at(-1)
+  if (demo) {
+    // Preserve the drawer and any search entered while the demo was loading.
+    connection.value=next
+    openTable.value=active.value?.table ? tableId(active.value.table) : ''
+    run(false)
+  } else {
+    select(next)
+    closeSidebar()
+    notify('已连接 '+name)
+  }
 }
 async function initDemo() {
   loadingError.value=''
@@ -296,7 +309,7 @@ function preview(table) {
     found.table=table
     pick(found)
   } else add(table.name,stmt,table)
-  openTable.value=key(table)
+  openTable.value=tableId(table)
   maximized.value=''
   if (!active.value.busy) run(false)
 }
@@ -407,6 +420,7 @@ function resize(event) {
   <Shell :read-comparison="readComparison" v-model:panel="panel" :nav="nav" :actions="actions" :open-tabs="switchTabs">
     <template #tools>
       <span class="db-readonly optional"><ShieldCheck :size="15"/> 只读模式</span>
+      <button class="btn db-erd" title="表关系图" aria-label="表关系图" :disabled="!connection" @click="explore()"><Waypoints :size="16"/><span>关系图</span></button>
       <button class="btn primary" @click="dialog.open()"><Plus :size="16"/>新建连接</button>
     </template>
     <template #sidebar>
@@ -437,18 +451,19 @@ function resize(event) {
                 {{ group.label }}<small>{{ group.items.length }}</small>
               </button>
               <template v-if="!collapsed[group.id]">
-                <div v-for="table in group.items" :key="key(table)">
-                  <div class="db-table-row" :class="{on:active.table && key(table)===key(active.table)}">
-                    <button class="icon-btn" :aria-expanded="openTable===key(table)" :title="'查看字段 · '+key(table)"
-                      @click="openTable=openTable===key(table)?'':key(table)">
-                      <component :is="openTable===key(table)?ChevronDown:ChevronRight" :size="14"/>
+                <div v-for="table in group.items" :key="tableId(table)">
+                  <div class="db-table-row" :class="{on:active.table && tableId(table)===tableId(active.table)}">
+                    <button class="icon-btn" :aria-expanded="openTable===tableId(table)" :title="'查看字段 · '+key(table)"
+                      @click="openTable=openTable===tableId(table)?'':tableId(table)">
+                      <component :is="openTable===tableId(table)?ChevronDown:ChevronRight" :size="14"/>
                     </button>
                     <button class="tree-row" title="查询前 100 行" @click="preview(table)">
                       <component :is="group.icon" :size="15" :color="group.id==='view'?'#9674d7':'var(--blue)'"/>
                       <span class="truncate" :title="key(table)">{{key(table)}}</span>
                     </button>
+                    <button v-if="group.id==='table'" class="icon-btn db-table-graph" :title="'查看关系图 · '+key(table)" @click="explore(table)"><Waypoints :size="14"/></button>
                   </div>
-                  <div v-if="openTable===key(table)" class="db-fields">
+                  <div v-if="openTable===tableId(table)" class="db-fields">
                     <div v-for="c in table.columns" :key="c.name" class="db-field" :title="c.name+' · '+c.type">
                       <component :is="c.pk?KeyRound:fieldIcon(c.type)" :size="13" :color="c.pk?'#c98118':'var(--faint)'"/>
                       <span class="truncate">{{ c.name }}</span><small class="truncate">{{ c.type }}</small>
@@ -534,11 +549,13 @@ function resize(event) {
     <template #help>
       <p>在编辑器中按 <kbd>Ctrl / ⌘ + Enter</kbd> 运行选区或整条查询。只允许一条 SELECT 或 WITH 查询。</p>
       <p>按 <kbd>Ctrl / ⌘ + Shift + Enter</kbd> 查看选区或整条查询的执行计划。计划独立显示，保留之前的查询结果。</p>
+      <p>点击「关系图」浏览当前表的外键和索引。点击关联表标题可跳转，生成的 JOIN 草稿需手动运行。</p>
       <p>点击表名预览前 100 行，展开箭头查看字段。双击结果单元格可查看和复制值，拖动中间分隔线可调整编辑器高度。窗口较矮时可上下滚动分栏或使用「最大化结果」。</p>
       <p>使用 <kbd>Ctrl / ⌘ + O</kbd> 打开 SQL 文件，<kbd>Ctrl / ⌘ + S</kbd> 下载脚本。双击页签可重命名或复制。</p>
       <p>点击行号查看整行。方向键可移动当前单元格。拖动列分界线调整宽度，双击适应内容。</p>
       <p>查询和收藏仅保留在当前页面。连接空闲 15 分钟后过期，可在编辑器上方重新连接，SQL 不会自动执行。</p>
     </template>
   </Shell>
+  <Relations ref="relations" :source="connection" @draft="addDraft"/>
   <Connect ref="dialog" @connected="connected"/>
 </template>

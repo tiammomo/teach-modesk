@@ -233,3 +233,5 @@
   .ssh-toolbar .ssh-label { font-size:10px; }
   .ssh-toolbar .ssh-position { margin:0; width:16px; }
 }
+
+.ssh-content:has(.sf-reading) .ssh-xterm { position:absolute; inset:0; visibility:hidden; }

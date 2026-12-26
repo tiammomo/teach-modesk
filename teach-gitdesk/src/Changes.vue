@@ -1,8 +1,9 @@
 <script setup>
 import { ref, computed, watch, nextTick } from 'vue'
+import FileHistory from './FileHistory.vue'
 import StageButton from './StageButton.vue'
 import ConflictLab from './ConflictLab.vue'
-import { Copy, Download, GitMerge, X, FileCode2, WrapText, FileDiff, ListFilter } from '@lucide/vue'
+import { Copy, Download, History, GitMerge, X, FileCode2, WrapText, FileDiff, ListFilter } from '@lucide/vue'
 import { api, notify } from './client.js'
 import { parseDiff, download } from './history.mjs'
 import { demoFiles } from './demo.mjs'
@@ -18,7 +19,11 @@ const rows = computed(()=>view.value.rows.filter(row=>!only.value||row.kind!=='s
 const canSave = computed(()=>!!diff.value && !diff.value.includes('\uFFFD'))
 const scroller = ref(null), modal = ref(), snapshot = ref(null)
 const chosen = file => file.path === props.focused?.path && file.group === props.focused?.group
-const loadingSides = ref(false)
+const loadingSides = ref(false), fileHistory = ref(null)
+function openHistory() {
+  const oid=props.compare ? (current.value.status==='D'?props.compare.base:props.compare.oid) : props.oid
+  fileHistory.value.show(props.repo,current.value.path,oid)
+}
 async function inspect() {
   const file = current.value, signal = request.signal
   loadingSides.value = true
@@ -112,6 +117,9 @@ async function copy() {
       <div class="patch">
         <div class="tools" v-if="current">
           <code class="truncate" :title="current.path">{{current.path}}</code><span class="spacer"/>
+          <button v-if="current.group!=='untracked'" class="history-trigger" title="文件历史" aria-label="文件历史" @click="openHistory">
+            <History :size="15"/><span>文件历史</span>
+          </button>
           <template v-if="diff">
             <span class="added">+{{view.added}}</span><span class="removed">−{{view.removed}}</span>
             <button class="icon-btn" aria-label="仅看改动" title="仅看改动" :aria-pressed="only" @click="only=!only"><ListFilter :size="15"/></button>
@@ -137,12 +145,15 @@ async function copy() {
       </div>
     </div>
   </section>
+  <FileHistory ref="fileHistory"/>
   <dialog class="modal merge-modal" aria-label="合并冲突副本" ref="modal" @close="snapshot = null">
     <button class="icon-btn close-merge" aria-label="关闭并丢弃副本" title="关闭并丢弃副本" @click="modal.close()"><X :size="17"/></button>
     <ConflictLab v-if="snapshot" :source="snapshot"/>
   </dialog>
 </template>
 <style scoped>
+.history-trigger {flex:none;padding:0 7px;color:var(--accent);height:28px;font-size:12px}
+@container(max-width:760px){.history-trigger span {display:none}.history-trigger {padding:0 5px}}
 .resolve {margin:8px 12px;align-self:flex-start;flex:none}
 .merge-modal {width:min(1000px,95vw);color:var(--text);padding:0;border:1px solid var(--line)}
 .merge-modal::backdrop {background:#10182e61}

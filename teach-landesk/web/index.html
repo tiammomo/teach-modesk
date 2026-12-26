@@ -14,56 +14,66 @@
 <!-- teaching:end -->
 <script defer src="advisor.js"></script>
 <script defer src="desk.js"></script>
+<script defer src="visuals.js"></script>
+<script defer src="views.js"></script>
 <script defer src="app.js"></script>
 </head>
 <body>
-<header><div class="wrap bar">
-<div class="brand"><img width="35" height="35" src="mark.svg" alt="">LanDesk</div>
-<nav aria-label="主菜单">
-<button data-tab="devices" class="current">设备管理</button><button data-tab="topology">网络拓扑</button><button data-tab="quality">网络诊断</button><button data-tab="events">事件记录</button>
-<button data-tab="advisor">诊断助手</button>
-</nav>
-<div class="right"><button id="mode" data-action="profiles"></button><button class="square" id="help" title="使用说明" aria-label="使用说明"></button><button class="square" id="exit"></button></div>
-</div></header>
-<main class="wrap">
-<div id="warning" role="status" hidden></div>
-<div class="heading"><div><h1 id="pageTitle">设备管理</h1><p id="sub">正在载入设备记录…</p></div><div class="actions" id="actions"></div></div>
-<div id="overview" class="overview">
-<section class="router">
-<svg class="routerArt" viewBox="0 0 306 192" fill="none" aria-hidden="true">
-<defs>
-<linearGradient id="edge"><stop stop-color="#89cbbf"/><stop offset=".12" stop-color="#b8e6dd"/><stop offset=".56" stop-color="#eef9f4"/><stop offset=".7" stop-color="#addbce"/><stop offset="1" stop-color="#659f99"/></linearGradient>
-<linearGradient id="top"><stop stop-color="#fcfffe"/><stop offset="1" stop-color="#b1d7cd"/></linearGradient>
-<radialGradient id="pool"><stop stop-color="#00c09a" stop-opacity=".65"/><stop offset="1" stop-color="#00c09a" stop-opacity="0"/></radialGradient>
-</defs>
-<path stroke="#48dfbd" opacity=".34" d="m22 14 74 42v28l54 31m120-111-35 22v34l-58 36M298 178l-36-18v-13l-79-41M13 177l53-30h21l52-28"/>
-<g stroke="#66eac6" opacity=".37"><ellipse cx="164" cy="128" rx="91" ry="46"/><ellipse cx="164" cy="128" rx="128" ry="65" stroke-dasharray="4 6"/><ellipse cx="164" cy="128" rx="64" ry="32"/></g>
-<ellipse cx="164" cy="128" rx="115" ry="62" fill="url(#pool)"/>
-<g fill="#6df5c4"><circle cx="96" cy="56" r="3"/><circle cx="235" cy="60" r="3"/><circle cx="66" cy="147" r="3"/><circle cx="262" cy="160" r="3"/></g>
-<path d="M123 119v11q0 7 12 10l21 6q8 2 16 0l20-6q13-3 13-10v-11Z" fill="#224e50"/>
-<path d="M121 49v74q0 7 12 10l22 7q8 2 18 0l22-7q12-3 12-10V49Z" fill="url(#edge)"/>
-<path d="M131 41l22-7q10-3 22 0l22 7q20 7 0 14l-22 7q-11 3-22 0l-22-7q-20-7 0-14Z" fill="url(#top)" stroke="#ecfff9"/>
-<path d="M137 43l19-6q7-2 16 0l19 6q16 5 0 10l-19 6q-8 2-16 0l-19-6q-16-5 0-10Z" fill="#679993"/>
-<path d="M143 43l15-4q5-2 12 0l15 4q15 5 0 10l-15 4q-6 2-12 0l-15-4q-15-5 0-10Z" stroke="#b8d7ce" stroke-width="2"/>
-<path d="M163 111v15" stroke="#33c19b" stroke-width="3" stroke-linecap="round"/><path d="M163 112v12" stroke="#74ffdb" stroke-width="1.4" stroke-linecap="round"/>
-</svg>
-<div class="routerText" id="routerText"></div>
-</section>
-<section class="speed card" id="speed"></section>
-</div>
-<div id="connectionBar" hidden></div>
-<section id="topology" hidden></section>
-<section id="advisor" hidden></section>
-<section id="devices" class="card panel">
-<div class="tools"><div class="filters" id="filters"></div><div class="controls">
-<label class="search" id="searchBox"><input id="search" type="search" placeholder="搜索名称、IP、归属人" aria-label="搜索设备"></label>
-<select id="group" aria-label="分组筛选"><option value="">全部分组</option></select>
-</div></div>
-<div id="rows"></div>
-<div class="foot"><span id="explain"></span><button class="link" id="export">导出清单</button></div>
-</section>
-<section id="quality" hidden></section>
-<section id="events" class="card panel" hidden></section>
+<div id="shade" hidden></div>
+<aside class="rail" id="rail">
+ <button class="brand" data-jump="home" aria-label="LanDesk 主页"><img alt="" src="mark.svg" width="36" height="36"><strong>LanDesk</strong></button>
+ <button id="mode" data-action="profiles"></button>
+ <nav aria-label="主菜单">
+  <span class="sectionLabel">监控</span>
+  <button data-tab="home">网络概览</button>
+  <button data-tab="devices">设备管理</button>
+  <button data-tab="topology">网络拓扑</button>
+  <span class="sectionLabel">分析</span>
+  <button data-tab="quality">网络诊断</button>
+  <button data-tab="events">事件记录</button>
+  <button data-tab="advisor">诊断助手</button>
+ </nav>
+ <div class="railFoot">
+  <button id="settings" data-action="settings"></button>
+  <button id="help"></button>
+  <div class="platformLine"><div id="platform"></div><button class="square" id="exit"></button></div>
+ </div>
+</aside>
+<main id="main">
+ <header class="topbar">
+  <button class="square" id="hamburger" aria-label="切换菜单" data-action="toggleNav"></button>
+  <div id="crumb"><span>工作台</span><b> / </b><strong></strong></div>
+  <button class="spotlight" data-action="spot" aria-label="搜索功能或设备"></button>
+  <button class="square" id="theme" data-action="theme" aria-label="切换主题"></button>
+  <button class="square" id="alerts" data-action="showPending" aria-label="待确认设备"></button>
+  <button id="identity" title="工作区设置" data-action="settings"></button>
+ </header>
+ <div class="wrap">
+ <div id="warning" role="status" hidden></div>
+ <div class="heading"><div><div class="lineTitle"><h1 id="pageTitle">网络概览</h1><span id="stateLabel"></span></div><p id="sub">正在同步工作区…</p></div><div class="actions" id="actions"></div></div>
+ <div id="connectionBar" hidden></div>
+ <section id="home"></section>
+ <section id="topology" hidden></section>
+ <section id="advisor" hidden></section>
+ <section id="devices" hidden>
+  <div id="inventorySummary"></div>
+  <div class="card panel">
+   <div class="tools"><div class="filters" id="filters"></div><div class="controls">
+    <label class="search" id="searchBox"><input id="search" type="search" placeholder="搜索名称、IP、归属人" aria-label="搜索设备"></label>
+    <select id="group" aria-label="分组筛选"><option value="">全部分组</option></select>
+    <select id="connection" aria-label="连接状态"><option value="">全部状态</option><option value="online">报告在线</option><option value="offline">报告离线</option><option value="unknown">状态未知</option></select>
+   </div></div>
+   <div id="selection" hidden></div>
+   <div id="rows"></div>
+   <div class="foot"><span id="explain"></span><div id="pager"></div><button class="link" id="export">导出清单</button></div>
+  </div>
+ </section>
+ <section id="quality" hidden></section>
+ <section id="events" hidden><div class="card panel">
+  <div class="tools"><label class="search" id="logLabel"><input id="logQuery" aria-label="搜索事件" type="search" placeholder="搜索事件内容"></label>
+  <select id="logPeriod" aria-label="事件时间范围"><option value="0">全部时间</option><option value="3600">最近一小时</option><option value="86400">最近一天</option><option value="604800">最近七天</option></select></div>
+  <div id="logs"></div></div></section>
+ </div>
 </main>
 <dialog id="modal" aria-labelledby="modalTitle"><div id="body"></div></dialog>
 <div id="toast" role="status" hidden></div>

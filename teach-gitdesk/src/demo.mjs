@@ -139,3 +139,37 @@ export function demoStage(items, {group,path}) {
     return {...item,group:group==='staged'?'work':'staged'}
   })
 }
+
+// Follow the first-parent chain of the in-memory order example. Carry unchanged
+// prefixes and suffixes forward with their original author and line number.
+export function demoHistory(path,oid=commits[0].hash) {
+  const sequence=[]
+  let selected=commits.find(c=>c.hash===oid)
+  while (selected) {
+    sequence.unshift(selected)
+    selected=commits.find(c=>c.hash===selected.parents[0])
+  }
+  const records=[], authors={}
+  let lines=[], origins=[]
+  for (const c of sequence) {
+    const content=snapshot(c.hash).get(path)
+    if (!content) continue
+    let i=0, j=0
+    while (i<lines.length && i<content.length && lines[i]===content[i]) i++
+    if (i===lines.length && i===content.length) continue
+    while (j<lines.length-i && j<content.length-i && lines.at(-j-1)===content.at(-j-1)) j++
+    const meta={...c,path,status:lines.length?'M':'A'}
+    authors[c.hash]=meta
+    records.unshift(meta)
+    origins=content.map((line,k)=>k<i ? origins[k] : k>=content.length-j ?
+      origins[k+lines.length-content.length] : {hash:c.hash,line:k+1})
+    lines=content
+  }
+  if (records.length && records[0].hash!==oid) {
+    records.unshift({...sequence.at(-1),path,status:'='})
+  }
+  const diff=lines.length ? sequence.length>1 ?
+    demoCompare(sequence.at(-2).hash,oid).files.find(f=>f.path===path)?.diff || '' :
+    file(path,lines.map(s=>'+'+s).join('\n'),'commit','A').diff : ''
+  return {items:records,text:lines.length?lines.join('\n')+'\n':'',origins,commits:authors,diff}
+}

@@ -56,6 +56,9 @@ export function compile(spec, variables) {
     return encode ? encodeURIComponent(env.get(key)) : env.get(key)
   })
   const [base, ...query] = spec.url.trim().split('?')
+  if (spec.documentSource && /[{}]/.test(base.replace(/\{\{[\w.-]+\}\}/g,''))) {
+    throw new Error('请先替换导入地址中的单花括号占位符，或手动改为双花括号环境变量。')
+  }
   const url = expand(base) + (query.length ? '?' + expand(query.join('?'), true) : '')
   if (url.length > 8192) throw new Error('地址最多 8192 个字符')
   if (!/^https?:\/\//i.test(url) || !URL.canParse(url)) throw new Error('请填写完整的 HTTP 或 HTTPS 地址')

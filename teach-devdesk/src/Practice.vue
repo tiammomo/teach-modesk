@@ -54,7 +54,7 @@ defineExpose({open})
           <CheckCircle2 v-if="done.includes(ex.id)" :size="15" aria-label="已答对"/><span v-else>{{i+1}}</span>{{ex.label}}
         </button>
       </nav>
-      <p class="muted">题目使用默认演示数据。<a href="/" target="_blank" rel="noopener noreferrer">另开示例页 <SquareArrowOutUpRight :size="13"/></a></p>
+      <p class="muted">题目使用默认演示数据。<a href="/#demo" target="_blank" rel="noopener noreferrer">另开示例页 <SquareArrowOutUpRight :size="13"/></a></p>
       <h3 tabindex="-1">{{task.title}}</h3>
       <p class="guide">{{task.step}}</p>
       <div class="answers">
