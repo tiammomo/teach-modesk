@@ -2,13 +2,13 @@
 
 围绕一笔订单，练习调试接口、查询数据、读日志和恢复消息。每个工作台都能独立使用，附操作任务、验收方式、源码和示例。课堂数据相互独立，相同的订单号便于对照。
 
-[下载基础课学员包](https://github.com/moyuan-teach/teach-projects/releases/download/v1.0.1/teach-projects-1.0.1.zip) · [教师手册](docs/teaching.md) · [深色界面](docs/dark.png) · [手机界面](docs/mobile.png)
+[下载学员包 v1.1.0](https://github.com/moyuan-teach/teach-projects/releases/download/v1.1.0/teach-projects-1.1.0.zip) · [SHA-256 校验文件](https://github.com/moyuan-teach/teach-projects/releases/download/v1.1.0/teach-projects-1.1.0.zip.sha256) · [教师手册](docs/teaching.md) · [深色界面](docs/dark.png) · [手机界面](docs/mobile.png)
 
 ![实训室首页](docs/workspace.png)
 
 ## 学员从这里开始
 
-1. 从老师处领取完整的 `teach-projects-1.0.1.zip`，或使用有权限的 GitHub 账号下载上方附件。请先解压。GitHub 自动生成的 Source code 只含源码。
+1. 从老师处领取完整的 `teach-projects-1.1.0.zip`，或使用有权限的 GitHub 账号下载上方附件。请先解压。GitHub 自动生成的 Source code 只含源码。
 2. 电脑上需要 Node.js 22.18 或更新版本。进入包含 `classroom.mjs` 的目录，Windows 可以双击 `start.bat`，macOS 和 Linux 可以运行 `sh start.command`。各平台也可以直接运行下面的命令。
 
    ```sh
@@ -19,7 +19,7 @@
 4. 卡片标题直接打开工具，卡片右下角可同时打开任务。手机上用「收起任务」回到工具区。按 **Ctrl / ⌘ + K** 搜索，用星标收藏常用工具。
 5. 结束前在「学习记录」中导出 JSON，换电脑后可以合并。按 **Ctrl + C** 停止服务。
 
-基础课学员包已包含网页、字体和示例。启动无需 npm 安装、网络、数据库、Docker、SSH 密钥或外部账号。只在本机运行，使用合成数据练习。每个工作台下的 README 还描述了该工具的独立开发模式，学员使用本页的启动方式即可。
+学员包已包含网页、字体和示例。基础课启动无需 npm 安装、网络、数据库、Docker、SSH 密钥或外部账号。只在本机运行，使用合成数据练习。每个工作台下的 README 还描述了该工具的独立开发模式，学员使用本页的启动方式即可。
 
 ## 三条基础路线
 
@@ -35,7 +35,7 @@
 
 ## 两条进阶路线
 
-本源码版的实训室共 17 个工作台。新增七个进阶工作台的启动、设备需求、可选本机模型和课堂验收见[GPU 与机器学习实训指南](docs/compute.md)。上方 v1.0.1 下载链接对应十个基础工具。进阶实验请使用本源码或含计算模块的预览包。
+v1.1.0 学员包和源码版均包含 17 个工作台。七个进阶工作台的启动、设备要求、可选本机模型与课堂验收见[GPU 与机器学习实训指南](docs/compute.md)。沿用旧课程的班级可下载[基础课学员包 v1.0.1（10 个工作台）](https://github.com/moyuan-teach/teach-projects/releases/tag/v1.0.1)。
 
 - **GPU 与机器学习**　[GPUDesk](teach-gpudesk/) → [VectorDesk](teach-vectordesk/) → [TrainDesk](teach-traindesk/) → [LLMDesk](teach-llmdesk/)
 - **图像与物理模拟**　[VisionDesk](teach-visiondesk/) → [VideoDesk](teach-videodesk/) → [OrbitDesk](teach-orbitdesk/)
