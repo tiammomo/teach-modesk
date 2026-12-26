@@ -1,0 +1,98 @@
+import { createServer } from 'node:http'
+import { once } from 'node:events'
+import { readFile, access } from 'node:fs/promises'
+import { resolve } from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { startFrame } from './runtime/frame.mjs'
+import { tools, classroomTool } from './runtime/tools.mjs'
+
+const types = {js:'text/javascript',css:'text/css',svg:'image/svg+xml',woff2:'font/woff2',html:'text/html',png:'image/png',webp:'image/webp'}
+const pages = new Set(['/', '/index.html', ...[...Object.keys(tools),'log','queue','cache','lan'].flatMap(slug=>['/'+slug,'/'+slug+'/'])])
+const classroom = new URL('./dist/',import.meta.url)
+const frameDir = id => new URL('./teach-'+id+'desk/dist/',import.meta.url)
+const lan = new URL('./teach-landesk/web/',import.meta.url)
+
+export async function startClassroom(port=4310) {
+  if (!Number.isInteger(port) || port<0 || port>65535) throw new Error('端口应为 0 到 65535 的整数。')
+  const ids=Object.keys(tools)
+  for (const dir of [classroom,lan,...ids.map(frameDir)]) {
+    try { await access(new URL('index.html',dir)) }
+    catch { throw new Error('找不到课堂页面。源码版请先按 README 安装并构建，学员包请完整解压。') }
+  }
+  const server=createServer({requestTimeout:10000})
+  const frames={}
+  let ready=false
+  async function close() {
+    ready=false
+    server.close()
+    server.closeAllConnections()
+    await Promise.all(Object.values(frames).map(f=>f.close()))
+  }
+  let origin,host
+  async function route(req,res) {
+    const fail=status=>{res.writeHead(status);res.end()}
+    if (!ready) return fail(503)
+    if (req.headers.host!==host || (req.headers.origin && req.headers.origin!==origin)) return fail(403)
+    if (!['GET','HEAD'].includes(req.method)) return fail(405)
+    if (!/^\/(?!\/)/.test(req.url)||req.url.includes('\\')) return fail(400)
+    const path=new URL(req.url,origin).pathname
+    const origins=Object.fromEntries(ids.map(id=>[id,frames[id].origin]))
+    const listing=path==='/classroom.json'
+    const isLan=path.startsWith('/lan-demo/')
+    const file=pages.has(path)?'index.html':isLan?path.slice(10):path.slice(1)
+    const ext=file.split('.').pop()
+    if (!listing && (!Object.hasOwn(types,ext) ||
+        !(isLan ? /^[\w-]+\.(?:html|js|css|svg)$/.test(file) : /^(?:index\.html|icon\.svg|assets\/[\w.-]+)$/.test(file)))) return fail(404)
+    res.setHeader('X-Content-Type-Options','nosniff')
+    res.setHeader('Cross-Origin-Resource-Policy','same-origin')
+    res.setHeader('Referrer-Policy','no-referrer')
+    res.setHeader('Cache-Control','no-store')
+    res.setHeader('Content-Security-Policy',[
+      "default-src 'self'","object-src 'none'","base-uri 'none'","form-action 'none'",
+      isLan?"frame-ancestors 'self'":"frame-ancestors 'none'",
+      "frame-src 'self' "+Object.values(origins).join(' '),
+      "style-src 'self' 'unsafe-inline'","img-src 'self' data: blob:","font-src 'self' data:","media-src 'self' blob: data:",
+      isLan?"connect-src 'none'":"connect-src 'self'"
+    ].join('; '))
+    if (listing) {
+      res.setHeader('Content-Type','application/json')
+      return res.end(JSON.stringify(origins))
+    }
+    const bytes=await readFile(new URL(file,isLan?lan:classroom))
+    res.setHeader('Content-Type',types[ext]+(['html','js','css'].includes(ext)?'; charset=utf-8':''))
+    res.end(bytes)
+  }
+  server.on('request',(req,res)=>route(req,res).catch(e=>{
+    if(!res.headersSent) res.writeHead(e.code==='ENOENT'?404:500)
+    res.end()
+  }))
+  server.listen(port,'127.0.0.1')
+  await once(server,'listening')
+  host='127.0.0.1:'+server.address().port
+  origin='http://'+host
+  try {
+    // A stable origin per desk keeps local examples and saved requests available after restart.
+    // Port 0 is reserved for ephemeral test instances.
+    const firstPort = 14311 + (((port - 4310) % 2000 + 2000) % 2000) * 8
+    for (const [index,id] of ids.entries()) {
+      frames[id]=await startFrame({app:tools[id],tool:classroomTool(id),parent:origin,
+        dist:frameDir(id),port:port===0 ? 0 : firstPort+index})
+    }
+    ready=true
+    return {origin,close}
+  } catch (error) { await close(); throw error }
+}
+
+if (process.argv[1] && import.meta.url===pathToFileURL(resolve(process.argv[1])).href) {
+  try {
+    const [major,minor]=process.versions.node.split('.').map(Number)
+    if(major<22 || (major===22 && minor<18)) throw Error('需要 Node.js 22.18 或更新版本。')
+    const app=await startClassroom(Number(process.env.PORT || 4310))
+    console.log('墨圆 Desk 实训室  ' + app.origin + '/')
+    console.log('请用浏览器打开上面的地址。关闭窗口前可导出学习记录。按 Ctrl+C 停止服务。')
+    for(const signal of ['SIGINT','SIGTERM']) process.once(signal, app.close)
+  } catch(e) {
+    console.error(e.code==='EADDRINUSE'?'端口 '+e.port+' 正在使用。请关闭旧实例或通过 PORT 环境变量更换端口。':e.message)
+    process.exitCode=1
+  }
+}

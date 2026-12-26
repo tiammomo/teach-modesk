@@ -1,0 +1,70 @@
+.desk-main { container-type:inline-size }
+.side-head { gap:9px }
+.repo-icon { color:var(--accent) }
+.repo-tag,.counter {font-size:11px;font-weight:540;color:var(--muted);background:var(--hover);padding:1px 6px;border-radius:5px;margin-left:auto}
+.repo-tag {white-space:nowrap;background:var(--tint);color:var(--accent)}
+.current {color:var(--green)}
+.ref-group {border-top:1px solid var(--line);margin-top:9px;padding-top:7px}
+.ref-group .header {font-size:12px;color:var(--muted);font-weight:560}
+.header[aria-expanded=false] svg {transform:rotate(-90deg)}
+.ref-row {padding-left:28px}
+.side-footer {display:flex;align-items:center;gap:7px;color:var(--muted);font-size:12px;padding:12px 18px;border-top:1px solid var(--line)}
+.tab.active svg {color:var(--accent)}
+.refresh {margin-right:12px}
+.history-head,.history-head strong {display:flex;align-items:center;gap:9px;min-width:0}
+.history-head {padding:0 16px;height:51px;flex:none}
+.history-head .muted {font-size:12px;white-space:nowrap}
+.history-head .side-search {margin:0;min-width:0;height:30px;width:clamp(145px,33%,260px);flex-shrink:0}
+.history-head strong {font-size:14px;font-weight:600}
+.timeline {height:43%;min-height:80px;overflow:auto;scrollbar-width:thin;overscroll-behavior:contain}
+.commit-row {display:grid;grid-template-columns:var(--graph) minmax(0,1fr) 13% 112px 82px;align-items:center;text-align:left;
+  padding:0 13px 0 15px;border-radius:0;gap:8px;height:38px;white-space:nowrap;width:100%;font-weight:430}
+.heading {background:var(--panel);position:sticky;top:0;z-index:1;color:var(--muted);font-size:12px;height:31px;
+  border-block:1px solid var(--line);font-weight:530}
+button.commit-row[aria-pressed=true] {background:var(--tint);box-shadow:inset 3px 0 var(--brand)}
+button.commit-row[aria-pressed=true] .subject {font-weight:580}
+.subject,.ref-label,.author {display:flex;align-items:center;gap:8px;min-width:0}
+.ref-label {background:color-mix(in srgb,currentColor 10%,var(--surface));font-size:11px;padding:2px 7px;border-radius:5px;
+  color:var(--green);font-weight:560;gap:4px;max-width:40%;flex-shrink:0}
+.ref-label.remotes {color:var(--blue)}
+.ref-label.tags {color:var(--accent)}
+.author,.date,.sha {color:var(--muted);font-size:12px;font-variant-numeric:tabular-nums}
+button .author {color:var(--subtle)}
+.avatar {display:grid;place-content:center;width:22px;height:22px;font-size:11px;font-weight:600;flex:none;border-radius:50%;
+  background:color-mix(in srgb,currentColor 11%,var(--surface))}
+.links {max-width:100%}
+.empty {text-align:center;color:var(--muted);padding:24px}
+.repo-dialog {border:1px solid var(--line);color:var(--text)}
+.repo-dialog::backdrop {background:#10182e61}
+.repo-dialog label {display:block;font-size:13px;font-weight:550}
+.repo-dialog input {width:100%;margin:8px 0}
+.repo-dialog p {font-size:12px;color:var(--muted);line-height:1.8}
+.repo-dialog p[role=alert] {color:var(--red);margin-top:10px}
+.repo-dialog header,.repo-dialog footer {display:flex;align-items:center;justify-content:space-between;gap:8px}
+.repo-dialog h2 {font-size:16px}
+.repo-dialog header {margin-bottom:18px}
+.repo-dialog footer {justify-content:flex-end;margin-top:22px}
+@container (max-width:810px){
+  .commit-row {grid-template-columns:var(--graph) minmax(0,1fr) 16% 78px}
+  .date {display:none}
+}
+@container (max-width:610px){
+  .commit-row {grid-template-columns:min(55px,var(--graph)) minmax(0,1fr);padding:0 9px;gap:3px}
+  .author,.date,.sha {display:none}
+  .tab {height:100%;padding:0 9px;font-size:12px;gap:5px}
+  .timeline {height:37%}
+  .history-head {padding:0 11px;gap:4px;height:44px}
+  .history-head .side-search {width:48%}
+  .history-head strong {font-size:13px;gap:5px}
+  .history-head .muted {display:none}
+}
+@container (max-width:390px){
+  .tab {padding:0 7px}
+  .commit-row {grid-template-columns:42px minmax(0,1fr)}
+  .ref-label {max-width:31%}
+}
+@media(max-height:510px){.timeline {height:29%}}
+@container (max-width:370px) {
+  .tabbar .tab {flex:1;padding:0 3px}
+  .tabbar .tab svg {display:none}
+}

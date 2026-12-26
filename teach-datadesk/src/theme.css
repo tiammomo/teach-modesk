@@ -1,0 +1,20 @@
+html[data-theme=dark] {
+  --sql-keyword:#c3a4ff;
+  --sql-name:#8cc8ff;
+  --sql-punctuation:#a0b3d5;
+  .db-dialog label, .db-field, .db-toolbar .btn.ghost, .db-switch { color:var(--subtle); }
+  .db-choice button.on, .db-editor .cm-gutters, .db-grid tbody td { background-color:var(--surface); }
+  .db-grid td, .db-grid th { color:var(--subtle); border-color:var(--line); }
+  .db-grid tr:hover td { background:var(--tint); }
+  .db-grid tr>*:first-child { background:var(--panel); }
+  .db-source small { color:var(--muted); background:var(--hover); }
+  .db-fields { border-color:var(--line); }
+  .db-truncated { color:var(--orange); background:#45311e; }
+  .db-badge { background:color-mix(in srgb, currentColor 12%, var(--surface)); }
+  .cm-cursor { border-color:var(--text); }
+  .cm-editor .cm-selectionBackground, .cm-editor.cm-focused .cm-selectionBackground { background:#37476b; }
+  .cm-editor :is(.cm-tooltip, .cm-panels) { background:var(--panel); border-color:var(--line); color:var(--text); }
+  .cm-editor .cm-search :is(.cm-textfield,.cm-button) { color:var(--text); background:var(--soft); border-color:var(--line); }
+}
+.db-go .db-key { opacity:1; }
+html[data-theme=light] .db-editor .cm-gutters { color:var(--faint); }

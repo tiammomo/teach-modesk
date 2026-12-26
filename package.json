@@ -1,0 +1,34 @@
+{
+  "name": "teach-projects",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "scripts": {
+    "start": "node classroom.mjs",
+    "build": "node scripts/build.mjs",
+    "dev": "vite --host 127.0.0.1",
+    "test": "node --test test/*.test.mjs teach-logdesk/test/*.test.mjs teach-queuedesk/test/*.test.mjs teach-cachedesk/test/*.test.mjs",
+    "test:tools": "node scripts/test-tools.mjs",
+    "test:ui": "playwright test",
+    "setup": "node scripts/build.mjs --setup",
+    "build:hub": "vite build --mode classroom",
+    "review": "npm run build && npm test && npm run test:tools && npm run test:ui",
+    "packaging": "python3 scripts/package.py"
+  },
+  "dependencies": {
+    "@fontsource-variable/inter": "^5.2.8",
+    "@fontsource-variable/jetbrains-mono": "^5.2.0",
+    "@fontsource-variable/noto-sans-sc": "^5.2.0",
+    "@lucide/vue": "^1.96.0",
+    "vue": "^3.5.13"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.56.1",
+    "@vitejs/plugin-vue": "^6.0.1",
+    "axe-core": "^4.11.4",
+    "vite": "^7.3.8"
+  }
+}

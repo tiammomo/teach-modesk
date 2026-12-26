@@ -1,0 +1,66 @@
+import { test, expect } from '@playwright/test'
+
+async function ready(page) {
+  await page.goto('/')
+  await expect(page.locator('.api-response')).toContainText('200 OK')
+}
+
+test('示例的历史回放、复制及保存副本在切换目标后仍需确认写操作', async ({page}) => {
+  await ready(page)
+  await page.locator('.api-tree').getByText('删除订单').click()
+  await page.locator('.api-send').click()
+  await expect(page.locator('.api-response')).toContainText('simulated')
+  await page.getByRole('button',{name:'历史',exact:true}).click()
+  await page.locator('.api-history').filter({hasText:'删除订单'}).click()
+  await page.getByTitle('环境管理',{exact:true}).click()
+  await page.getByLabel('切换环境').selectOption({label:'开发环境'})
+  await page.getByRole('button',{name:'应用环境'}).click()
+  const confirms=[]
+  let sent=0
+  await page.route('**/api/send', route => { sent++; return route.abort() })
+  page.on('dialog',async d => { confirms.push(d.message()); await d.dismiss() })
+  await page.locator('.api-send').click()
+  await page.getByRole('button',{name:'创建请求副本'}).click()
+  await page.locator('.api-send').click()
+  await page.getByRole('button',{name:'保存',exact:true}).click()
+  await page.getByLabel('请求名称').fill('受保护的删除操作')
+  await page.getByRole('button',{name:'保存请求'}).click()
+  await page.getByTitle('关闭受保护的删除操作').click()
+  await page.locator('.api-tree').getByText('受保护的删除操作').click()
+  await page.locator('.api-send').click()
+  expect(confirms).toHaveLength(3)
+  expect(confirms.every(text => text.includes('DELETE') && text.includes('localhost:8080'))).toBe(true)
+  expect(sent).toBe(0)
+})
+
+test('变量头中的明文不会进入浏览器，重复密钥字段会阻止保存',async ({page}) => {
+  await ready(page)
+  await page.getByRole('button',{name:/^请求头/}).click()
+  await page.getByLabel('请求头名2').fill('{{headerName}}')
+  await page.getByLabel('请求头值2').fill('placeholder-literal')
+  await expect(page.getByLabel('请求头值2')).toHaveAttribute('type','password')
+  await page.getByRole('button',{name:'保存',exact:true}).click()
+  await page.getByLabel('保留在此浏览器').check()
+  await page.getByRole('button',{name:'保存请求'}).click()
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('apidesk.saved.v1')))
+  expect(saved).toHaveLength(1)
+  expect(JSON.stringify(saved)).not.toContain('placeholder-literal')
+  await page.locator('.api-tabbar').getByText('创建订单').click()
+  await page.getByRole('button',{name:/^请求体/}).click()
+  await page.getByLabel('请求体内容').fill('{"password":"mock-only","password":"{{password}}"}')
+  await page.getByRole('button',{name:'保存',exact:true}).click()
+  await page.getByLabel('保留在此浏览器').check()
+  await page.getByRole('button',{name:'保存请求'}).click()
+  await expect(page.getByRole('alert')).toContainText('明文凭证')
+  expect(await page.evaluate(() => JSON.stringify(localStorage))).not.toContain('mock-only')
+})
+
+test('说明文字不影响响应校验，修改实际请求头后冻结结果',async ({page}) => {
+  await ready(page)
+  await page.getByRole('button',{name:/^校验/}).click()
+  await page.getByRole('button',{name:/^请求头/}).click()
+  await page.getByLabel('说明1').fill('请求 JSON')
+  await expect(page.locator('.checks')).toContainText('3 / 3 项通过')
+  await page.getByLabel('请求头值1').fill('text/plain')
+  await expect(page.locator('.checks')).toContainText('请重新发送')
+})

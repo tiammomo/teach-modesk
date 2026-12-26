@@ -1,0 +1,10 @@
+import {defineConfig} from '@playwright/test'
+const port = Number(process.env.CLASS_TEST_PORT || 15410)
+const baseURL = 'http://127.0.0.1:' + port
+const dev = process.env.CLASS_DEV === '1'
+export default defineConfig({
+  testMatch: ['**/teach-{log,queue,cache}desk/e2e/*.spec.js', '**/class-tests/*.spec.js'],
+  workers:1, timeout:30000,
+  use:{baseURL,viewport:{width:1440,height:900},launchOptions:{executablePath:process.env.CHROMIUM_EXECUTABLE_PATH||undefined}},
+  webServer: {cwd:process.env.CLASSROOM_DIRECTORY || process.cwd(), command:dev ? 'npm run dev -- --port '+port+' --strictPort' : 'node classroom.mjs',env:{PORT:String(port)},url:baseURL}
+})

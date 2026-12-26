@@ -1,0 +1,77 @@
+import { test, expect } from '@playwright/test'
+import { readFile } from 'node:fs/promises'
+
+async function open(page) {
+  await page.goto('/')
+  await expect(page.locator('.db-grid tbody tr')).toHaveCount(25)
+  await expect(page.locator('.cm-content')).toBeVisible()
+}
+
+test('矮屏可查看和筛选数据行，最大化结果后可恢复编辑器', async ({page}) => {
+  await page.setViewportSize({width:640,height:320})
+  await open(page)
+  const grid=page.locator('.db-data-grid')
+  for (const viewport of [{width:640,height:320},{width:375,height:430}]) {
+    await page.setViewportSize(viewport)
+    await expect(page.getByTitle('查看第 1 行详情')).toBeInViewport({ratio:1})
+    await expect(page.getByTitle('最大化结果')).toBeInViewport({ratio:1})
+    await page.getByTitle('最大化结果').click()
+    await expect(page.locator('.db-code-area')).toBeHidden()
+    await expect(page.getByTitle('查看第 1 行详情')).toBeInViewport({ratio:1})
+    await page.getByRole('button',{name:'按列筛选'}).click()
+    const dialog=page.getByRole('dialog')
+    await dialog.getByLabel('筛选列').selectOption({label:'status'})
+    await dialog.getByRole('checkbox',{name:'运输中'}).check()
+    await dialog.getByText('应用').click()
+    await expect(page.locator('.db-chip')).toContainText('运输中')
+    expect(await grid.evaluate(node => node.clientHeight)).toBeGreaterThanOrEqual(108)
+    await page.getByTitle('查看第 1 行详情').click()
+    await expect(dialog).toContainText('运输中')
+    await page.keyboard.press('Escape')
+    await page.getByRole('button',{name:'清空全部'}).click()
+    await page.getByTitle('恢复分栏').click()
+    await expect(page.locator('.db-code-area')).toBeVisible()
+    expect(await grid.evaluate(node => node.clientHeight)).toBeGreaterThanOrEqual(108)
+    expect(await page.locator('.db-toolbar').evaluate(node=>node.scrollWidth<=node.clientWidth)).toBeTruthy()
+  }
+})
+
+test('快捷切换后可直接运行，返回页签保留页码与横纵滚动位置',async ({page}) => {
+  await page.setViewportSize({width:640,height:600})
+  await open(page)
+  const grid=page.locator('.db-data-grid')
+  const editor=page.locator('.cm-content')
+  await page.getByTitle('下一页').click()
+  await expect(page.locator('.db-pages')).toContainText('2 / 4')
+  await grid.evaluate(node=>node.scrollTo(100,220))
+  await editor.focus()
+  await page.keyboard.press('Alt+PageDown')
+  await expect(page.locator('.tab.active')).toContainText('商品销量')
+  await expect(editor).toBeFocused()
+  await page.keyboard.press('Control+Enter')
+  await expect(grid).toContainText('units')
+  await page.keyboard.press('Alt+PageUp')
+  await expect(editor).toBeFocused()
+  await expect(page.locator('.db-pages')).toContainText('2 / 4')
+  await expect.poll(()=>grid.evaluate(node=>[node.scrollLeft,node.scrollTop])).toEqual([100,220])
+})
+
+test('示例保留金额样式，自定义 SQL 与 JSON 导出的数值一致且不沿用旧表结构',async ({page}) => {
+  await open(page)
+  const structure=page.getByRole('button',{name:'表结构'})
+  await expect(page.locator('.db-money')).toHaveCount(25)
+  await expect(structure).toHaveAttribute('title','orders')
+  expect(await page.locator('.db-split').evaluate(node=>node.scrollHeight<=node.clientHeight+1)).toBeTruthy()
+  await page.locator('.cm-content').fill('SELECT 1.234567 AS amount FROM customers LIMIT 1')
+  await page.locator('.db-go').click()
+  const rows=page.locator('.db-grid tbody tr')
+  await expect(rows).toHaveCount(1)
+  await expect(rows.first().locator('td').nth(1)).toHaveText('1.234567')
+  await expect(structure).toHaveCount(0)
+  const [file]=await Promise.all([
+    page.waitForEvent('download'),page.getByRole('button',{name:'导出 JSON'}).click()
+  ])
+  expect(JSON.parse(await readFile(await file.path(),'utf8')).rows).toEqual([[1.234567]])
+  await page.locator('.db-table-row').getByText('customers',{exact:true}).click()
+  await expect(structure).toHaveAttribute('title','customers')
+})

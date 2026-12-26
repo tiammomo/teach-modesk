@@ -1,0 +1,39 @@
+{
+  "name": "teach-datadesk",
+  "version": "0.3.0",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "scripts": {
+    "start": "node server/index.mjs",
+    "build": "vite build",
+    "dev": "npm run build && npm start",
+    "test": "node --test test/*.test.mjs",
+    "review": "npm run build && npm test && npm run test:ui",
+    "test:ui": "playwright test"
+  },
+  "dependencies": {
+    "@codemirror/lang-sql": "^6.8.0",
+    "@codemirror/language": "^6.10.8",
+    "@codemirror/state": "^6.5.0",
+    "@codemirror/view": "^6.36.0",
+    "@fontsource-variable/inter": "^5.2.8",
+    "@fontsource-variable/jetbrains-mono": "^5.2.0",
+    "@fontsource-variable/noto-sans-sc": "^5.2.0",
+    "@lezer/highlight": "^1.2.1",
+    "@lucide/vue": "^1.96.0",
+    "codemirror": "^6.0.1",
+    "mysql2": "^3.12.0",
+    "pg": "^8.13.0",
+    "sql-formatter": "^15.4.0",
+    "vue": "^3.5.13"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.56.1",
+    "@vitejs/plugin-vue": "^6.0.1",
+    "axe-core": "^4.11.4",
+    "vite": "^7.3.8"
+  }
+}

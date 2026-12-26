@@ -1,0 +1,22 @@
+/* Syntax and method colors use separate values for dark surfaces. */
+html[data-theme=dark] {
+  .api-method.GET, .api-verb.GET, .code-line .str { color:var(--green); }
+  .api-method.POST, .api-verb.POST, .code-line .literal { color:var(--orange); }
+  .api-method.PUT, .api-verb.PUT, .code-line .key { color:var(--blue); }
+  .api-method.PATCH, .api-verb.PATCH { color:#c8a5ff; }
+  .api-branch:before, .api-address { border-color:var(--input-border); }
+  .api-toggle .chosen { background:var(--surface); }
+  .api-badge.success { background:#14473d; color:#89edc6; }
+  .api-badge.bad { background:#512733; }
+  .api-badge.redirect { background:#483625; }
+  .pair-row:hover { background:var(--soft); }
+  .api-code { color:var(--subtle); }
+  .code-no { color:var(--faint); }
+}
+html[data-theme=light] {
+  .api-method.GET,.api-verb.GET { color:var(--green); }
+  .api-method.POST,.api-verb.POST { color:var(--orange); }
+  .api-method.PUT,.api-verb.PUT { color:var(--blue); }
+  .code-no { color:var(--faint); }
+}
+.api-code mark.current { background:var(--brand); }

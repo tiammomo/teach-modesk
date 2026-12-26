@@ -1,0 +1,150 @@
+import { test, expect } from '@playwright/test'
+
+const button = (page, name) => page.getByRole('button', {name,exact:true})
+const app = page => page.locator('.qd')
+const selected = page => app(page).getByRole('region',{name:'消息详情'})
+const row = (page,id) => app(page).locator('.message-list .row').filter({hasText:id})
+async function open(page) {
+  await page.addInitScript(()=>{
+    window.finished=[]
+    window.addEventListener('desk-complete', event => window.finished.push(event.detail))
+  })
+  await page.goto('/queue/')
+  await expect(row(page,'QD-0108')).toBeVisible()
+}
+
+test('从死信查找失败原因，恢复邮件服务、投递并确认目标通知后才完成练习', async ({page}) => {
+  await open(page)
+  await expect(selected(page)).toContainText('MO20261208108')
+  await button(page,'投递轨迹').click()
+  await expect(selected(page).locator('.history li').filter({hasText:'503'})).toHaveCount(3)
+  await button(page,'恢复服务').click()
+  await button(page,'重新入队').click()
+  await expect(selected(page)).toContainText('本轮 0 / 3 次')
+  await button(page,'模拟消费').click()
+  await expect(selected(page)).toContainText('HTTP 200')
+  expect(await page.evaluate(()=>window.finished)).toEqual([])
+  await button(page,'确认 ACK').click()
+  await expect(row(page,'QD-0108')).toContainText('已确认')
+  expect(await page.evaluate(()=>window.finished)).toEqual(['queue'])
+  await expect(app(page).getByText('已完成死信恢复练习')).toBeVisible()
+  await expect(button(page,'死信 0 条')).toBeVisible()
+  await button(page,'死信 0 条').click()
+  await expect(app(page)).toContainText('没有符合条件的消息')
+  await button(page,'清除筛选').click()
+  await expect(row(page,'QD-0108')).toBeVisible()
+})
+
+test('故障引发待重试，手动拒绝累计到第三次投递进入死信', async ({page}) => {
+  await open(page)
+  await button(page,'待消费 5 条').click()
+  await row(page,'QD-0112').click()
+  await button(page,'模拟消费').click()
+  await expect(row(page,'QD-0112')).toContainText('待重试')
+  await button(page,'恢复服务').click()
+  for (let i=2;i<=3;i++) {
+    await button(page,'重新入队').click()
+    await button(page,'模拟消费').click()
+    await button(page,'拒绝 NACK').click()
+    await expect(selected(page)).toContainText('本轮 '+i+' / 3 次')
+  }
+  await expect(row(page,'QD-0112')).toContainText('死信')
+  await button(page,'重新入队').click()
+  await button(page,'模拟消费').click()
+  await button(page,'确认 ACK').click()
+  expect(await page.evaluate(()=>window.finished)).toEqual([])
+})
+
+test('自定义发布拒绝错误 JSON，消息体按文本显示，切换队列不串联', async ({page}) => {
+  await open(page)
+  await app(page).getByRole('button',{name:/库存同步/}).click()
+  await button(page,'发布消息').click()
+  const modal=page.getByRole('dialog',{name:'发布消息'})
+  await modal.getByLabel('事件名').fill('stock.updated')
+  const body=modal.getByLabel('消息体')
+  await body.fill('bad')
+  await button(page,'格式化').click()
+  await expect(modal.getByRole('alert')).toContainText('语法')
+  await button(page,'确认发布').click()
+  await expect(modal).toBeVisible()
+  const data={product:'<img src=x onerror=alert(1)>',qty:3,id:'9007199254740993'}
+  await body.fill(JSON.stringify(data))
+  await button(page,'格式化').click()
+  await expect(body).toHaveValue(JSON.stringify(data,null,2))
+  await button(page,'确认发布').click()
+  await expect(selected(page).locator('.payload img')).toHaveCount(0)
+  await expect(selected(page).locator('.payload')).toHaveText(JSON.stringify(data,null,2))
+  await button(page,'模拟消费').click()
+  await button(page,'确认 ACK').click()
+  await app(page).getByRole('button',{name:/订单通知/}).click()
+  await expect(app(page).locator('.message-list')).not.toContainText('stock.updated')
+  await app(page).getByRole('button',{name:/库存同步/}).click()
+  await page.getByLabel('搜索消息').fill('stock.updated 9007199254740993')
+  await expect(app(page).locator('.message-list .row')).toHaveCount(1)
+  await expect(selected(page)).toContainText('已确认')
+  expect(await page.evaluate(()=>window.finished)).toEqual([])
+})
+
+test('重置需确认，关闭弹窗保护操作结果', async ({page}) => {
+  await open(page)
+  await button(page,'恢复服务').click()
+  await button(page,'重新入队').click()
+  await button(page,'重置示例').click()
+  await page.keyboard.press('Escape')
+  await expect(row(page,'QD-0108')).toContainText('待消费')
+  await button(page,'重置示例').click()
+  await button(page,'确认重置').click()
+  await expect(row(page,'QD-0108')).toContainText('死信')
+  await expect(button(page,'恢复服务')).toBeVisible()
+})
+
+test('不同宽度均可检索与操作，手机详情可返回列表并保留焦点', async ({page}) => {
+  await open(page)
+  for (const width of [1100,920,791,601,375,320]) {
+    await page.setViewportSize({width,height:730})
+    await expect.poll(()=>app(page).evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true)
+  }
+  await page.getByLabel('当前队列').selectOption('billing.events')
+  await expect(row(page,'QD-0108')).toHaveCount(0)
+  await button(page,'定位死信练习').click()
+  await expect(selected(page)).toContainText('HTTP 503')
+  await button(page,'恢复服务').click()
+  await button(page,'重新入队').click()
+  await button(page,'模拟消费').click()
+  await button(page,'确认 ACK').click()
+  await button(page,'返回消息列表').click()
+  await expect(row(page,'QD-0108')).toBeFocused()
+  await expect(row(page,'QD-0108')).toContainText('已确认')
+  expect(await page.evaluate(()=>window.finished)).toEqual(['queue'])
+})
+
+test('主题切换保留当前消息，明暗两种外观的工作台均通过自动可访问性检查',async ({page})=>{
+  const {default:axe}=await import('axe-core')
+  await page.addInitScript({content:axe.source})
+  await open(page)
+  await page.getByLabel('搜索消息').fill('tr-order-108')
+  for(const scheme of ['light','dark']){
+    if(await page.locator('html').getAttribute('data-theme')!==scheme) await button(page,'切换主题').click()
+    await expect(row(page,'QD-0108')).toBeVisible()
+    await expect(page.getByLabel('搜索消息')).toHaveValue('tr-order-108')
+    const failures=await app(page).evaluate(async root => {
+      await document.fonts.ready
+      await Promise.allSettled(document.getAnimations().filter(a=>a instanceof CSSTransition).map(a=>a.finished))
+      const result=await window.axe.run(root,{runOnly:{type:'tag',values:['wcag2a','wcag2aa','wcag21a','wcag21aa']}})
+      return result.violations.map(v=>[v.id,v.nodes[0].target,v.nodes[0].failureSummary])
+    })
+    expect(failures).toEqual([])
+  }
+})
+
+test('任务栏打开时按工具实际宽度重新布局',async ({page})=>{
+  await page.setViewportSize({width:930,height:720})
+  await page.goto('/queue/?lesson=1')
+  await expect(row(page,'QD-0108')).toBeVisible()
+  await expect.poll(()=>app(page).evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBe(true)
+  await row(page,'QD-0108').click()
+  await expect(selected(page)).toContainText('HTTP 503')
+  await expect(button(page,'返回消息列表')).toBeVisible()
+  await button(page,'返回消息列表').click()
+  await expect(row(page,'QD-0108')).toBeFocused()
+})

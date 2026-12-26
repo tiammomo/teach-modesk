@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>LanDesk · 局域网工作台</title>
+<link rel="icon" href="mark.svg">
+<link rel="stylesheet" href="style.css">
+<link rel="stylesheet" href="desk.css">
+<!-- teaching:start -->
+<meta http-equiv="Content-Security-Policy" content="connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<script defer src="demo.js"></script>
+<!-- teaching:end -->
+<script defer src="advisor.js"></script>
+<script defer src="desk.js"></script>
+<script defer src="app.js"></script>
+</head>
+<body>
+<header><div class="wrap bar">
+<div class="brand"><img width="35" height="35" src="mark.svg" alt="">LanDesk</div>
+<nav aria-label="主菜单">
+<button data-tab="devices" class="current">设备管理</button><button data-tab="topology">网络拓扑</button><button data-tab="quality">网络诊断</button><button data-tab="events">事件记录</button>
+<button data-tab="advisor">诊断助手</button>
+</nav>
+<div class="right"><button id="mode" data-action="profiles"></button><button class="square" id="help" title="使用说明" aria-label="使用说明"></button><button class="square" id="exit"></button></div>
+</div></header>
+<main class="wrap">
+<div id="warning" role="status" hidden></div>
+<div class="heading"><div><h1 id="pageTitle">设备管理</h1><p id="sub">正在载入设备记录…</p></div><div class="actions" id="actions"></div></div>
+<div id="overview" class="overview">
+<section class="router">
+<svg class="routerArt" viewBox="0 0 306 192" fill="none" aria-hidden="true">
+<defs>
+<linearGradient id="edge"><stop stop-color="#89cbbf"/><stop offset=".12" stop-color="#b8e6dd"/><stop offset=".56" stop-color="#eef9f4"/><stop offset=".7" stop-color="#addbce"/><stop offset="1" stop-color="#659f99"/></linearGradient>
+<linearGradient id="top"><stop stop-color="#fcfffe"/><stop offset="1" stop-color="#b1d7cd"/></linearGradient>
+<radialGradient id="pool"><stop stop-color="#00c09a" stop-opacity=".65"/><stop offset="1" stop-color="#00c09a" stop-opacity="0"/></radialGradient>
+</defs>
+<path stroke="#48dfbd" opacity=".34" d="m22 14 74 42v28l54 31m120-111-35 22v34l-58 36M298 178l-36-18v-13l-79-41M13 177l53-30h21l52-28"/>
+<g stroke="#66eac6" opacity=".37"><ellipse cx="164" cy="128" rx="91" ry="46"/><ellipse cx="164" cy="128" rx="128" ry="65" stroke-dasharray="4 6"/><ellipse cx="164" cy="128" rx="64" ry="32"/></g>
+<ellipse cx="164" cy="128" rx="115" ry="62" fill="url(#pool)"/>
+<g fill="#6df5c4"><circle cx="96" cy="56" r="3"/><circle cx="235" cy="60" r="3"/><circle cx="66" cy="147" r="3"/><circle cx="262" cy="160" r="3"/></g>
+<path d="M123 119v11q0 7 12 10l21 6q8 2 16 0l20-6q13-3 13-10v-11Z" fill="#224e50"/>
+<path d="M121 49v74q0 7 12 10l22 7q8 2 18 0l22-7q12-3 12-10V49Z" fill="url(#edge)"/>
+<path d="M131 41l22-7q10-3 22 0l22 7q20 7 0 14l-22 7q-11 3-22 0l-22-7q-20-7 0-14Z" fill="url(#top)" stroke="#ecfff9"/>
+<path d="M137 43l19-6q7-2 16 0l19 6q16 5 0 10l-19 6q-8 2-16 0l-19-6q-16-5 0-10Z" fill="#679993"/>
+<path d="M143 43l15-4q5-2 12 0l15 4q15 5 0 10l-15 4q-6 2-12 0l-15-4q-15-5 0-10Z" stroke="#b8d7ce" stroke-width="2"/>
+<path d="M163 111v15" stroke="#33c19b" stroke-width="3" stroke-linecap="round"/><path d="M163 112v12" stroke="#74ffdb" stroke-width="1.4" stroke-linecap="round"/>
+</svg>
+<div class="routerText" id="routerText"></div>
+</section>
+<section class="speed card" id="speed"></section>
+</div>
+<div id="connectionBar" hidden></div>
+<section id="topology" hidden></section>
+<section id="advisor" hidden></section>
+<section id="devices" class="card panel">
+<div class="tools"><div class="filters" id="filters"></div><div class="controls">
+<label class="search" id="searchBox"><input id="search" type="search" placeholder="搜索名称、IP、归属人" aria-label="搜索设备"></label>
+<select id="group" aria-label="分组筛选"><option value="">全部分组</option></select>
+</div></div>
+<div id="rows"></div>
+<div class="foot"><span id="explain"></span><button class="link" id="export">导出清单</button></div>
+</section>
+<section id="quality" hidden></section>
+<section id="events" class="card panel" hidden></section>
+</main>
+<dialog id="modal" aria-labelledby="modalTitle"><div id="body"></div></dialog>
+<div id="toast" role="status" hidden></div>
+</body></html>
