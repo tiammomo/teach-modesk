@@ -1,7 +1,17 @@
+import gpu from '../teach-gpudesk/lesson.mjs'
+import vector from '../teach-vectordesk/lesson.mjs'
+import train from '../teach-traindesk/lesson.mjs'
+import llm from '../teach-llmdesk/lesson.mjs'
+import vision from '../teach-visiondesk/lesson.mjs'
+import video from '../teach-videodesk/lesson.mjs'
+import orbit from '../teach-orbitdesk/lesson.mjs'
+
 export const tracks = [
   {id:'order', name:'订单数据核对', icon:'ReceiptText', title:'从一笔订单开始', lead:'调试接口，查询数据库，再核对订单里的每一件商品。', list:['api','data','dev']},
   {id:'incident', name:'服务故障排查', icon:'Activity', title:'订单成功，通知却没到', lead:'从终端日志和容器状态中寻找线索，跟踪请求并恢复消息投递。', list:['shell','dock','log','queue']},
-  {id:'engineering', name:'工程基础练习', icon:'Blocks', title:'从一次改动到一次验证', lead:'核对提交里的代码和测试，模拟缓存过期，再整理设备记录。', list:['git','cache','lan']}
+  {id:'engineering', name:'工程基础练习', icon:'Blocks', title:'从一次改动到一次验证', lead:'核对提交里的代码和测试，模拟缓存过期，再整理设备记录。', list:['git','cache','lan']},
+  {id:'compute', name:'GPU 与机器学习', icon:'Gpu', title:'从显卡实测到模型推理', lead:'测量本机性能，在向量库找相似商品，训练图形分类器，再对比两种解码方式。', list:['gpu','vector','train','llm']},
+  {id:'visual', name:'图像与物理模拟', icon:'ScanLine', title:'从像素到星团', lead:'给商品图去底色，标出短片中的镜头切换，再用引力计算模拟星团的运动。', list:['vision','video','orbit']}
 ]
 export const courses = [
   {
@@ -80,7 +90,8 @@ export const courses = [
     goal:'恢复投递失败的订单通知',
     steps:['在通知队列中找出死信 QD-0108，核对 503 原因。','恢复模拟邮件服务，将死信重新入队。','模拟消费这条消息，确认处理成功后发送 ACK。'],
     reason:'消息重新入队后仍需消费和确认。重试前应排除依赖故障，并考虑重复投递的影响。',source:'App.vue'
-  }
+  },
+  gpu, vector, train, llm, vision, video, orbit
 ]
 export const byId=Object.fromEntries(courses.map(item=>[item.id,item]))
 export const routeFor=id=>tracks.find(t=>t.list.includes(id))

@@ -7,10 +7,13 @@
     "node": ">=22.18.0"
   },
   "scripts": {
+    "setup:compute": "node scripts/setup-compute.mjs",
+    "test:compute": "node scripts/test-compute.mjs",
+    "review:compute": "npm run build:hub && npm run test:compute && node --test test/compute.test.mjs teach-traindesk/test/*.test.mjs teach-visiondesk/test/*.test.mjs teach-videodesk/test/*.test.mjs && playwright test teach-gpudesk teach-vectordesk teach-traindesk teach-llmdesk teach-orbitdesk teach-visiondesk teach-videodesk",
     "start": "node classroom.mjs",
     "build": "node scripts/build.mjs",
     "dev": "vite --host 127.0.0.1",
-    "test": "node --test test/*.test.mjs teach-logdesk/test/*.test.mjs teach-queuedesk/test/*.test.mjs teach-cachedesk/test/*.test.mjs",
+    "test": "node --test test/*.test.mjs teach-logdesk/test/*.test.mjs teach-queuedesk/test/*.test.mjs teach-cachedesk/test/*.test.mjs teach-traindesk/test/*.test.mjs teach-visiondesk/test/*.test.mjs teach-videodesk/test/*.test.mjs",
     "test:tools": "node scripts/test-tools.mjs",
     "test:ui": "playwright test",
     "setup": "node scripts/build.mjs --setup",

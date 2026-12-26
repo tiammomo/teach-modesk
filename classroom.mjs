@@ -3,11 +3,12 @@ import { once } from 'node:events'
 import { readFile, access } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { createCompute } from './runtime/compute.mjs'
 import { startFrame } from './runtime/frame.mjs'
 import { tools, classroomTool } from './runtime/tools.mjs'
 
 const types = {js:'text/javascript',css:'text/css',svg:'image/svg+xml',woff2:'font/woff2',html:'text/html',png:'image/png',webp:'image/webp'}
-const pages = new Set(['/', '/index.html', ...[...Object.keys(tools),'log','queue','cache','lan'].flatMap(slug=>['/'+slug,'/'+slug+'/'])])
+const pages = new Set(['/', '/index.html', ...[...Object.keys(tools),'log','queue','cache','lan','gpu','vector','train','llm','vision','video','orbit'].flatMap(slug=>['/'+slug,'/'+slug+'/'])])
 const classroom = new URL('./dist/',import.meta.url)
 const frameDir = id => new URL('./teach-'+id+'desk/dist/',import.meta.url)
 const lan = new URL('./teach-landesk/web/',import.meta.url)
@@ -20,10 +21,12 @@ export async function startClassroom(port=4310) {
     catch { throw new Error('找不到课堂页面。源码版请先按 README 安装并构建，学员包请完整解压。') }
   }
   const server=createServer({requestTimeout:10000})
+  const compute=createCompute()
   const frames={}
   let ready=false
   async function close() {
     ready=false
+    compute.close()
     server.close()
     server.closeAllConnections()
     await Promise.all(Object.values(frames).map(f=>f.close()))
@@ -33,6 +36,7 @@ export async function startClassroom(port=4310) {
     const fail=status=>{res.writeHead(status);res.end()}
     if (!ready) return fail(503)
     if (req.headers.host!==host || (req.headers.origin && req.headers.origin!==origin)) return fail(403)
+    if (req.url.startsWith('/accelerator/')) return compute.handle(req,res,origin)
     if (!['GET','HEAD'].includes(req.method)) return fail(405)
     if (!/^\/(?!\/)/.test(req.url)||req.url.includes('\\')) return fail(400)
     const path=new URL(req.url,origin).pathname

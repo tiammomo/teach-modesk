@@ -128,7 +128,7 @@ onUnmounted(()=>{
       </button>
       <span class="spacer"/>
       <span v-if="complete" class="finished"><CheckCircle2 :size="15"/> 已完成</span>
-      <span class="local" v-else>课堂示例</span>
+      <span class="local" v-else>{{['compute','visual'].includes(track.id)?'本机实验':'课堂示例'}}</span>
       <button v-if="id!=='lan'" aria-label="切换主题" title="切换主题" class="theme" @click="$emit('toggle')"><component :is="theme==='dark'? Sun:Moon" :size="17"/></button>
       <button ref="taskButton" class="taskbutton" :aria-expanded="showGuide" aria-controls="study-task" @click="showGuide=!showGuide"><BookOpen :size="16"/>{{showGuide?'收起任务':'练习任务'}}</button>
       <nav v-if="showSwitch" ref="switchMenu" @click.stop aria-label="选择工作台">

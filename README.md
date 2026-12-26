@@ -33,6 +33,15 @@
 
 [查看接口任务](docs/api.png) · [日志追踪](docs/logging.png) · [缓存实验](docs/cache.png) · [消息队列](docs/queue.png)
 
+## 两条进阶路线
+
+本源码版的实训室共 17 个工作台。新增七个进阶工作台的启动、设备需求、可选本机模型和课堂验收见[GPU 与机器学习实训指南](docs/compute.md)。上方 v1.0.1 下载链接对应十个基础工具。进阶实验请使用本源码或含计算模块的预览包。
+
+- **GPU 与机器学习**　[GPUDesk](teach-gpudesk/) → [VectorDesk](teach-vectordesk/) → [TrainDesk](teach-traindesk/) → [LLMDesk](teach-llmdesk/)
+- **图像与物理模拟**　[VisionDesk](teach-visiondesk/) → [VideoDesk](teach-videodesk/) → [OrbitDesk](teach-orbitdesk/)
+
+图像、视频基础实验可直接在浏览器运行。其余五个工作台首次使用时请在项目根目录执行 `npm run setup:compute`，再运行 `npm start`。无独立显卡的学员可切换到 CPU。可以把 TrainDesk 导出的分类模型拿到 VisionDesk 实测。
+
 ## 记录与故障处理
 
 - 进度、最近使用、收藏和界面选择保存在当前浏览器。导出的学习记录只含完成项和收藏。切换浏览器、地址或端口前先导出。若保存失败，可在页面底部直接下载进度。
@@ -56,4 +65,4 @@ npm start
 - 首次运行浏览器测试先执行 `npx playwright install chromium`，也可设置 `CHROMIUM_EXECUTABLE_PATH`。`npm run test:ui` 启动独立的本机课堂进行测试。`npm run review` 依次重建并运行以上检查。
 - 发布前检查待提交文件，完成构建后在干净的 Git 工作区运行 `npm run packaging`。打包使用 Python 3，输出在 `releases/`。分发 ZIP 和同名 SHA-256 文件，保留包中的依赖声明。
 
-[sources.json](sources.json) 记录独立仓库的源版本，课堂目录是可直接阅读的源码快照，包含课堂模式适配。DevDesk 沿用早期 DdevDesk 的源码并统一名称。LanDesk 只包含离线教学界面和练习。统一入口、三个新工作台与打包脚本在本仓库维护。
+[sources.json](sources.json) 记录独立仓库的源版本，课堂目录是可直接阅读的源码快照，包含课堂模式适配。DevDesk 沿用早期 DdevDesk 的源码并统一名称。LanDesk 只包含离线教学界面和练习。统一入口、内嵌工作台与打包脚本在本仓库维护。

@@ -1,7 +1,7 @@
 <script setup>
-import { Database, SquareTerminal, GitBranch, Check, CodeXml, Bell, Network, Send, Layers } from '@lucide/vue'
+import { Database, SquareTerminal, GitBranch, Check, CodeXml, Bell, Network, Send, Layers, Gpu, Brain, ScanSearch, Orbit, Film, ScanLine } from '@lucide/vue'
 defineProps({track:String})
-const symbols={order:[Database,Check,CodeXml],incident:[Bell,Send,SquareTerminal],engineering:[GitBranch,Network,Layers]}
+const symbols={order:[Database,Check,CodeXml],incident:[Bell,Send,SquareTerminal],engineering:[GitBranch,Network,Layers],compute:[Gpu,Brain,ScanSearch],visual:[Orbit,Film,ScanLine]}
 </script>
 <template>
   <svg class="diagram" viewBox="0 0 518 218" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
