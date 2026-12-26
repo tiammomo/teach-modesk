@@ -1,5 +1,5 @@
 // Package git reads a trusted local worktree through a bounded Git CLI.
-// Updating the index is a separate opt-in, two-step, single-file operation.
+// Local changes are opt-in and require a single-use preview ticket.
 package git
 
 import (
@@ -42,7 +42,7 @@ func (s *Service) Close() {
 
 func (s *Service) Handle(ctx context.Context, path, session string, body json.RawMessage) (any, int, error) {
 	switch path {
-	case "/api/git/overview", "/api/git/files", "/api/git/patch", "/api/git/conflict", "/api/git/prepare", "/api/git/stage", "/api/git/compare", "/api/git/file-log", "/api/git/file-revision":
+	case "/api/git/prepare-local", "/api/git/apply-local", "/api/git/overview", "/api/git/files", "/api/git/patch", "/api/git/conflict", "/api/git/prepare", "/api/git/stage", "/api/git/compare", "/api/git/file-log", "/api/git/file-revision":
 	default:
 		return nil, 0, nil
 	}
@@ -104,6 +104,11 @@ func (s *Service) dispatch(ctx context.Context, route, session string, input obj
 		return r.history(path, oid, specified)
 	case "/api/git/file-revision":
 		return r.revision(path, oid)
+	case "/api/git/prepare-local", "/api/git/apply-local":
+		if !s.allowStage || session == "" {
+			return nil, fail(405, "此服务未启用本地 Git 操作。")
+		}
+		return s.local(r, session, input, route == "/api/git/apply-local")
 	case "/api/git/prepare", "/api/git/stage":
 		if !s.allowStage || session == "" {
 			return nil, fail(405, "此服务未启用暂存。")

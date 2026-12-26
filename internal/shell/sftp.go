@@ -5,19 +5,24 @@ import (
 	"encoding/binary"
 	"errors"
 	"io"
+	"time"
 
 	"golang.org/x/crypto/ssh"
 )
 
 // SFTP v3, one outstanding request per channel. Reading a directory via a
 // whole-directory API would allocate all remote entries before our 500-item
-// cap can take effect. This subset can only open files with SSH_FXF_READ.
+// cap can take effect. Regular reads never open a writable handle. The explicit upload
+// path uses a separate exclusive-create implementation in transfer.go.
 const (
 	fxpInit     byte = 1
 	fxpVersion  byte = 2
 	fxpOpen     byte = 3
 	fxpClose    byte = 4
 	fxpRead     byte = 5
+	fxpWrite    byte = 6
+	fxpRemove   byte = 13
+	fxpExtended byte = 200
 	fxpLstat    byte = 7
 	fxpFstat    byte = 8
 	fxpOpendir  byte = 11
@@ -30,6 +35,8 @@ const (
 	fxpAttrs    byte = 105
 	packetLimit      = 256 << 10
 )
+
+const missing = fileError("文件或目录已不存在，请刷新列表。")
 
 var malformed = errors.New("无效的 SFTP 回复")
 
@@ -83,9 +90,9 @@ func (s *sftpReader) exchange(op, want byte, args any) (packet, error) {
 				return nil, errFileEOF
 			}
 		case 2:
-			return nil, fileError("文件或目录已不存在，请刷新列表。")
+			return nil, missing
 		case 3:
-			return nil, fileError("当前账号没有读取权限。")
+			return nil, fileError("当前账号没有相应访问权限。")
 		}
 		return nil, malformed
 	}
@@ -394,7 +401,7 @@ func (s *sftpReader) read(path, action string) (payload, error) {
 	})
 }
 
-func readSFTP(ctx context.Context, client *ssh.Client, req fileRequest) (payload, error) {
+func readSFTP(ctx context.Context, client *ssh.Client, req fileRequest, upload *uploadPipe, report func(payload) error) (payload, error) {
 	const noChannel = fileError("无法打开 SFTP，请检查服务器是否启用了此服务。")
 	ch, requests, err := client.OpenChannel("session", nil)
 	if err != nil {
@@ -402,11 +409,23 @@ func readSFTP(ctx context.Context, client *ssh.Client, req fileRequest) (payload
 	}
 	// The SSH transport and PTY belong to the tab. Only this channel is
 	// closed on cancellation. Cap outstanding handshakes in the dispatcher.
-	stop := context.AfterFunc(ctx, func() { ch.Close() })
-	defer func() {
-		if stop() {
-			ch.Close()
+	finished := make(chan struct{})
+	stop := context.AfterFunc(ctx, func() {
+		if upload != nil {
+			// Allow a cancelled writer to close and unlink its temporary file.
+			// A stalled remote must not monopolize the SFTP channel forever.
+			select {
+			case <-finished:
+				return
+			case <-time.After(2 * time.Second):
+			}
 		}
+		ch.Close()
+	})
+	defer func() {
+		close(finished)
+		stop()
+		ch.Close()
 	}()
 	go ssh.DiscardRequests(requests)
 	go io.Copy(io.Discard, ch.Stderr())
@@ -418,8 +437,18 @@ func readSFTP(ctx context.Context, client *ssh.Client, req fileRequest) (payload
 		return nil, noChannel
 	}
 	reader := sftpReader{channel: ch}
-	if _, err := reader.exchange(fxpInit, fxpVersion, nil); err != nil {
+	version, err := reader.exchange(fxpInit, fxpVersion, nil)
+	if err != nil {
 		return nil, noChannel
+	}
+	if upload != nil {
+		if !hasHardlink(version) {
+			return nil, fileError("此服务器未提供 OpenSSH 硬链接扩展，不能安全新增文件。")
+		}
+		return reader.upload(ctx, upload, report)
+	}
+	if req.Action == "stream" {
+		return reader.stream(req.Path, report)
 	}
 	if req.Action == "list" {
 		return reader.list(req.Path)

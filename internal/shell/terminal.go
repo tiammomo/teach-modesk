@@ -158,9 +158,14 @@ func encodeInput(data string, binary bool) []byte {
 	return result
 }
 
+type hostPrompt struct {
+	pin  string
+	jump bool
+}
+
 type terminal struct {
 	ctx           context.Context
-	verify        chan string
+	verify        chan hostPrompt
 	trusted       chan struct{}
 	ready         chan *ssh.Client
 	ended         chan string
@@ -172,7 +177,7 @@ type terminal struct {
 
 func newTerminal(ctx context.Context) *terminal {
 	return &terminal{
-		ctx: ctx, verify: make(chan string), trusted: make(chan struct{}, 1),
+		ctx: ctx, verify: make(chan hostPrompt), trusted: make(chan struct{}, 1),
 		ready: make(chan *ssh.Client), ended: make(chan string, 1),
 		output: make(chan []byte, 512), input: make(chan input, 1024),
 	}
@@ -234,40 +239,33 @@ func (t *terminal) Write(data []byte) (int, error) {
 	return 0, io.ErrShortWrite
 }
 
-func (t *terminal) connect(p profile, size dimensions) {
-	auth, err := p.authMethod()
-	if err != nil {
-		t.end("无法开始连接，请检查私钥格式及口令。")
-		return
-	}
-	addr := net.JoinHostPort(p.Host, strconv.Itoa(p.Port))
-	dialer := net.Dialer{Timeout: 12 * time.Second}
-	conn, err := dialer.DialContext(t.ctx, "tcp", addr)
-	if err != nil {
-		t.end(explain(err))
-		return
-	}
-	stop := context.AfterFunc(t.ctx, func() { conn.Close() })
-	defer stop()
-	defer conn.Close()
+func (p profile) address() string {
+	return net.JoinHostPort(p.Host, strconv.Itoa(p.Port))
+}
 
+func (t *terminal) handshake(conn net.Conn, p profile, auth ssh.AuthMethod, jump bool) *ssh.Client {
+	addr := p.address()
+	prefix := ""
+	if jump {
+		prefix = "跳板机 · "
+	}
 	// The callback runs during key exchange, before x/crypto sends any
 	// authentication request. Subsequent rekeys must match the same pin.
 	pin := p.Fingerprint.Value
 	handshake, cancel := context.WithTimeout(t.ctx, time.Minute)
 	defer cancel()
-	_ = conn.SetDeadline(time.Now().Add(time.Minute))
+
 	verify := func(_ string, _ net.Addr, key ssh.PublicKey) error {
 		actual := ssh.FingerprintSHA256(key)
 		if pin != "" {
 			if pin != actual {
-				t.end("主机密钥已更改，已拒绝认证。请联系管理员核对指纹。新指纹为 " + actual)
+				t.end(prefix + "主机密钥已更改，已拒绝认证。请联系管理员核对指纹。新指纹为 " + actual)
 				return errors.New("主机密钥已更改")
 			}
 			return nil
 		}
 		select {
-		case t.verify <- actual:
+		case t.verify <- hostPrompt{pin: actual, jump: jump}:
 		case <-handshake.Done():
 			return handshake.Err()
 		}
@@ -282,12 +280,65 @@ func (t *terminal) connect(p profile, size dimensions) {
 	cc, chans, requests, err := ssh.NewClientConn(conn, addr, &ssh.ClientConfig{
 		User: p.Username, Auth: []ssh.AuthMethod{auth}, HostKeyCallback: verify,
 	})
-	cancel()
+	if err != nil {
+		t.end(prefix + explain(err))
+		return nil
+	}
+	return ssh.NewClient(cc, chans, requests)
+}
+
+func (t *terminal) connect(p profile, size dimensions, jump *profile) {
+	auth, err := p.authMethod()
+	if err != nil {
+		t.end("无法开始连接，请检查私钥格式及口令。")
+		return
+	}
+	addr := p.address()
+	var jumpAuth ssh.AuthMethod
+	if jump != nil {
+		jumpAuth, err = jump.authMethod()
+		if err != nil {
+			t.end("跳板机 · 请检查私钥格式及口令。")
+			return
+		}
+		addr = jump.address()
+	}
+	dialer := net.Dialer{Timeout: 12 * time.Second}
+	conn, err := dialer.DialContext(t.ctx, "tcp", addr)
 	if err != nil {
 		t.end(explain(err))
 		return
 	}
-	client := ssh.NewClient(cc, chans, requests)
+	stop := context.AfterFunc(t.ctx, func() { conn.Close() })
+	defer stop()
+	defer conn.Close()
+
+	// Both SSH handshakes are independently pinned. The jump host sees
+	// only an SSH transport to the requested host, never its credentials.
+	// Bound even a stalled nested handshake via the outer TCP deadline.
+	var target net.Conn = conn
+	if jump != nil {
+		_ = conn.SetDeadline(time.Now().Add(time.Minute))
+		bridge := t.handshake(conn, *jump, jumpAuth, true)
+		if bridge == nil {
+			return
+		}
+		defer bridge.Close()
+		_ = conn.SetDeadline(time.Now().Add(12 * time.Second))
+		dial, cancel := context.WithTimeout(t.ctx, 12*time.Second)
+		target, err = bridge.DialContext(dial, "tcp", p.address())
+		cancel()
+		if err != nil {
+			t.end("跳板机未能连接目标主机，请检查目标地址及 SSH 转发权限。")
+			return
+		}
+		defer target.Close()
+	}
+	_ = conn.SetDeadline(time.Now().Add(time.Minute))
+	client := t.handshake(target, p, auth, false)
+	if client == nil {
+		return
+	}
 	defer client.Close()
 	_ = conn.SetDeadline(time.Now().Add(15 * time.Second))
 	session, err := client.NewSession()

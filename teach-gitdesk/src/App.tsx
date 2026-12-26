@@ -34,6 +34,8 @@ import HistoryFilter, { describeFilters } from './HistoryFilter'
 import { api, closeSidebar, notify } from '../../packages/shared/client'
 import './App.module-view.css'
 
+const LocalActions = React.lazy(() => import('./LocalActions'))
+
 export default deskUI.view('App', ($input, $send) => {
   const repo = deskUI.cell(''),
     panel = deskUI.cell('refs'),
@@ -378,6 +380,18 @@ export default deskUI.view('App', ($input, $send) => {
         openTabs={tabs.value}
         tools={
           <>
+            {import.meta.env.MODE !== 'classroom' && repo.value && data.value.allowLocal && (
+              <React.Suspense fallback={null}>
+                <LocalActions
+                  key={repo.value}
+                  repo={repo.value}
+                  head={data.value.tip}
+                  branch={headName.value}
+                  disabled={busy.value}
+                  refresh={refresh}
+                />
+              </React.Suspense>
+            )}
             {repo.value ? (
               <button
                 data-ui-2ffc32c5={''}
@@ -578,7 +592,7 @@ export default deskUI.view('App', ($input, $send) => {
             </div>
             <div data-ui-2ffc32c5={''} className={'side-footer'}>
               <LockKeyhole data-ui-2ffc32c5={''} size={13} />
-              {deskUI.text(data.value.allowStage ? '允许逐文件暂存' : '只读浏览')}
+              {deskUI.text(data.value.allowLocal ? '本地提交与分支' : data.value.allowStage ? '允许逐文件暂存' : '只读浏览')}
               {' · 保持当前分支'}
             </div>
           </>
@@ -591,7 +605,7 @@ export default deskUI.view('App', ($input, $send) => {
               {'·'}
             </span>
             <span data-ui-2ffc32c5={''} className={'optional'}>
-              {deskUI.text(repo.value ? (data.value.allowStage ? '允许暂存' : '本机仓库') : '本地示例')}
+              {deskUI.text(repo.value ? (data.value.allowLocal ? '允许本地写入' : data.value.allowStage ? '允许暂存' : '本机仓库') : '本地示例')}
             </span>
             {busy.value ? (
               <span data-ui-2ffc32c5={''} className={'optional'}>

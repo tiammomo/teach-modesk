@@ -1,4 +1,6 @@
 import { sendHttp } from './transport'
+import ProfilePicker from '../../packages/web/ProfilePicker'
+import { authTarget, sameTarget, authProfile } from './api-credentials.mjs'
 import * as React from 'react'
 import * as deskUI from '../../packages/web/state'
 import {
@@ -231,6 +233,7 @@ export default deskUI.view('App', ($input, $send) => {
       id: ++nextId,
       spec,
       baseline: draft ? '' : JSON.stringify(spec),
+      boundAuth: null,
       pane: '查询参数',
       response: null,
       controller: null,
@@ -256,6 +259,35 @@ export default deskUI.view('App', ($input, $send) => {
     })),
   )
   const spec = deskUI.derive(() => tab.value.spec)
+  const target = deskUI.derive(() => authTarget(spec.value, env.value))
+  const credentials = deskUI.derive(() => authProfile(spec.value, target.value))
+  function unlockCredentials(saved) {
+    const current = authTarget(spec.value, env.value)
+    if (!sameTarget(saved, current)) return false
+    const profile = authProfile(saved, current)
+    if (!profile) return false
+    const { auth, token, user, password } = profile
+    Object.assign(spec.value, { auth, token, user, password })
+    tab.value.boundAuth = current
+  }
+  function verifyTarget(t) {
+    if (t.boundAuth && !sameTarget(t.boundAuth, authTarget(t.spec, env.value))) {
+      throw new Error('请求目标或环境已改变，请重新配置认证。')
+    }
+  }
+  // Inactive tabs can contain unlocked secrets too. Invalidate them when a
+  // global environment change or a URL edit would change their destination.
+  deskUI.track(
+    () => tabs.value.filter((t) => t.boundAuth && !sameTarget(t.boundAuth, authTarget(t.spec, env.value))),
+    (changed) => {
+      for (const t of changed) {
+        t.boundAuth = null
+        Object.assign(t.spec, { token: '', user: '', password: '' })
+      }
+      if (changed.length) notify('请求目标或环境已改变，已清空回填的认证信息。', 'info')
+    },
+    { flush: 'sync' },
+  )
   const response = deskUI.derive(() => tab.value.response)
   function readComparison() {
     if (!response.value?.body || response.value.binary) throw new Error('请先发送请求并获取非空文本响应。')
@@ -592,6 +624,7 @@ export default deskUI.view('App', ($input, $send) => {
     if (t.controller) return t.controller.abort()
     const controller = new AbortController()
     try {
+      verifyTarget(t)
       const payload = compile(t.spec, env.value.variables)
       const destination = new URL(payload.url)
       const local = destination.origin === location.origin && destination.pathname.startsWith('/demo/')
@@ -660,6 +693,7 @@ export default deskUI.view('App', ($input, $send) => {
   }
   function showCurl() {
     try {
+      verifyTarget(tab.value)
       curlText.value = curl(compile(spec.value, env.value.variables))
       show('导出 cURL')
     } catch (error) {
@@ -1350,7 +1384,27 @@ export default deskUI.view('App', ($input, $send) => {
                       />
                     </React.Fragment>
                   ) : null}
-                  <span className={'api-hint'}>{'认证信息仅用于当前标签页'}</span>
+                  {import.meta.env.MODE === 'classroom' ? (
+                    <span className="api-hint">认证信息仅用于当前标签页</span>
+                  ) : (
+                    <div className="api-auth-vault">
+                      <ProfilePicker
+                        key={tab.value.id + ':' + JSON.stringify(target.value)}
+                        kind="api"
+                        value={credentials.value ?? {}}
+                        canSave={!!credentials.value}
+                        onLoad={unlockCredentials}
+                      />
+                      <div className="api-hint">
+                        {target.value ? (
+                          <>
+                            <strong>{env.value.name}</strong> · <code>{target.value.origin}</code>
+                            <span> · 仅加密保存当前认证方式的凭据，切换目标或环境会清空回填内容。</span>
+                          </>
+                        ) : '请先填写可解析的请求地址，认证配置仅能在相同目标和环境中解锁。'}
+                      </div>
+                    </div>
+                  )}
                 </div>
               ) : (
                 <div className={'api-form-row api-auth'}>

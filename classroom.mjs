@@ -1,5 +1,5 @@
 import { createFileServer } from './runtime/assets.mjs'
-import {offsets} from './runtime/ports.mjs'
+import {offsets, endpoints} from './runtime/ports.mjs'
 import {takeControl,createDeskRouter} from './runtime/modesk.mjs'
 import { createServer } from 'node:http'
 import { once } from 'node:events'
@@ -13,7 +13,7 @@ import { tools, classroomTool } from './runtime/tools.mjs'
 const types = {js:'text/javascript',css:'text/css',svg:'image/svg+xml',woff2:'font/woff2',html:'text/html',png:'image/png',webp:'image/webp'}
 const toolIds=[...Object.keys(tools),'log','queue','cache','lan','gpu','vector','train','llm','vision','video','orbit']
 const panels=new Set(toolIds.map(id=>'/panel/'+id+'/'))
-const pages = new Set(['/', '/index.html', '/courses', '/courses/', '/bench/', ...panels,
+const pages = new Set(['/', '/index.html', '/courses', '/courses/', '/bench/', '/ops/', ...panels,
   ...toolIds.flatMap(slug=>['/'+slug,'/'+slug+'/'])])
 const classroom = new URL('./dist/',import.meta.url)
 const frameDir = id => new URL('./teach-'+id+'desk/dist/',import.meta.url)
@@ -21,6 +21,7 @@ const lan = new URL('./teach-landesk/web/',import.meta.url)
 
 export async function startClassroom(port=4310, control=null) {
   const desk=createDeskRouter(control)
+  const managed=control?['api','data','shell'].flatMap(id=>offsets.map(offset=>'http://127.0.0.1:'+(endpoints[id]+offset))):[]
   const serveFile=createFileServer()
   if (!Number.isInteger(port) || port<0 || port>65535) throw new Error('端口应为 0 到 65535 的整数。')
   const ids=Object.keys(tools)
@@ -62,7 +63,7 @@ export async function startClassroom(port=4310, control=null) {
     res.setHeader('Content-Security-Policy',[
       "default-src 'self'","object-src 'none'","base-uri 'none'","form-action 'none'",
       (isLan||panels.has(path))?"frame-ancestors 'self'":"frame-ancestors 'none'",
-      "frame-src 'self' "+Object.values(origins).join(' '),
+      "frame-src 'self' "+Object.values(origins).concat(path==='/bench/'?managed:[]).join(' '),
       "style-src 'self' 'unsafe-inline'","img-src 'self' data: blob:","font-src 'self' data:","media-src 'self' blob: data:",
       isLan?"connect-src 'none'":"connect-src 'self'"
     ].join('; '))

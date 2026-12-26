@@ -82,14 +82,14 @@ export function useLocalServices() {
   return { status, refresh, failed, loading }
 }
 
-export async function operate(status: Status, id: LocalId, action: Operation) {
+export async function operate(status: Status, id: LocalId, action: Operation, signal?: AbortSignal) {
   const service = status?.services.find((s) => s.id === id)
   if (!service || !isLocal(id) || service.state === 'unavailable' || service.state === 'starting')
     throw Error('请刷新本机服务状态。')
   const response = await fetch('/api/modesk/' + action, {
     ...options,
     method: 'POST',
-    signal: AbortSignal.timeout(30000),
+    signal: signal ? AbortSignal.any([signal,AbortSignal.timeout(30000)]) : AbortSignal.timeout(30000),
     headers: { 'Content-Type': 'application/json', 'X-MoDesk-Token': status.token },
     body: JSON.stringify({ id }),
   })

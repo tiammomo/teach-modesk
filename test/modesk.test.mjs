@@ -88,3 +88,32 @@ test('本机地址按工具隔离，只接受固定备用端口',async()=>{
     assert.equal(validPort('__proto__',port),false)
   }
 })
+
+test('真实查询按会话隔离、拒绝跨来源并只记操作元数据',async t=>{
+  const calls=[]
+  const app=await startClassroom(0,async(action,kind,signal,payload)=>{
+    if(action==='status')return {services:[]}
+    calls.push({action,kind,payload})
+    return {status:200,data:{items:['temporary-only']}}
+  })
+  t.after(app.close)
+  const base=app.origin+'/api/modesk/'
+  const client=async()=>{
+    const status=await fetch(base+'status')
+    const {token}=await status.json()
+    const headers={'Content-Type':'application/json',Origin:app.origin,Cookie:status.headers.get('set-cookie').split(';')[0],'X-MoDesk-Token':token}
+    return (kind,body,extra)=>fetch(base+'query/'+kind,{method:'POST',headers:{...headers,...extra},body:JSON.stringify(body)})
+  }
+  const a=await client(),b=await client()
+  const payload={host:'private.invalid',password:'not-in-log'}
+  assert.equal((await a('cache',payload,{Origin:'https://example.invalid'})).status,403)
+  assert.equal((await a('cache',payload,{'X-MoDesk-Token':''})).status,403)
+  assert.equal((await a('other',payload)).status,404)
+  assert.equal((await a('queue',{data:'x'.repeat(32768)})).status,413)
+  assert.equal((await a('cache',payload)).status,200)
+  assert.deepEqual(calls,[{action:'query',kind:'cache',payload}])
+  const events=await (await a('events',{})).json()
+  assert.equal(events.items[0].id,'cache')
+  assert.doesNotMatch(JSON.stringify(events),/private|password|not-in-log|temporary-only/)
+  assert.deepEqual(await (await b('events',{})).json(),{items:[]})
+})

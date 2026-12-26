@@ -53,6 +53,8 @@ import { layoutForRun, newLayout } from './dbLayout'
 import { engines, orders, products, revenue, sampleSQL, tab, dirty } from './db'
 import './db.css'
 
+const ImportCSV = React.lazy(() => import('./dbImport'))
+
 export type Engine = keyof typeof engines
 export type Cell<T> = { value: T }
 type TableKey = { namespace: string; name: string }
@@ -72,7 +74,7 @@ export type Profile = {
   tls: boolean
   needsCA: boolean
 }
-type Connected = { id: string; name: string; engine: Engine; schema: SchemaTable[]; profile?: Profile }
+type Connected = { allowImport?: boolean; id: string; name: string; engine: Engine; schema: SchemaTable[]; profile?: Profile }
 type Snippet = { title: string; sql: string; time?: string }
 export type Result = {
   columns: string[]
@@ -390,7 +392,7 @@ WHERE o.order_no = 'MO20261208108';`
       releaseProfile({ id: source.id })
     }
   }
-  function connected({ id, schema, engine, name, profile = null }: Connected, previous: Connection = null) {
+  function connected({ id, schema, engine, name, profile = null, allowImport = false }: Connected, previous: Connection = null) {
     if (previous) {
       if (!connections.value.includes(previous)) return releaseProfile({ id })
       stopTasks(previous)
@@ -398,6 +400,7 @@ WHERE o.order_no = 'MO20261208108';`
       Object.assign(previous, {
         id,
         expired: false,
+        allowImport,
         profile,
       })
       updateSchema(previous, schema)
@@ -437,6 +440,7 @@ WHERE o.order_no = 'MO20261208108';`
       engine,
       schema,
       profile,
+      allowImport,
       tabs: demo ? [first, sales] : [first],
       active: first.id,
       history: [],
@@ -544,7 +548,7 @@ WHERE o.order_no = 'MO20261208108';`
       source.refresh = null
     }
   }
-  async function refresh() {
+  async function refresh(imported?: {table: string; count: number}) {
     const source = connection.value
     if (!source || source.refresh || source.closing) return
     if (source.expired) return reconnect(source)
@@ -562,11 +566,15 @@ WHERE o.order_no = 'MO20261208108';`
       )
       if (task.signal.aborted) return
       updateSchema(source, data.schema)
-      notify('已刷新 ' + source.name + ' 的结构')
+      if (imported) {
+        const table = source.schema.find(t => t.name === imported.table)
+        if (table && connection.value === source) preview(table)
+        notify('已新建 ' + imported.table + ' 并导入 ' + imported.count + ' 行')
+      } else notify('已刷新 ' + source.name + ' 的结构')
     } catch (e) {
       if (task.signal.aborted) return
       if (e.status === 410) source.expired = true
-      notify(e.message, 'error')
+      notify(imported ? '导入已成功，但未能刷新结构。请手动刷新并核对新表。' : e.message, 'error')
     } finally {
       source.refresh = null
     }
@@ -767,8 +775,19 @@ WHERE o.order_no = 'MO20261208108';`
           <>
             <span className="db-readonly optional">
               <ShieldCheck size={15} />
-              {' 只读模式'}
+              {connection.value?.allowImport ? ' SQL 只读' : ' 只读模式'}
             </span>
+            {import.meta.env.MODE !== 'classroom' && connection.value?.allowImport && (
+              <React.Suspense fallback={null}>
+                <ImportCSV
+                  key={connection.value.id}
+                  id={connection.value.id}
+                  path={connection.value.profile.path}
+                  disabled={!!connection.value.refresh || connection.value.closing || connection.value.expired}
+                  onImported={refresh}
+                />
+              </React.Suspense>
+            )}
             <button
               title="表关系图"
               aria-label="表关系图"

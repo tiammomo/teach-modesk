@@ -21,18 +21,20 @@ type control struct {
 	host     string
 	secret   string
 	services []*service
+	hubPort  int
+	queries  chan struct{}
 }
 
 func newControl(ctx context.Context, host string) *control {
 	key := make([]byte, 32)
 	rand.Read(key)
-	return &control{ctx: ctx, host: host, secret: hex.EncodeToString(key)}
+	return &control{ctx: ctx, host: host, secret: hex.EncodeToString(key), queries: make(chan struct{}, 8)}
 }
 
 // Configure before accepting requests, once Node reports its bound port.
 func (c *control) configure(root string, choices []selection) {
 	for _, choice := range choices {
-		c.services = append(c.services, &service{selection: choice, root: root})
+		c.services = append(c.services, &service{selection: choice, root: root, hubPort: c.hubPort})
 	}
 }
 
@@ -84,7 +86,7 @@ func (c *control) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		}
 		reply(w, 200, map[string][]status{"services": services})
 		return
-	case "/open", "/stop":
+	case "/open", "/stop", "/query/cache", "/query/queue", "/query/kube", "/query/loki", "/query/team":
 		if r.Method != "POST" {
 			failure(w, 405, "不支持该操作。")
 			return
@@ -96,6 +98,10 @@ func (c *control) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	kind, _, err := mime.ParseMediaType(r.Header.Get("Content-Type"))
 	if err != nil || kind != "application/json" || len(r.Header.Values("Content-Type")) != 1 {
 		failure(w, 415, "需要 JSON 请求。")
+		return
+	}
+	if r.RequestURI != "/open" && r.RequestURI != "/stop" {
+		c.query(w, r)
 		return
 	}
 	decoder := json.NewDecoder(http.MaxBytesReader(w, r.Body, 512))

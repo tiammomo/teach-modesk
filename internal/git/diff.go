@@ -116,7 +116,7 @@ func (r *repository) overview(ref string, allowStage bool) (object, error) {
 		commits = append(commits, object{"hash": fields[i], "parents": parents, "author": fields[i+2], "time": fields[i+3], "subject": fields[i+4]})
 	}
 	return object{
-		"name": filepath.Base(r.cwd), "branch": branch, "tip": tip, "refs": refs, "allowStage": allowStage,
+		"name": filepath.Base(r.cwd), "branch": branch, "tip": tip, "refs": refs, "allowStage": allowStage, "allowLocal": allowStage,
 		"commits": commits[:min(200, len(commits))], "more": len(commits) > 200,
 		"changes": changes[:min(fileLimit, len(changes))], "moreChanges": len(changes) > fileLimit,
 	}, nil

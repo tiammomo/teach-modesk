@@ -1,5 +1,7 @@
 // Protocol limits are shared by the gateway and the offline file browser.
 export const previewLimit = 64 * 1024
+export const transferLimit = 8 * 1024 * 1024
+export const transferTimeout = 120000
 export const downloadLimit = 2 * 1024 * 1024
 export const entryLimit = 500
 export const timeout = 20000

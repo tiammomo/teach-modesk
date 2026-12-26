@@ -99,6 +99,9 @@ type message struct {
 	Data   *string `json:"data"`
 	Binary bool    `json:"binary"`
 	fileRequest
+	Transfer  transferFrame `json:"transfer"`
+	Jump      *profile      `json:"jump"`
+	TrustJump bool          `json:"trustJump"`
 }
 
 // read owns all WebSocket reads, including the heartbeat pong handler. A
@@ -162,11 +165,12 @@ func run(parent context.Context, ws *websocket.Conn) {
 
 	var (
 		connecting     bool
-		challenge      string
+		challenge      hostPrompt
 		size           dimensions
 		terminalOutput <-chan []byte
 	)
 	files := newFiles(ctx)
+	defer files.stopTransfers()
 	for {
 		select {
 		case <-ctx.Done():
@@ -179,7 +183,7 @@ func run(parent context.Context, ws *websocket.Conn) {
 				return
 			}
 		case challenge = <-t.verify:
-			if send(payload{"type": "verify", "fingerprint": challenge}) != nil {
+			if send(payload{"type": "verify", "fingerprint": challenge.pin, "jump": challenge.jump}) != nil {
 				return
 			}
 		case client := <-t.ready:
@@ -222,15 +226,25 @@ func run(parent context.Context, ws *websocket.Conn) {
 				if stopReason = m.validate(m.dimensions); stopReason != "" {
 					return
 				}
+				if m.Jump != nil {
+					if stopReason = m.Jump.validate(m.dimensions); stopReason != "" {
+						stopReason = "跳板机 · " + stopReason
+						return
+					}
+					if m.Jump.Port == m.Port && m.Jump.Host == m.Host {
+						stopReason = "跳板机不能是目标主机本身。"
+						return
+					}
+				}
 				startup.Stop()
 				connecting, size = true, m.dimensions
-				go t.connect(m.profile, size)
-			case m.Type == "trust" && challenge != "":
-				if m.Fingerprint.Value != challenge {
+				go t.connect(m.profile, size, m.Jump)
+			case m.Type == "trust" && challenge.pin != "":
+				if m.Fingerprint.Value != challenge.pin || m.TrustJump != challenge.jump {
 					stopReason = "指纹核对失败。"
 					return
 				}
-				challenge = ""
+				challenge = hostPrompt{}
 				t.trusted <- struct{}{}
 			case m.Type == "resize" && connecting && m.dimensions.valid():
 				size = m.dimensions
@@ -244,7 +258,7 @@ func run(parent context.Context, ws *websocket.Conn) {
 					return
 				}
 			case m.Type == "files" && terminalOutput != nil:
-				if reply := files.request(m.fileRequest, t.pendingOutput.Load() > 1<<20); reply != nil && send(reply) != nil {
+				if reply := files.dispatch(m.fileRequest, m.Transfer, t.pendingOutput.Load() > 1<<20); reply != nil && send(reply) != nil {
 					return
 				}
 			default:

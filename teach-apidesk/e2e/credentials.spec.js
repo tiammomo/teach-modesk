@@ -1,0 +1,65 @@
+import { expect, test } from '@playwright/test'
+
+const button = (page, name) => page.getByRole('button', { name, exact: true })
+const phrase = 'sample-unlock-phrase'
+const value = 'temporary-bearer-value'
+async function unlock(page) {
+  await button(page, '连接配置').click()
+  const dialog = page.getByRole('dialog', { name: '载入连接配置' })
+  await dialog.getByLabel('解锁口令', { exact: true }).fill(phrase)
+  await button(dialog, '解锁并回填').click()
+  return dialog
+}
+
+test('认证加密保存与回填绑定请求来源和环境，解锁不发送请求', async ({ page }) => {
+  await page.goto('/')
+  await expect(page.locator('.api-response')).toContainText('200 OK')
+  const sent = []
+  await page.route('**/api/send', (r) => {
+    sent.push(r.request().url())
+    return r.abort()
+  })
+  const url = page.getByLabel('请求地址', { exact: true })
+  const token = page.getByLabel('Bearer Token', { exact: true })
+  const base = 'https://qa.example.invalid'
+  await url.fill(base + '/orders?limit=10')
+  await button(page, '认证').click()
+  await page.getByLabel('认证方式').selectOption('Bearer Token')
+  await expect(button(page, '加密保存')).toBeDisabled()
+  await token.fill(value)
+  await button(page, '加密保存').click()
+  const dialog = page.getByRole('dialog', { name: '加密保存连接' })
+  await dialog.getByLabel('项目或配置名').fill('接口联调')
+  await dialog.getByLabel('解锁口令', { exact: true }).fill(phrase)
+  await dialog.getByLabel('确认口令', { exact: true }).fill(phrase)
+  await button(dialog, '保存配置').click()
+  await expect(dialog).not.toBeVisible()
+  const store = await page.evaluate(() => JSON.stringify(localStorage))
+  for (const input of [value, phrase, base]) expect(store).not.toContain(input)
+  await token.fill('')
+  await url.fill(base + '/items')
+  await unlock(page)
+  await expect(token).toHaveValue(value)
+  await url.fill(base + '/info')
+  await expect(token).toHaveValue(value)
+  await url.fill('https://prod.example.invalid/items')
+  await expect(token).toHaveValue('')
+  const mismatch = await unlock(page)
+  await expect(mismatch.getByRole('alert')).toContainText('不匹配')
+  await button(mismatch, '取消').click()
+  await expect(token).toHaveValue('')
+  await url.fill(base + '/info')
+  await unlock(page)
+  await expect(token).toHaveValue(value)
+  await page.getByTitle('环境管理', { exact: true }).click()
+  const env = page.getByRole('dialog', { name: '环境管理' })
+  await env.getByText('新增环境').click()
+  await env.getByRole('textbox', { name: '环境名称', exact: true }).fill('另一个环境')
+  await button(env, '应用环境').click()
+  await expect(token).toHaveValue('')
+  const switched = await unlock(page)
+  await expect(switched.getByRole('alert')).toContainText('不匹配')
+  await button(switched, '取消').click()
+  await expect(token).toHaveValue('')
+  expect(sent).toHaveLength(0)
+})

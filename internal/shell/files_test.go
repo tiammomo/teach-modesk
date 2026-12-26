@@ -158,13 +158,13 @@ func TestFileChannelRetirement(t *testing.T) {
 	first := &task{"reused", lastCtx, cancel}
 	f.active = first
 	f.outstanding = 1
-	f.request(fileRequest{"reused", "cancel", ""}, true)
+	f.dispatch(fileRequest{"reused", "cancel", ""}, transferFrame{}, true)
 	if !errors.Is(lastCtx.Err(), context.Canceled) || f.active != nil {
 		t.Fatal("task not cancelled")
 	}
 	f.lastTail = time.Now()
 	for _, req := range []fileRequest{{"x", "write", "/x"}, {"x", "download", "/../x"}, {"x", "tail", "/log"}} {
-		if f.request(req, false)["error"] == nil {
+		if f.dispatch(req, transferFrame{}, false)["error"] == nil {
 			t.Fatal("unbounded operation")
 		}
 	}

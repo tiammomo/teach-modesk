@@ -86,6 +86,8 @@
 .api-form-row label { display: inline-flex; gap: 6px; align-items: center; }
 .api-form-row .input { flex: 1; }
 .api-auth { flex-wrap: wrap; padding: 4px; }
+.api-auth-vault { flex: 1 0 100%; min-width: 0; overflow-wrap: anywhere; border-top: 1px solid var(--line); padding-top: 4px; }
+.api-auth-vault code { color: var(--text); }
 .api-auth input, .api-auth select { max-width: 245px; min-width: 145px; }
 .api-auth input[type=number] { max-width: 65px; min-width: 65px; }
 .api-hint { font-size: 12px; color: var(--muted); line-height: 1.7; }

@@ -359,6 +359,7 @@ export default observer(function Suites({ progress, theme, onToggle, onNotice, o
         <aside aria-label="工具组合">
           <h2>工具组合</h2>
           <nav aria-label="内置组合">{builtins.map(navigation)}</nav>
+          {status && <a className="md-ops-entry" href="/ops/"><Blocks size={17}/>运维与协作<ChevronRight size={15}/></a>}
           <h2>我的组合</h2>
           <nav aria-label="我的组合">{mine.map(navigation)}</nav>
           <button className="md-create" onClick={() => edit({ name: '', list: [], id: '' })}>
@@ -574,7 +575,7 @@ export default observer(function Suites({ progress, theme, onToggle, onNotice, o
                               : lab
                                 ? '本机计算'
                                 : ['cache', 'queue'].includes(id)
-                                  ? '本地模拟'
+                                  ? status ? '只读连接 · 本地模拟' : '本地模拟'
                                   : '浏览器本地'}
                           </span>
                           <a href={'/' + id + '/'} className="md-open" aria-label={'打开 ' + t.name}>

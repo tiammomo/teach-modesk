@@ -223,3 +223,18 @@
 }
 
 .ssh-content:has(.sf-reading) .ssh-xterm { position:absolute; inset:0; visibility:hidden; }
+.ssh-dialog .ssh-jump { padding:14px; margin-bottom:14px; background:var(--soft); border-radius:9px; }
+.ssh-dialog .ssh-jump .ssh-auth { border:1px solid var(--line); }
+.ssh-dialog .ssh-jump small { color:var(--muted); font-size:12px; line-height:1.5; }
+.ssh-dialog .ssh-jump input[type=file] { width:100%; }
+.ssh-dialog .ssh-jump .ssh-port { flex-basis:82px; }
+.ssh-dialog form .ssh-actions {
+  position: sticky;
+  bottom: -22px;
+  z-index: 1;
+  margin-top: 12px;
+  padding-block: 12px 8px;
+  background: var(--surface);
+  border-top: 1px solid var(--line);
+}
+.ssh-dialog form input, .ssh-dialog form textarea { scroll-margin-block: 16px 80px; }

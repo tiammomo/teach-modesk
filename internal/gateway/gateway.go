@@ -145,6 +145,14 @@ func New(app App, local string, suite bool) (http.Handler, error) {
 	if !suite && os.Getenv("MODESK_MANAGED") == "1" {
 		index = strings.Replace(index, "</head>", `<meta name="desk-managed" content="on"></head>`, 1)
 	}
+	// Only an instance launched by this hub may be embedded, and only
+	// by its exact origin. Standalone, offline and unrelated tools remain isolated.
+	ancestor := "'none'"
+	if !suite && os.Getenv("MODESK_MANAGED") == "1" && (app.Name == "ApiDesk" || app.Name == "DataDesk" || app.Name == "ShellDesk") {
+		if n, err := strconv.Atoi(os.Getenv("MODESK_HUB_PORT")); err == nil && n > 0 && n <= 65535 {
+			ancestor = "http://127.0.0.1:" + strconv.Itoa(n)
+		}
+	}
 	var bodies uploads
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		head := w.Header()
@@ -152,7 +160,7 @@ func New(app App, local string, suite bool) (http.Handler, error) {
 		head.Set("X-Content-Type-Options", "nosniff")
 		head.Set("Referrer-Policy", "no-referrer")
 		head.Set("Cross-Origin-Resource-Policy", "same-origin")
-		head.Set("Content-Security-Policy", "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors 'none'; form-action 'none'; font-src 'self' data:; img-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' ws://"+local)
+		head.Set("Content-Security-Policy", "default-src 'self'; object-src 'none'; base-uri 'none'; frame-ancestors "+ancestor+"; form-action 'none'; font-src 'self' data:; img-src 'self' data:; style-src 'self' 'unsafe-inline'; connect-src 'self' ws://"+local)
 		p := r.URL.Path
 		source := r.Header.Get("Origin")
 		if r.Host != local || !strings.HasPrefix(r.RequestURI, "/") || strings.HasPrefix(p, "//") || strings.Contains(p, "\\") || len(r.Header.Values("Origin")) > 1 || (source != "" && source != origin) {

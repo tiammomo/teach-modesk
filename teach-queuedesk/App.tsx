@@ -1,3 +1,4 @@
+import BrokerDesk from '../teach-cachedesk/BrokerDesk'
 import * as React from 'react'
 import * as deskUI from '../packages/web/state'
 import {
@@ -45,7 +46,11 @@ import {
 } from './model.mjs'
 import './App.module-view.css'
 
-export default deskUI.view('App', ($input, $send) => {
+export default function App(props) {
+  return <BrokerDesk kind="queue"><Simulation {...props} /></BrokerDesk>
+}
+
+const Simulation = deskUI.view('App', ($input, $send) => {
   const queueIcons = [Bell, Box, Receipt]
   const icons = {
     ready: Inbox,

@@ -110,7 +110,7 @@ test('所有工作区移除题目和进度，模拟环境明确标注，桌面�
     await expect(header).not.toContainText(retired)
     await expect(page.locator('#study-task,.taskbutton,.finished')).toHaveCount(0)
     if (simulators.has(id)) await expect(header).toContainText('示例环境')
-    if (id === 'cache' || id === 'queue') await expect(header).toContainText('本地模拟')
+    if (id === 'cache' || id === 'queue') await expect(page.locator('body')).toContainText('本地模拟')
     await button(page, '切换工作台').click()
     await expect(header.locator('[aria-current]')).toContainText(name)
     await page.keyboard.press('Escape')

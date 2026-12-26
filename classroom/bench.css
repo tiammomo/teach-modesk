@@ -253,3 +253,13 @@
     display: none;
   }
 }
+
+.bench-pane:not([hidden]) { display:flex; flex-direction:column }
+.bench-pane iframe { flex:1; min-height:0 }
+.bench-mode { display:flex; flex:none; align-items:center; justify-content:space-between; gap:8px; padding:6px 14px; border-bottom:1px solid var(--edge); background:var(--paper); font-size:12px; color:var(--sub) }
+.bench-mode[data-live='true'] { background:var(--wash); color:var(--jade) }
+.bench-mode span { display:flex; align-items:center; gap:8px; font-weight:600 }
+.bench-mode span:before { content:''; display:block; width:7px; height:7px; background:currentColor; border-radius:50% }
+.bench-mode button { background:var(--card); color:var(--jade); border:1px solid var(--edge); padding:4px 10px; border-radius:7px; font-weight:600 }
+.bench-mode button:hover { border-color:var(--accent) }
+.bench-pane .md-confirm [role='alert'] { display:block; color:var(--red); padding:0 }

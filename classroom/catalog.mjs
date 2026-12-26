@@ -78,7 +78,7 @@ export const courses = [
     icon: 'Layers3',
     color: '#b7383c',
     tag: 'Redis',
-    summary: '在本地编辑缓存键，模拟过期并核对剩余有效期。',
+    summary: '只读查看 Redis 键和剩余有效期，或在本地模拟过期。',
   },
   {
     id: 'queue',
@@ -87,7 +87,7 @@ export const courses = [
     icon: 'Workflow',
     color: '#7845d0',
     tag: 'MQ',
-    summary: '本地模拟消息投递、消费和确认，排查重试与死信。',
+    summary: '查询消息服务的队列与主题，在本地模拟重试和死信。',
   },
   {
     id: 'gpu',

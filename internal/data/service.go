@@ -1,4 +1,4 @@
-// Package data implements DataDesk's read-only connection and query API.
+// Package data implements DataDesk's read-only query API and opt-in SQLite CSV import.
 // A handle is only a browser-scoped profile. Database resources exist for one
 // operation and are released even when the HTTP client goes away.
 package data
@@ -27,6 +27,7 @@ type profile struct {
 	pending  bool
 	seen     time.Time
 	cfg      config
+	importDB *importAccess
 	lifetime context.Context
 	cancel   context.CancelFunc
 }
@@ -79,18 +80,19 @@ func (s *Service) expire(now time.Time) {
 }
 
 type request struct {
-	ID       string `json:"id"`
-	Ticket   string `json:"ticket,omitempty"`
-	SQL      string `json:"sql"`
-	Engine   string `json:"engine"`
-	Path     string `json:"path"`
-	Host     string `json:"host"`
-	Port     int    `json:"port"`
-	User     string `json:"user"`
-	Database string `json:"database"`
-	Password string `json:"password"`
-	TLS      *bool  `json:"tls"`
-	CA       string `json:"ca"`
+	ID          string `json:"id"`
+	Ticket      string `json:"ticket,omitempty"`
+	AllowImport bool   `json:"allowImport,omitempty"`
+	SQL         string `json:"sql"`
+	Engine      string `json:"engine"`
+	Path        string `json:"path"`
+	Host        string `json:"host"`
+	Port        int    `json:"port"`
+	User        string `json:"user"`
+	Database    string `json:"database"`
+	Password    string `json:"password"`
+	TLS         *bool  `json:"tls"`
+	CA          string `json:"ca"`
 }
 
 var (
@@ -102,11 +104,19 @@ var (
 func (s *Service) Handle(ctx context.Context, path, session string, body json.RawMessage) (any, int, error) {
 	connect := path == "/api/connect"
 	plan := path == "/api/plan"
-	if !connect && !plan && path != "/api/schema" && path != "/api/query" && path != "/api/disconnect" {
+	importing := path == "/api/import/preview" || path == "/api/import/commit"
+	if !importing && !connect && !plan && path != "/api/schema" && path != "/api/query" && path != "/api/disconnect" {
 		return nil, 0, nil
 	}
 	var req request
-	if session == "" || json.Unmarshal(body, &req) != nil || string(body) == "null" {
+	var upload importRequest
+	var target *profile
+	if importing {
+		if err := decodeImport(body, &upload); err != nil || session == "" {
+			return nil, 400, errors.New("请使用完整的导入参数，CSV 最大 1 MiB。")
+		}
+		req.ID = upload.ID
+	} else if session == "" || json.Unmarshal(body, &req) != nil || string(body) == "null" {
 		return nil, 400, errors.New("无效的请求。")
 	}
 	if req.Ticket != "" && (!ticketPattern.MatchString(req.Ticket) || req.ID != "" || (!connect && path != "/api/disconnect")) {
@@ -152,6 +162,7 @@ func (s *Service) Handle(ctx context.Context, path, session string, body json.Ra
 			s.mu.Unlock()
 			return map[string]bool{"disconnected": true}, 200, nil
 		}
+		target = p
 		p.seen = now
 		cfg, lifetime = p.cfg, p.lifetime
 	}
@@ -189,10 +200,14 @@ func (s *Service) Handle(ctx context.Context, path, session string, body json.Ra
 	}
 	s.mu.Unlock()
 
+	var grant *importAccess
 	var sql string
 	var err error
 	if connect {
 		cfg, err = configFor(req)
+		if err == nil && req.AllowImport {
+			grant, err = allowNewTable(cfg)
+		}
 	} else if plan || path == "/api/query" {
 		sql, err = readStatement(req.SQL)
 		if plan && err == nil {
@@ -208,6 +223,9 @@ func (s *Service) Handle(ctx context.Context, path, session string, body json.Ra
 	defer stop()
 	if lifetime.Err() != nil || job.Err() != nil {
 		return nil, 499, canceled
+	}
+	if importing {
+		return s.importCSV(job, target, &upload, path == "/api/import/commit")
 	}
 	start := time.Now()
 	result, schema, err := execute(job, cfg, sql)
@@ -235,6 +253,10 @@ func (s *Service) Handle(ctx context.Context, path, session string, body json.Ra
 			return nil, 499, canceled
 		}
 		opening.seen, opening.cfg, opening.pending = time.Now(), cfg, false
+		if grant != nil {
+			opening.importDB = grant
+			response["allowImport"] = true
+		}
 		response["id"] = req.ID
 	}
 	return response, 200, nil

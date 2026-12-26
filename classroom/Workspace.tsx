@@ -256,7 +256,7 @@ export default function Workspace({ tool, panel, theme, progress, onToggle, onUp
   const { id, name } = tool
   const Component = inline['../teach-' + id + 'desk/App.tsx']
   const starred = progress.stars.includes(id)
-  const environment = simulators.has(id) ? '示例环境' : ['queue', 'cache'].includes(id) ? '本地模拟' : ''
+  const environment = simulators.has(id) ? '示例环境' : ''
   const starLabel = (starred ? '取消收藏 ' : '收藏 ') + name
   function toggleStar() {
     const stars = starred ? progress.stars.filter((item) => item !== id) : [id, ...progress.stars]

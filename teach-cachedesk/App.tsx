@@ -1,3 +1,4 @@
+import BrokerDesk from '../teach-cachedesk/BrokerDesk'
 import * as React from 'react'
 import * as deskUI from '../packages/web/state'
 import {
@@ -35,7 +36,11 @@ import {
 } from './model.mjs'
 import './App.module-view.css'
 
-export default deskUI.view('App', ($input, $send) => {
+export default function App(props) {
+  return <BrokerDesk kind="cache"><Simulation {...props} /></BrokerDesk>
+}
+
+const Simulation = deskUI.view('App', ($input, $send) => {
   const host = deskUI.cell()
   const mobile = deskUI.cell(false)
   const observer = new ResizeObserver(([{ contentRect }]) => {
@@ -168,7 +173,7 @@ export default deskUI.view('App', ($input, $send) => {
       select(key, key !== selected.value)
   }
   function keys(e) {
-    if (e.isComposing || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.key !== '/') return
+    if (!host.value?.getClientRects().length || e.isComposing || e.defaultPrevented || e.ctrlKey || e.metaKey || e.altKey || e.key !== '/') return
     if (document.querySelector('dialog[open]') || e.target.closest('input,textarea,select,[contenteditable]'))
       return
     e.preventDefault()

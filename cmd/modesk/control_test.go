@@ -85,6 +85,8 @@ func TestOnlyTheLocalHubCanManageTools(t *testing.T) {
 }
 
 func TestToolPolicy(t *testing.T) {
+	t.Setenv("MODESK_GIT_STAGE", "")
+	t.Setenv("MODESK_DOCKER_CONTROL", "")
 	t.Setenv("GITDESK_ALLOW_STAGE", "1")
 	t.Setenv("DOCKDESK_ALLOW_CONTROL", "1")
 	t.Setenv("NODE_OPTIONS", "--debug")

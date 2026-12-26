@@ -1,5 +1,7 @@
 import * as React from 'react'
 import * as deskUI from '../../packages/web/state'
+import { routeFields, validRoute } from './ssh-route'
+import ProfilePicker from '../../packages/web/ProfilePicker'
 import { Eye, EyeOff, KeyRound, LockKeyhole, Save, Trash2, X } from 'lucide-react'
 
 export default deskUI.view('ssh-profile', ($input, $send) => {
@@ -20,6 +22,38 @@ export default deskUI.view('ssh-profile', ($input, $send) => {
   const canRemove = deskUI.cell(false)
   const error = deskUI.cell('')
   let keyRequest = 0
+  const jumpSecret = deskUI.cell('')
+  const jumpFile = deskUI.cell('')
+  const jumpBusy = deskUI.cell(false)
+  let jumpContents = ''
+  let jumpRequest = 0
+  function clearJump() {
+    jumpRequest++
+    jumpBusy.value = false
+    jumpContents = ''
+    jumpFile.value = ''
+    jumpSecret.value = ''
+  }
+  async function loadJumpKey(event) {
+    const selected = event.target.files?.[0]
+    if (!selected) return
+    event.target.value = ''
+    clearJump()
+    if (selected.size > 65535) return report('跳板机私钥文件过大。')
+    const request = jumpRequest
+    jumpBusy.value = true
+    try {
+      const data = await selected.text()
+      if (request !== jumpRequest || !modal.value.open) return
+      if (!data.trim()) return report('跳板机私钥文件为空。')
+      jumpContents = data.trim() + '\n'
+      jumpFile.value = selected.name
+    } catch {
+      if (request === jumpRequest) report('跳板机私钥读取失败。')
+    } finally {
+      if (request === jumpRequest) jumpBusy.value = false
+    }
+  }
   function report(message) {
     error.value = message
   }
@@ -38,12 +72,14 @@ export default deskUI.view('ssh-profile', ($input, $send) => {
     showPassword.value = false
   }
   function open(profile, saved = true) {
+    clearJump()
     original.value = profile
     canRemove.value = !!profile && saved
     resetSecrets()
     draft.value = profile
       ? {
           ...profile,
+          jump: profile.jump ? routeFields(profile.jump) : undefined,
         }
       : {
           name: '',
@@ -66,8 +102,17 @@ export default deskUI.view('ssh-profile', ($input, $send) => {
     if (connect && !(auth === 'password' ? password.value : privateKey)) {
       return report(auth === 'password' ? '请输入密码。' : '请提供私钥。')
     }
+    const jump = draft.value.jump
+    if (jump) {
+      if (!validRoute(jump)) return report('请检查跳板机信息。')
+      if (host.toLowerCase() === jump.host.toLowerCase() && port === jump.port)
+        return report('跳板机不能是目标主机本身。')
+      if (connect && (jump.auth === 'key' ? !jumpContents : !jumpSecret.value))
+        return report('请提供跳板机凭据。')
+    }
     // Persist only these explicitly selected public fields.
     const profile = {
+      ...(jump ? { jump: routeFields(jump) } : {}),
       id: original.value?.id || crypto.randomUUID(),
       name: name || host,
       group: group || '我的主机',
@@ -87,9 +132,16 @@ export default deskUI.view('ssh-profile', ($input, $send) => {
               privateKey: privateKey + '\n',
               passphrase: passphrase.value,
             }
-      emit('connect', profile, credentials)
+      const authForJump = !jump ? {} : {
+        jump: {
+          ...profile.jump,
+          ...(jump.auth === 'key' ? { privateKey: jumpContents, passphrase: jumpSecret.value } : { password: jumpSecret.value }),
+        },
+      }
+      emit('connect', profile, { ...credentials, ...authForJump })
     }
     resetSecrets()
+    clearJump()
     modal.value.close()
   }
   async function loadKey(event) {
@@ -128,7 +180,7 @@ export default deskUI.view('ssh-profile', ($input, $send) => {
         {...deskUI.attributeProps($input)}
         ref={deskUI.attach(modal)}
         aria-label={'SSH 连接信息'}
-        onClose={resetSecrets}
+        onClose={() => { resetSecrets(); clearJump() }}
         className={'modal ssh-dialog'}
       >
         <form
@@ -198,6 +250,7 @@ export default deskUI.view('ssh-profile', ($input, $send) => {
                 maxLength={253}
                 className={'input'}
                 onChange={($event: any) => {
+                  resetSecrets()
                   draft.value.host = $event.target.value.trim()
                 }}
               />
@@ -212,6 +265,7 @@ export default deskUI.view('ssh-profile', ($input, $send) => {
                 required={true}
                 className={'input mono'}
                 onChange={($event: any) => {
+                  resetSecrets()
                   draft.value.port = deskUI.numberInput($event.target.value)
                 }}
               />
@@ -226,6 +280,7 @@ export default deskUI.view('ssh-profile', ($input, $send) => {
               placeholder={'SSH 用户名'}
               className={'input'}
               onChange={($event: any) => {
+                resetSecrets()
                 draft.value.username = $event.target.value.trim()
               }}
             />
@@ -331,6 +386,85 @@ export default deskUI.view('ssh-profile', ($input, $send) => {
               </label>
             </React.Fragment>
           )}
+          <label className="ssh-save">
+            <input type="checkbox" checked={!!draft.value.jump} onChange={event => {
+              clearJump()
+              draft.value.jump = event.target.checked ? { host: '', port: 22, username: '', auth: 'password' } : undefined
+            }} />
+            通过 SSH 跳板机连接
+          </label>
+          {draft.value.jump && <div className="ssh-jump">
+            <div className="ssh-form-row">
+              <label>跳板机地址
+                <input className="input" required maxLength={253} placeholder="域名或 IP"
+                  value={draft.value.jump.host} onChange={e => { clearJump(); draft.value.jump.host = e.target.value.trim() }} />
+              </label>
+              <label className="ssh-port">跳板机端口
+                <input className="input mono" required type="number" min={1} max={65535}
+                  value={draft.value.jump.port} onChange={e => { clearJump(); draft.value.jump.port = deskUI.numberInput(e.target.value) }} />
+              </label>
+            </div>
+            <label>跳板机用户名
+              <input className="input" required maxLength={128} value={draft.value.jump.username}
+                onChange={e => { clearJump(); draft.value.jump.username = e.target.value.trim() }} />
+            </label>
+            <div className="ssh-auth">
+              {['password','key'].map(mode => (
+                <button key={mode} type="button" aria-pressed={draft.value.jump.auth === mode}
+                  onClick={() => { clearJump(); draft.value.jump.auth = mode }}>
+                  {mode === 'password' ? '跳板机密码' : '跳板机私钥'}
+                </button>
+              ))}
+            </div>
+            {draft.value.jump.auth === 'key' && (
+              jumpFile.value ? <div className="ssh-key-file">
+                <KeyRound size={15} />
+                <span className="truncate">{jumpFile.value}</span>
+                <span className="spacer" />
+                <button type="button" title="移除跳板机私钥" onClick={clearJump} className="icon-btn"><X size={15} /></button>
+              </div> : <label>跳板机私钥文件<input type="file" onChange={loadJumpKey} /></label>
+            )}
+            <label>{draft.value.jump.auth === 'key' ? '跳板机私钥口令' : '跳板机密码'}
+              <input type="password" className="input" autoComplete="new-password" maxLength={4096}
+                placeholder="仅本次使用" value={jumpSecret.value} onChange={e => { jumpSecret.value = e.target.value }} />
+            </label>
+            <small>逐跳核对指纹。跳板机凭据仅用于本次连接。</small>
+          </div>}
+          {draft.value.auth === 'password' && (
+            <ProfilePicker
+              kind="shell"
+              value={{
+                host: draft.value.host,
+                port: draft.value.port,
+                username: draft.value.username,
+                password: password.value,
+                name: draft.value.name,
+                group: draft.value.group,
+                jump: draft.value.jump && routeFields(draft.value.jump),
+              }}
+              onLoad={(saved) => {
+                if (typeof saved.host !== 'string' || !Number.isInteger(saved.port) ||
+                    typeof saved.username !== 'string' || typeof saved.password !== 'string' ||
+                    typeof saved.name !== 'string' || typeof saved.group !== 'string') throw new Error()
+                if (saved.jump != null && !validRoute(saved.jump)) throw new Error()
+                clearJump()
+                resetSecrets()
+                original.value = null
+                canRemove.value = false
+                saveHost.value = false
+                draft.value = {
+                  jump: saved.jump && routeFields(saved.jump),
+                  name: saved.name,
+                  group: saved.group,
+                  host: saved.host,
+                  port: saved.port,
+                  username: saved.username,
+                  auth: 'password',
+                }
+                password.value = saved.password
+              }}
+            />
+          )}
           <label className={'ssh-save'}>
             <input
               type={'checkbox'}
@@ -339,7 +473,7 @@ export default deskUI.view('ssh-profile', ($input, $send) => {
                 saveHost.value = $event.target.checked
               }}
             />
-            {' 仅在本机保存连接信息，不保存登录凭据'}
+            {' 将主机信息加入本地列表（不含登录凭据）'}
           </label>
           {error.value ? (
             <p role={'alert'} className={'ssh-danger'}>
@@ -372,7 +506,7 @@ export default deskUI.view('ssh-profile', ($input, $send) => {
               <Save size={14} />
               {'仅保存'}
             </button>
-            <button type={'submit'} disabled={readingKey.value} className={'btn primary'}>
+            <button type={'submit'} disabled={readingKey.value || jumpBusy.value} className={'btn primary'}>
               {'连接'}
             </button>
           </div>

@@ -36,6 +36,8 @@ export default deskUI.view(
     const area = deskUI.cell(null)
     const challenge = deskUI.cell(null)
     const fingerprint = deskUI.cell('')
+    const trustJump = deskUI.cell(false)
+    const verifying = deskUI.derive(() => trustJump.value ? props.profile.jump : props.profile)
     const state = deskUI.cell('connecting')
     const fullscreen = deskUI.cell(false)
     const filePanel = deskUI.handle(null)
@@ -131,15 +133,17 @@ export default deskUI.view(
       reason.value = message || '会话已结束'
     }
     function trust() {
-      if (props.pin && props.pin !== fingerprint.value) return disconnect('主机密钥冲突，已取消连接。')
+      const pin = trustJump.value ? props.jumpPin : props.pin
+      if (pin && pin !== fingerprint.value) return disconnect('主机密钥冲突，已取消连接。')
       if (
         !send({
           type: 'trust',
+          trustJump: trustJump.value,
           fingerprint: fingerprint.value,
         })
       )
         return disconnect('本机服务连接中断。')
-      emit('pin', fingerprint.value)
+      emit(trustJump.value ? 'jumpPin' : 'pin', fingerprint.value)
       challenge.value.close()
       setState('connecting')
     }
@@ -155,6 +159,8 @@ export default deskUI.view(
       const msg = JSON.parse(data)
       if (msg.type === 'files') return files.value?.receive(msg)
       if (msg.type === 'verify') {
+        if (msg.jump && !props.profile.jump) return disconnect('未请求跳板机，已取消连接。')
+        trustJump.value = !!msg.jump
         setState('verify')
         fingerprint.value = msg.fingerprint
         challenge.value.showModal()
@@ -199,9 +205,9 @@ export default deskUI.view(
       socketClient = ws
       ws.onopen = () => {
         if (socketClient !== ws) return
-        waitFor(80_000, '等待 SSH 服务响应超时，请检查远端状态后重连。')
+        waitFor(props.profile.jump ? 160_000 : 80_000, '等待 SSH 服务响应超时，请检查远端状态后重连。')
         const { username, host, port, auth } = props.profile
-        send({
+        const message = {
           type: 'connect',
           username,
           host,
@@ -211,7 +217,11 @@ export default deskUI.view(
           ...credentials,
           rows: term.rows,
           cols: term.cols,
-        })
+        }
+        if (message.jump) message.jump.fingerprint = props.jumpPin
+        if (new TextEncoder().encode(JSON.stringify(message)).length > 128 * 1024)
+          return disconnect('连接参数超过 128 KiB，请检查私钥文件大小。')
+        send(message)
         credentials = null
         ws.onopen = null
       }
@@ -722,6 +732,8 @@ export default deskUI.view(
                 as={filePanel.value}
                 ref={deskUI.attach(files)}
                 send={send}
+                address={address.value + ' · ' + $input.profile.port +
+                  ($input.profile.jump ? '（经 ' + $input.profile.jump.host + ':' + $input.profile.jump.port + '）' : '')}
                 demo={$input.profile.demo}
                 active={$input.active}
                 reserveTail={reserveTail}
@@ -796,13 +808,13 @@ export default deskUI.view(
           >
             <h2>
               <ShieldCheck size={20} />
-              {'核对主机指纹'}
+              {trustJump.value ? '核对跳板机指纹' : '核对主机指纹'}
             </h2>
             <p>
-              {'首次连接 '}
-              {deskUI.text($input.profile.host)}
+              {trustJump.value ? '跳板机 ' : $input.profile.jump ? '经跳板机连接目标主机 ' : '首次连接 '}
+              {deskUI.text(verifying.value.host)}
               {':'}
-              {deskUI.text($input.profile.port)}
+              {deskUI.text(verifying.value.port)}
               {'。请通过可信渠道向管理员核对 SHA256 指纹，确认一致后再继续认证。'}
             </p>
             <code>{deskUI.text(fingerprint.value)}</code>

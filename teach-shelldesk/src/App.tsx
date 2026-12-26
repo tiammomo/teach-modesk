@@ -1,3 +1,4 @@
+import { endpoint, routeFields, validRoute } from './ssh-route'
 import * as React from 'react'
 import * as deskUI from '../../packages/web/state'
 import {
@@ -158,9 +159,11 @@ export default deskUI.view('App', ($input, $send) => {
           typeof host.id === 'string' &&
           ['name', 'group', 'host', 'username'].every((key) => typeof host[key] === 'string') &&
           ['password', 'key'].includes(host.auth) &&
-          Number.isInteger(host.port),
+          Number.isInteger(host.port) &&
+          (host.jump == null || validRoute(host.jump)),
       )
-      .map(({ id, name, group, host, username, auth, port }) => ({
+      .map(({ id, name, group, host, username, auth, port, jump }) => ({
+        ...(jump ? { jump: routeFields(jump) } : {}),
         id,
         name,
         group,
@@ -218,8 +221,7 @@ export default deskUI.view('App', ($input, $send) => {
   )
   const matches = (words) =>
     words.some((word) => word.toLowerCase().includes(filter.value.trim().toLowerCase()))
-  const endpoint = (profile) => '[' + profile.host + ']:' + profile.port
-  const sameHost = (a, b) => a?.id === b.id && endpoint(a) === endpoint(b) && a.username === b.username
+  const sameHost = (a, b) => a?.id === b.id && endpoint(a) === endpoint(b) && a.username === b.username && a.jump?.username === b.jump?.username
   const isLive = (tab) => tab && tab.state !== 'closed' && !tab.profile.demo
   const isSaved = (profile) => saved.value.some((item) => item.id === profile.id)
   const hidden = (id) => collapsed.value.has(id)
@@ -632,6 +634,12 @@ export default deskUI.view('App', ($input, $send) => {
                   <dd className={'mono truncate'}>{deskUI.text(current.value.profile.host)}</dd>
                   <dt>{'用户名'}</dt>
                   <dd className={'mono truncate'}>{deskUI.text(current.value.profile.username)}</dd>
+                  {current.value.profile.jump && <>
+                    <dt>跳板机</dt>
+                    <dd className="mono truncate" title={endpoint(current.value.profile.jump)}>
+                      {endpoint(current.value.profile.jump)}
+                    </dd>
+                  </>}
                   <dt>{'会话尺寸'}</dt>
                   <dd className={'mono'}>
                     {deskUI.text(current.value.size.cols)}
@@ -703,7 +711,7 @@ export default deskUI.view('App', ($input, $send) => {
             </p>
             <p>
               {
-                '点击「文件」浏览当前会话的只读目录。支持预览 UTF-8 文本前 64 KiB、下载不超过 2 MiB 的普通文件。'
+                '点击「文件」预览 UTF-8 文本前 64 KiB。真实 SFTP 会话可下载或确认上传 8 MiB 内的普通文件，上传仅支持新增。'
               }
             </p>
             <p>
@@ -712,7 +720,7 @@ export default deskUI.view('App', ($input, $send) => {
               }
             </p>
             <p>
-              {'连接真实主机时请通过可信渠道核对指纹。密码与私钥仅用于本次连接。断开连接后可重新输入凭据。'}
+              {'连接真实主机时请通过可信渠道核对指纹。密码可用独立口令加密保存在当前浏览器，私钥和私钥口令仅用于本次连接。'}
             </p>
           </>
         }
@@ -866,6 +874,7 @@ export default deskUI.view('App', ($input, $send) => {
               }}
               profile={tab.profile}
               pin={pins.value[endpoint(tab.profile)]}
+              jumpPin={tab.profile.jump ? pins.value[endpoint(tab.profile.jump)] : undefined}
               active={tab.id === selected.value}
               snippets={snippets.value}
               index={view.value.slots.indexOf(tab.id)}
@@ -878,6 +887,9 @@ export default deskUI.view('App', ($input, $send) => {
               }}
               onSize={($event: any) => {
                 tab.size = $event
+              }}
+              onJumpPin={($event: any) => {
+                if (tab.profile.jump) savePin(tab.profile.jump, $event)
               }}
               onPin={($event: any) => {
                 savePin(tab.profile, $event)

@@ -19,6 +19,7 @@ import Symbol from './Symbol'
 import BenchPicker from './BenchPicker'
 import './suites.css'
 import './bench.css'
+import { currentServices, isLocal, operate, useLocalServices, localHints } from './suite-runtime'
 
 const bounds = (width: number) => Math.max(25, Math.ceil(32000 / Math.max(820, width)))
 
@@ -26,12 +27,62 @@ const Panel = React.memo(function Panel({
   id,
   side,
   active,
+  managed,
 }: {
   id: string
   side: string
   active: boolean
+  managed: boolean
 }) {
   const [failed, setFailed] = useState(false)
+  const [target, setTarget] = useState('')
+  const [asking, setAsking] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const [problem, setProblem] = useState('')
+  const modal = useRef<HTMLDialogElement>(null)
+  const request = useRef<AbortController>(null)
+  const name = byId[id].name
+  const supported = managed && ['api', 'data', 'shell'].includes(id) && isLocal(id)
+  useEffect(() => () => request.current?.abort(), [])
+  useLayoutEffect(() => {
+    if (!asking) return
+    const el = modal.current
+    el.showModal()
+    return () => el.close()
+  }, [asking])
+  function cancel() {
+    request.current?.abort()
+    setAsking(false)
+    setBusy(false)
+    setProblem('')
+  }
+  async function change() {
+    if (target) {
+      setTarget('')
+      setFailed(false)
+      cancel()
+      return
+    }
+    if (!isLocal(id) || busy) return
+    const run = new AbortController()
+    request.current = run
+    setBusy(true)
+    setProblem('')
+    try {
+      const state = await currentServices(run.signal)
+      if (!state) throw Error('未找到完整版服务，请检查本机启动器。')
+      const url = await operate(state, id, 'open', run.signal)
+      if (!run.signal.aborted) {
+        setFailed(false)
+        setTarget(url)
+        setAsking(false)
+      }
+    } catch (e) {
+      if (!run.signal.aborted) setProblem(e.message || '未能连接到启动器，请重试。')
+    } finally {
+      if (!run.signal.aborted) setBusy(false)
+    }
+  }
   return (
     <section
       className="bench-pane"
@@ -40,6 +91,45 @@ const Panel = React.memo(function Panel({
       hidden={!side}
       aria-label={byId[id].name + ' 工作区'}
     >
+      {supported && (
+        <div className="bench-mode" data-live={!!target}>
+          <span>{target ? '本机服务 · ' + name : '示例环境'}</span>
+          <button
+            type="button"
+            onClick={() => setAsking(true)}
+            aria-label={(target ? '切回示例 ' : '切换到本机 ') + name}
+          >
+            {target ? '切回示例' : '使用本机服务'}
+          </button>
+        </div>
+      )}
+      {asking && (
+        <dialog ref={modal} className="md-confirm" aria-labelledby={'switch-' + id} onCancel={cancel}>
+          <div className="md-modal-title">
+            <h2 id={'switch-' + id}>
+              {target ? '切回示例' : '打开本机'} {name}
+            </h2>
+          </div>
+          <div className="md-confirm-body">
+            {!target && <strong>{localHints[id]}</strong>}
+            <p>
+              切换将关闭此面板当前页面，未保存的内容会丢失。
+              {target
+                ? '已打开的会话会断开，本机服务继续运行。'
+                : '工具会在当前面板打开，需手动发送请求或连接。联查链接只记录工具顺序。'}
+            </p>
+            {problem && <p role="alert">{problem}</p>}
+          </div>
+          <div className="md-dialog-actions">
+            <button className="md-light" onClick={cancel}>
+              取消
+            </button>
+            <button className="md-primary" disabled={busy} onClick={change}>
+              {busy ? '正在打开…' : target ? '确认切回' : '确认打开'}
+            </button>
+          </div>
+        </dialog>
+      )}
       {failed ? (
         <div role="alert">
           页面未能加载。
@@ -49,11 +139,12 @@ const Panel = React.memo(function Panel({
         </div>
       ) : (
         <iframe
-          src={'/panel/' + id + '/'}
+          key={target || 'sample'}
+          src={target || '/panel/' + id + '/'}
           title={byId[id].name + ' 面板'}
           allow="clipboard-read; clipboard-write"
           onLoad={(e) => {
-            if (!e.currentTarget.contentDocument?.getElementById('app')) setFailed(true)
+            if (!target && !e.currentTarget.contentDocument?.getElementById('app')) setFailed(true)
           }}
         />
       )}
@@ -112,6 +203,7 @@ export default observer(function Bench({ progress, theme, onToggle, onUpdate }: 
     const tools = readBench(location.search)
     return tools ? arrange([], tools, tools[0], tools[1], tools[0], window.innerWidth < 820) : null
   })
+  const { status } = useLocalServices()
   const [releasing, release] = useState(false)
   const [editing, edit] = useState(false)
   const [solo, setSolo] = useState(false)
@@ -185,7 +277,12 @@ export default observer(function Bench({ progress, theme, onToggle, onUpdate }: 
   return (
     <div className="md-shell bench">
       <header>
-        <a href="/" className="bench-home" aria-label="返回 MoDesk 工作台" title="返回首页，关闭本次联查">
+        <a
+          href="/"
+          className="bench-home"
+          aria-label="返回 MoDesk 工作台"
+          title="返回首页，关闭本次联查"
+        >
           <ArrowLeft size={18} />
           <span>MoDesk</span>
         </a>
@@ -262,6 +359,7 @@ export default observer(function Bench({ progress, theme, onToggle, onUpdate }: 
         {mounted.map((id) => (
           <Panel
             key={id}
+            managed={!!status}
             id={id}
             active={id === active}
             side={

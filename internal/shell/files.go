@@ -98,9 +98,11 @@ type task struct {
 }
 
 type result struct {
-	task *task
-	data payload
-	err  error
+	task     *task
+	data     payload
+	err      error
+	progress bool
+	upload   bool
 }
 
 type fileService struct {
@@ -108,9 +110,13 @@ type fileService struct {
 	client      *ssh.Client
 	active      *task
 	outstanding int
+	uploads     int
 	lastTail    time.Time
 	done        chan result
 	timeout     time.Duration
+	directory   string
+	permit      *uploadPermit
+	upload      *uploadPipe
 }
 
 func newFiles(ctx context.Context) *fileService {
@@ -123,18 +129,38 @@ func failure(id, msg string) payload {
 
 // Only the WebSocket dispatcher mutates this state. A cancelled request is
 // retired by pointer identity so a late reply cannot complete its successor.
-func (f *fileService) request(req fileRequest, congested bool) payload {
+func (f *fileService) dispatch(req fileRequest, frame transferFrame, congested bool) payload {
 	if !requestID.MatchString(req.ID) {
 		return nil
 	}
 	switch req.Action {
+	case "publish":
+		p := f.upload
+		if p != nil && p.publishing && f.active != nil && req.ID == f.active.id && frame.Ticket == p.permit.ticket {
+			p.publishing = false
+			close(p.commit)
+		}
+		return nil
+	case "chunk":
+		if f.upload == nil || f.active == nil || req.ID != f.active.id {
+			return nil
+		}
+		return f.deliver(frame)
 	case "cancel":
+		if f.permit != nil && f.permit.id == req.ID {
+			f.permit = nil
+		}
 		if f.active != nil && f.active.id == req.ID {
 			f.active.cancel()
 			f.active = nil
+			f.upload = nil
 		}
 		return nil
-	case "list", "tail", "preview", "download":
+	case "prepare", "upload":
+		if req.Path != f.directory || !validPath(req.Path) {
+			return failure(req.ID, "请先打开并确认上传目录。")
+		}
+	case "list", "tail", "preview", "download", "stream":
 		if !validPath(req.Path) && !(req.Action == "list" && req.Path == ".") {
 			return failure(req.ID, "文件请求或路径无效。")
 		}
@@ -149,20 +175,49 @@ func (f *fileService) request(req fileRequest, congested bool) payload {
 	case f.outstanding >= 2:
 		return failure(req.ID, "SFTP 未响应。请稍后重试或重新连接。")
 	}
+	if req.Action == "prepare" {
+		return f.prepare(req, frame)
+	}
+	var pipe *uploadPipe
+	permit := f.permit
+	f.permit = nil
+	if req.Action == "upload" {
+		if permit == nil || !permit.matches(req, frame) {
+			return failure(req.ID, "上传确认已失效，请重新选择文件。")
+		}
+		pipe = &uploadPipe{chunks: make(chan []byte, 1), commit: make(chan struct{}), permit: permit}
+		f.uploads++
+		f.upload = pipe
+	}
+	if req.Action == "list" {
+		f.directory = ""
+	}
 	if req.Action == "tail" {
 		if time.Since(f.lastTail) < tailInterval {
 			return failure(req.ID, "读取过于频繁，请稍后重试。")
 		}
 		f.lastTail = time.Now()
 	}
-	ctx, cancel := context.WithTimeout(f.ctx, f.timeout)
+	limit := f.timeout
+	if pipe != nil || req.Action == "stream" {
+		limit = transferTimeout
+	}
+	ctx, cancel := context.WithTimeout(f.ctx, limit)
 	current := &task{id: req.ID, ctx: ctx, cancel: cancel}
 	f.active = current
 	f.outstanding++
 	go func() {
-		data, err := readSFTP(ctx, f.client, req)
+		report := func(data payload) error {
+			select {
+			case f.done <- result{task: current, data: data, progress: true}:
+				return nil
+			case <-ctx.Done():
+				return ctx.Err()
+			}
+		}
+		data, err := readSFTP(ctx, f.client, req, pipe, report)
 		select {
-		case f.done <- result{task: current, data: data, err: err}:
+		case f.done <- result{task: current, data: data, err: err, upload: pipe != nil}:
 		case <-f.ctx.Done():
 		}
 	}()
@@ -180,26 +235,78 @@ func (f *fileService) expire() payload {
 	current := f.active
 	current.cancel()
 	f.active = nil
+	if f.upload != nil {
+		f.upload = nil
+		return failure(current.id, "上传超时，请刷新目录核对文件。")
+	}
 	return failure(current.id, "读取超时，请重试。")
 }
 
 func (f *fileService) finish(r result) payload {
-	f.outstanding--
+	if !r.progress {
+		f.outstanding--
+		if r.upload {
+			f.uploads--
+		}
+	}
 	if r.task != f.active {
 		return nil
 	}
 	if r.task.ctx.Err() != nil {
 		return f.expire()
 	}
+	if r.progress {
+		if f.upload != nil {
+			f.upload.ready = r.data["phase"] == "chunk"
+			f.upload.publishing = r.data["phase"] == "publishing"
+		}
+		r.data["type"] = "files"
+		r.data["id"] = r.task.id
+		return r.data
+	}
 	f.active.cancel()
 	f.active = nil
+	uploading := f.upload != nil
+	f.upload = nil
 	if r.err != nil {
 		if public, ok := r.err.(fileError); ok {
 			return failure(r.task.id, public.Error())
 		}
+		if uploading {
+			return failure(r.task.id, "上传中断，请刷新目录核对文件和写入权限。")
+		}
 		return failure(r.task.id, "读取失败，请检查 SFTP 服务和访问权限。")
+	}
+	if path, ok := r.data["path"].(string); ok {
+		f.directory = path
 	}
 	r.data["type"] = "files"
 	r.data["id"] = r.task.id
 	return r.data
+}
+
+// A browser disconnect must not tear down SSH before a responsive server
+// can acknowledge removal of an in-progress temporary file. Bound the wait
+// when the SSH transport itself has failed.
+func (f *fileService) stopTransfers() {
+	if f.uploads == 0 {
+		return
+	}
+	if f.active != nil {
+		f.active.cancel()
+	}
+	timer := time.NewTimer(2 * time.Second)
+	defer timer.Stop()
+	for f.uploads > 0 {
+		select {
+		case r := <-f.done:
+			if r.upload {
+				f.uploads--
+			}
+		case <-f.ctx.Done():
+			return
+		case <-timer.C:
+			return
+		}
+	}
 }

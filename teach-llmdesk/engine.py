@@ -43,7 +43,7 @@ def parse(params):
         raise ValueError(f'请输入 1 到 {limit} 个字符。')
     if type(config['cache']) is not bool:
         raise ValueError('缓存开关应为布尔值。')
-    choices = {'steps': (8, 16, 24, 32, 64), 'bits': (32, 8, 4), 'batch': (1, 2, 4, 8),
+    choices = {'steps': (8, 16, 24, 32, 64, 256) if external else (8, 16, 24, 32, 64), 'bits': (32, 8, 4), 'batch': (1, 2, 4, 8),
                'temperature': (0, 0.5, 1, 1.5)}
     for key, options in choices.items():
         if type(config[key]) not in (int, float) or config[key] not in options:

@@ -4,6 +4,7 @@ import * as deskUI from '../../packages/web/state'
 import { Database, X, ShieldCheck, Loader2 } from 'lucide-react'
 import { engines } from './db'
 import { openProfile } from './dbSession'
+import ProfilePicker from '../../packages/web/ProfilePicker'
 
 import type { Cell, Engine, Connection, Profile } from './App'
 
@@ -26,13 +27,24 @@ export default deskUI.view('dbConnect', ($input, $send) => {
   const engine: Cell<Engine> = deskUI.cell('sqlite')
   const fields: Cell<Inputs> = deskUI.cell(defaults('sqlite'))
   const busy = deskUI.cell(false)
+  const allowImport = deskUI.cell(false)
   const source: Cell<Connection> = deskUI.cell()
   const error = deskUI.cell('')
   let controller: AbortController
   function change(next: Engine) {
+    allowImport.value = false
     engine.value = next
     error.value = ''
     fields.value = defaults(next)
+  }
+  function loadProfile(saved: Inputs & {engine: Engine}) {
+    if (!['sqlite', 'postgres', 'mysql'].includes(saved.engine)) throw new Error()
+    change(saved.engine)
+    const { path, host, port, user, database, password, ca, tls } = saved
+    if (![path, host, user, database, password, ca].every(v => typeof v === 'string') ||
+        !['string', 'number'].includes(typeof port) || typeof tls !== 'boolean') throw new Error()
+    // Import consent is never saved, loaded or carried into a reconnect.
+    fields.value = {path, host, port, user, database, password, ca, tls}
   }
   function open(previous?: Connection) {
   if (import.meta.env.MODE === 'classroom') return notify('当前为内存示例库。如需连接自己的数据库，请从完整版工作台打开本机 DataDesk。', 'info')
@@ -74,6 +86,7 @@ export default deskUI.view('dbConnect', ($input, $send) => {
           ...input,
           ca: tls ? input.ca : '',
           engine: engine.value,
+          allowImport: engine.value === 'sqlite' && allowImport.value,
         },
         request.signal,
       )
@@ -134,6 +147,9 @@ export default deskUI.view('dbConnect', ($input, $send) => {
             </button>
           </div>
           <fieldset disabled={busy.value}>
+            {!source.value && import.meta.env.MODE !== 'classroom' ? (
+              <ProfilePicker kind="data" value={{ ...fields.value, engine: engine.value }} onLoad={loadProfile} />
+            ) : null}
             {!source.value ? (
               <div className="db-choice">
                 {deskUI.entries(['sqlite', 'postgres', 'mysql']).map(([id], $index0) => (
@@ -153,19 +169,33 @@ export default deskUI.view('dbConnect', ($input, $send) => {
               </div>
             ) : null}
             {engine.value === 'sqlite' ? (
-              <label>
-                {'本机数据库文件 '}
-                <input
-                  readOnly={!!source.value}
-                  required={true}
-                  value={fields.value.path ?? ''}
-                  placeholder={'请输入服务所在电脑的绝对路径，例如 /data/store.db'}
-                  className="input"
-                  onChange={($event) => {
-                    fields.value.path = $event.target.value.trim()
-                  }}
-                />
-              </label>
+              <>
+                <label>
+                  {'本机数据库文件 '}
+                  <input
+                    readOnly={!!source.value}
+                    required={true}
+                    value={fields.value.path ?? ''}
+                    placeholder={'请输入服务所在电脑的绝对路径，例如 /data/store.db'}
+                    className="input"
+                    onChange={($event) => {
+                      fields.value.path = $event.target.value.trim()
+                      allowImport.value = false
+                    }}
+                  />
+                </label>
+                {import.meta.env.MODE !== 'classroom' && (
+                  <label className="db-tls">
+                    <input
+                      type="checkbox"
+                      checked={allowImport.value}
+                      disabled={!fields.value.path}
+                      onChange={e => { allowImport.value = e.target.checked }}
+                    />
+                    允许本次连接从 CSV 新建表
+                  </label>
+                )}
+              </>
             ) : (
               <React.Fragment>
                 <div className="db-flex">
@@ -178,6 +208,7 @@ export default deskUI.view('dbConnect', ($input, $send) => {
                       placeholder="数据库地址"
                       className="input"
                       onChange={($event) => {
+                        fields.value.password = ''
                         fields.value.host = $event.target.value.trim()
                       }}
                     />
@@ -193,6 +224,7 @@ export default deskUI.view('dbConnect', ($input, $send) => {
                       value={fields.value.port ?? ''}
                       className="input"
                       onChange={($event) => {
+                        fields.value.password = ''
                         fields.value.port = deskUI.numberInput($event.target.value)
                       }}
                     />
@@ -221,6 +253,7 @@ export default deskUI.view('dbConnect', ($input, $send) => {
                       placeholder="只读账号"
                       className="input"
                       onChange={($event) => {
+                        fields.value.password = ''
                         fields.value.user = $event.target.value.trim()
                       }}
                     />
@@ -246,6 +279,7 @@ export default deskUI.view('dbConnect', ($input, $send) => {
                     disabled={!!source.value}
                     checked={!!fields.value.tls}
                     onChange={($event) => {
+                      fields.value.password = ''
                       fields.value.tls = $event.target.checked
                     }}
                   />
@@ -282,8 +316,10 @@ export default deskUI.view('dbConnect', ($input, $send) => {
             <span>
               {deskUI.text(
                 engine.value === 'sqlite'
-                  ? '以只读模式打开文件，数据库留在本机。'
-                  : '请使用仅有查询权限的账号。凭据仅留在本机服务内存，空闲 15 分钟后过期。',
+                  ? allowImport.value
+                    ? '查询编辑器保持只读。导入前需预览并确认新表名，不会覆盖已有表。'
+                    : '以只读模式打开文件，数据库留在本机。'
+                  : '请使用仅有查询权限的账号。空闲 15 分钟后连接过期。',
               )}
             </span>
           </div>

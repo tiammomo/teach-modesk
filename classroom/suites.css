@@ -1084,3 +1084,8 @@ html[data-theme='dark'] .md-icon {
   color: var(--jade);
   background: var(--wash);
 }
+
+.md-ops-entry {font-size:14px;color:var(--jade);font-weight:600;gap:9px;padding:10px 12px;border-radius:10px;margin:6px 0}
+.md-ops-entry svg:last-child{margin-left:auto}
+.md-ops-entry:hover {background:var(--wash)}
+@media(min-width:901px){.md-ops-entry{width:100%}}

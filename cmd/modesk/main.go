@@ -152,6 +152,7 @@ func run(parent context.Context, root string, home selection, open bool) error {
 			fmt.Printf("%s · %s\n", item.title, item.location())
 		}
 	}
+	c.hubPort = hub.output.port
 	c.configure(root, choices)
 	server := c.server()
 	exited := make(chan error, 1)

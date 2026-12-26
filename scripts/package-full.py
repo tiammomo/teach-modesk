@@ -100,6 +100,9 @@ def startup(target, portable):
 启动异常时运行 doctor{ext} 检查程序和端口。请勿转发到公网。
 
 开发连接按需启动本机工具。仅使用有权限的资源，退出前保存工作。
+联查页的接口、数据库和终端可逐栏切到本机服务。CacheDesk、QueueDesk 提供只读连接。
+「运维与协作」提供 Kubernetes、Loki、本机模型排障、组合共享、本地扩展与会话记录。
+请勿把配置名和共享组合名当作私密信息。解锁口令不会保存，遗失后无法找回。
 计算任务默认可选 CPU。CUDA 需要兼容显卡及驱动，外部模型和转写服务需自行配置。
 组合和偏好设置保存在当前浏览器，请定期导出。
 项目文档 https://github.com/moyuan-teach/teach-modesk

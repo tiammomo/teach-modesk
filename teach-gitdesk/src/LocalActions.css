@@ -1,0 +1,22 @@
+.git-local-open svg {color:var(--accent)}
+.git-local.modal {width:min(650px, calc(100vw - 28px));border:1px solid var(--line);color:var(--text);overflow-wrap:anywhere}
+.git-local::backdrop {background:#10182e61}
+.git-local header,.git-local footer,.git-local-choices {display:flex;align-items:center;gap:10px}
+.git-local header h2 {font-size:16px;flex:1}
+.git-local-source {display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px;background:var(--tint);color:var(--accent);padding:12px;margin:14px 0;border-radius:8px}
+.git-local-source small {width:100%;font-size:12px;color:var(--subtle)}
+.git-local-source code {font-size:12px}
+.git-local-choices {padding:4px;background:var(--soft);border-radius:9px;gap:4px;margin-bottom:16px}
+.git-local-choices button {flex:1;height:32px;color:var(--muted)}
+.git-local-choices button[aria-pressed=true] {background:var(--surface);color:var(--accent);font-weight:600;box-shadow:0 1px 3px #162e4520}
+.git-local label {display:grid;gap:6px;font-size:12px;color:var(--muted)}
+.git-local .input {font-size:13px;color:var(--text);width:100%;min-width:0}
+.git-local p {margin:10px 0;font-size:12px;color:var(--subtle)}
+.git-local p[role=alert] {color:var(--red)}
+.git-local pre {font-size:12px;white-space:pre;overflow:auto;max-height:34dvh;padding:12px;border:1px solid var(--line);border-radius:8px;background:var(--panel)}
+.git-local footer {justify-content:flex-end;margin-top:16px}
+@media(max-width:600px){
+  .git-local-open.btn {width:32px;padding-inline:0}
+  .git-local-open span {display:none}
+  .git-local.modal {padding:14px}
+}

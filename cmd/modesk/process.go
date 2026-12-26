@@ -82,7 +82,14 @@ func (s spec) command(ctx context.Context, root string) *exec.Cmd {
 	cmd.Dir = root
 	// Sibling tools may be stopped. A direct suite link could otherwise send
 	// a user to a different process occupying a sibling's well-known port.
-	cmd.Env = append(childEnv(false), "DESK_SUITE=0", "GITDESK_ALLOW_STAGE=0", "DOCKDESK_ALLOW_CONTROL=0")
+	stage, control := "0", "0"
+	if s.ID == "git" && os.Getenv("MODESK_GIT_STAGE") == "1" {
+		stage = "1"
+	}
+	if s.ID == "dock" && os.Getenv("MODESK_DOCKER_CONTROL") == "1" {
+		control = "1"
+	}
+	cmd.Env = append(childEnv(false), "DESK_SUITE=0", "GITDESK_ALLOW_STAGE="+stage, "DOCKDESK_ALLOW_CONTROL="+control)
 	return cmd
 }
 
@@ -198,6 +205,7 @@ func (p *process) stop() {
 }
 
 type service struct {
+	hubPort int
 	selection
 	root  string
 	mu    sync.Mutex
@@ -258,7 +266,13 @@ func (s *service) acquire(ctx, request context.Context) (*process, error) {
 	if !available(s.Port) {
 		return nil, fmt.Errorf("端口 %d 被占用或不可用，请关闭冲突的程序。", s.Port)
 	}
-	child, err := launch(ctx, s.spec, func(ctx context.Context) *exec.Cmd { return s.command(ctx, s.root) })
+	child, err := launch(ctx, s.spec, func(ctx context.Context) *exec.Cmd {
+		cmd := s.command(ctx, s.root)
+		if s.hubPort > 0 && (s.ID == "api" || s.ID == "data" || s.ID == "shell") {
+			cmd.Env = append(cmd.Env, "MODESK_HUB_PORT="+strconv.Itoa(s.hubPort))
+		}
+		return cmd
+	})
 	if err != nil {
 		return nil, fmt.Errorf("无法启动 %s，请检查安装目录和平台。", s.title)
 	}

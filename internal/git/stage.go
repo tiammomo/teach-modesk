@@ -71,6 +71,7 @@ type snapshot struct {
 }
 
 type ticket struct {
+	local                     *localAction
 	cwd, path, group, session string
 	state                     state
 	expires                   time.Time
@@ -242,6 +243,23 @@ func (s *Service) prepare(r *repository, path, group, session string, input obje
 		}
 	}
 
+	token, err := s.issue(r, ticket{path: path, group: group, session: session, state: snap.state})
+	if err != nil {
+		return nil, err
+	}
+
+	result := object{"token": token, "path": path, "group": group, "status": snap.xy}
+	if snap.working.info != nil {
+		result["bytes"] = len(snap.workingBytes)
+		sample := string(snap.workingBytes[:min(4096, len(snap.workingBytes))])
+		if group == "untracked" && !strings.ContainsRune(sample, 0) {
+			result["sample"] = sample
+		}
+	}
+	return result, nil
+}
+
+func (s *Service) issue(r *repository, item ticket) (string, error) {
 	var raw [24]byte
 	rand.Read(raw[:])
 	token := hex.EncodeToString(raw[:])
@@ -249,7 +267,7 @@ func (s *Service) prepare(r *repository, path, group, session string, input obje
 	s.mu.Lock()
 	if r.ctx.Err() != nil || s.lifetime.Err() != nil {
 		s.mu.Unlock()
-		return nil, stale()
+		return "", stale()
 	}
 	oldest := ""
 	for key, t := range s.tickets {
@@ -264,25 +282,17 @@ func (s *Service) prepare(r *repository, path, group, session string, input obje
 	if len(s.tickets) >= 128 {
 		delete(s.tickets, oldest)
 	}
-	s.tickets[token] = ticket{r.cwd, path, group, session, snap.state, current.Add(90 * time.Second)}
+	item.cwd, item.expires = r.cwd, current.Add(90*time.Second)
+	s.tickets[token] = item
 	s.mu.Unlock()
-
-	result := object{"token": token, "path": path, "group": group, "status": snap.xy}
-	if snap.working.info != nil {
-		result["bytes"] = len(snap.workingBytes)
-		sample := string(snap.workingBytes[:min(4096, len(snap.workingBytes))])
-		if group == "untracked" && !strings.ContainsRune(sample, 0) {
-			result["sample"] = sample
-		}
-	}
-	return result, nil
+	return token, nil
 }
 
 func (s *Service) confirm(r *repository, path, group, session string, input object) (object, error) {
 	key, _ := input["token"].(string)
 	s.mu.Lock()
 	t, ok := s.tickets[key]
-	if !ok || t.session != session || t.cwd != r.cwd || t.path != path || t.group != group || input["confirm"] != true || !t.expires.After(time.Now()) {
+	if !ok || t.local != nil || t.session != session || t.cwd != r.cwd || t.path != path || t.group != group || input["confirm"] != true || !t.expires.After(time.Now()) {
 		s.mu.Unlock()
 		return nil, fail(409, "确认已失效，请重新检查文件。")
 	}

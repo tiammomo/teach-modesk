@@ -5,6 +5,7 @@ import { byId } from './catalog.mjs'
 import { storeKey, readPreferences, rememberTools, restore } from './progress.mjs'
 import './App.module-view.css'
 
+const Ops = lazyView(() => import('./Ops.tsx'))
 const Suites = lazyView(() => import('./Suites.tsx'))
 const Workspace = lazyView(() => import('./Workspace.tsx'))
 const Bench = lazyView(() => import('./Bench.tsx'))
@@ -19,7 +20,7 @@ if (url.pathname === '/courses' || url.pathname === '/courses/' || url.searchPar
 const [, route, panelId] = url.pathname.split('/')
 const panel = route === 'panel' && window.parent !== window
 const id = route === 'panel' ? panelId : route
-const Portal = route === 'bench' ? Bench : Suites
+const Portal = route === 'bench' ? Bench : route==='ops'?Ops:Suites
 const tool = Object.hasOwn(byId, id) ? byId[id] : null
 const pref = window.matchMedia('(prefers-color-scheme: dark)')
 const load = () => readPreferences({ getItem: (key: string) => localStorage.getItem(key) })

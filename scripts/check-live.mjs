@@ -143,6 +143,41 @@ async function verifyDataRelease(browser, dir) {
   await context.close()
 }
 
+async function verifyManagedBench(browser, origin) {
+  const context = await browser.newContext({locale:'zh-CN',serviceWorkers:'block',viewport:{width:1440,height:900}})
+  const page = await context.newPage()
+  const errors = []
+  context.on('weberror',error=>errors.push(error.error().message))
+  const opened = []
+  context.on('request',req=>{
+    if(req.method()!=='POST')return
+    if(req.url()===origin+'/api/modesk/open')opened.push(req.postDataJSON().id)
+    if(Object.values(endpoints).some(port=>req.url().startsWith(url(port))) && /api\/(send|ssh|connect)$/.test(req.url())) errors.push('unexpected connection')
+  })
+  await page.goto(origin+'/bench/?tools=api,data,shell,log&live=api')
+  const frame = name=>page.frameLocator('iframe[title="'+name+'Desk 面板"]')
+  const enable = async name=>{
+    await page.getByRole('button',{name:'切换到本机 '+name+'Desk'}).click()
+    await page.getByRole('button',{name:'确认打开',exact:true}).click()
+    await expect(frame(name).locator('body')).toBeVisible()
+  }
+  await expect(frame('Api').frameLocator('iframe').locator('.api-response .api-badge').first()).toContainText('200')
+  assert.deepEqual(opened,[])
+  await enable('Api')
+  await expect(frame('Api').getByLabel('请求地址',{exact:true})).toHaveValue('')
+  await enable('Data')
+  await expect(frame('Data').getByLabel('本机数据库文件')).toBeVisible()
+  await page.getByRole('button',{name:'切换至 ShellDesk'}).click()
+  await enable('Shell')
+  await expect(frame('Shell').getByRole('dialog')).toBeVisible()
+  assert.deepEqual(opened,['api','data','shell'])
+  await page.getByRole('button',{name:'切回示例 ShellDesk'}).click()
+  await page.getByRole('button',{name:'确认切回'}).click()
+  await expect(frame('Shell').locator('.classhead')).toContainText('示例环境')
+  assert.deepEqual(errors,[])
+  await context.close()
+}
+
 async function verify(origin, dir) {
   const prefix = origin+'/api/modesk/'
   const status = await request(prefix+'status')
@@ -211,6 +246,7 @@ async function verify(origin, dir) {
     }
     assert.deepEqual(errors,[])
     await verifyDataRelease(browser, dir)
+    await verifyManagedBench(browser, origin)
   } finally {
     await browser.close()
   }
