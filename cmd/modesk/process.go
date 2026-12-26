@@ -132,6 +132,12 @@ type process struct {
 	output readiness
 	done   chan struct{}
 	err    error // available after done closes
+
+	// Protected by the owning service mutex. These belong to this specific
+	// generation, even if a new process starts before its last waiter returns.
+	readyBy time.Time
+	waiters int
+	opened  bool
 }
 
 func launch(ctx context.Context, s spec, makeCmd func(context.Context) *exec.Cmd) (*process, error) {
@@ -165,16 +171,23 @@ func launch(ctx context.Context, s spec, makeCmd func(context.Context) *exec.Cmd
 	return p, nil
 }
 
-func (p *process) waitReady(timeout time.Duration) bool {
+func (p *process) waitReady(request context.Context, timeout time.Duration) bool {
+	// Opening another tab for an existing service needs no timer.
+	select {
+	case <-p.output.ready:
+		return request.Err() == nil && p.ctx.Err() == nil
+	default:
+	}
 	timer := time.NewTimer(timeout)
 	defer timer.Stop()
 	select {
 	case <-p.output.ready:
-		return p.ctx.Err() == nil
+		return request.Err() == nil && p.ctx.Err() == nil
+	case <-request.Done():
+		return false
 	case <-p.ctx.Done():
 		return false
 	case <-timer.C:
-		p.cancel()
 		return false
 	}
 }
@@ -222,10 +235,18 @@ func (s *service) state() string {
 	return "stopped"
 }
 
-func (s *service) ensure(ctx context.Context) (*process, error) {
+// The child inherits the launcher's lifetime, never that of one browser tab.
+func (s *service) acquire(ctx, request context.Context) (*process, error) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
+	if ctx.Err() != nil || request.Err() != nil {
+		return nil, errors.New("操作已取消。")
+	}
 	if current := s.running(); current != nil {
+		if current.ctx.Err() != nil {
+			return nil, errors.New("工具正在停止，请稍后再试。")
+		}
+		current.waiters++
 		return current, nil
 	}
 	if s.blocked {
@@ -241,20 +262,50 @@ func (s *service) ensure(ctx context.Context) (*process, error) {
 	if err != nil {
 		return nil, fmt.Errorf("无法启动 %s，请检查安装目录和平台。", s.title)
 	}
+	child.readyBy = time.Now().Add(6 * time.Second)
+	child.waiters = 1
 	s.child = child
 	return child, nil
 }
 
-func (s *service) open(ctx context.Context) (string, error) {
-	child, err := s.ensure(ctx)
+func (s *service) open(ctx, request context.Context) (string, error) {
+	child, err := s.acquire(ctx, request)
 	if err != nil {
 		return "", err
 	}
-	if !child.waitReady(6 * time.Second) {
-		child.stop()
-		return "", errors.New("工具未正常启动或已停止，请检查端口后重试。")
+	return s.awaitOpen(request, child)
+}
+
+func (s *service) awaitOpen(request context.Context, child *process) (string, error) {
+	ready := child.waitReady(request, time.Until(child.readyBy))
+	s.mu.Lock()
+	child.waiters--
+	if ready && request.Err() == nil && child.ctx.Err() == nil && s.child == child {
+		child.opened = true
+		s.mu.Unlock()
+		return child.output.url, nil
 	}
-	return child.output.url, nil
+	// A closed tab cannot cancel another client's startup, or stop a service
+	// that previously returned a URL. Cancel an orphan before unlocking so a
+	// subsequent open cannot join a child that is about to be terminated.
+	if !child.opened && child.waiters == 0 {
+		child.cancel()
+	} else if !ready && time.Now().After(child.readyBy) {
+		// New waiters must not keep a hung startup alive indefinitely.
+		select {
+		case <-child.output.ready:
+		default:
+			child.cancel()
+		}
+	}
+	s.mu.Unlock()
+	if request.Err() != nil {
+		return "", errors.New("操作已取消。")
+	}
+	if child.ctx.Err() != nil {
+		<-child.done
+	}
+	return "", errors.New("工具未正常启动或已停止，请检查端口后重试。")
 }
 
 func (s *service) stop() {

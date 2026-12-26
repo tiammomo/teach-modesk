@@ -21,7 +21,7 @@ func serve(h http.Handler, r *http.Request) *httptest.ResponseRecorder {
 	return w
 }
 
-func listener(t *testing.T, handle Handle, upgrade func(http.ResponseWriter, *http.Request, string)) http.Handler {
+func listener(t testing.TB, handle Handle, upgrade func(http.ResponseWriter, *http.Request, string)) http.Handler {
 	t.Helper()
 	files := fstest.MapFS{
 		"index.html":               {Data: []byte("__SUITE__ __DESK_TOKEN__")},
@@ -42,7 +42,7 @@ type browser struct {
 	token  string
 }
 
-func login(t *testing.T, h http.Handler) browser {
+func login(t testing.TB, h http.Handler) browser {
 	t.Helper()
 	w := serve(h, httptest.NewRequest("GET", "/", nil))
 	cookies := w.Result().Cookies()

@@ -64,12 +64,14 @@ try {
   const origins = await fetch(app.origin + '/classroom.json').then((res) => res.json())
   browser = await chromium.launch({ executablePath: process.env.CHROMIUM_EXECUTABLE_PATH || undefined })
   const results = {}
+  const failures = []
   for (const route of routes) {
     const cold = [],
       warm = []
     for (let i = 0; i < samples; i++) {
       const page = await browser.newPage({ viewport: { width: route.width, height: 900 } })
       try {
+        page.on('pageerror', (error) => failures.push(route.name + ' 页面报错 ' + error.message))
         cold.push(await visit(page, route, origins))
         await page.goto('about:blank')
         warm.push(await visit(page, route, origins))
@@ -82,25 +84,27 @@ try {
       for (const key of Object.keys(report)) {
         report[key] = runs.map((r) => r[key]).sort((a, b) => a - b)[Math.floor(samples / 2)]
       }
-      results[route.name + '-' + kind] = report
+      const times = runs.map((r) => r.ms).sort((a, b) => a - b)
+      results[route.name + '-' + kind] = {
+        ...report,
+        p95Ms: times[Math.ceil(samples * 0.95) - 1],
+        maxMs: times.at(-1),
+      }
+      for (const [i, run] of runs.entries()) {
+        const label = route.name + ' ' + kind + ' 第 ' + (i + 1) + ' 轮'
+        if (run.frames !== route.frames) failures.push(label + ' 页面框架数量异常')
+        if (kind === 'cold') {
+          if (!run.js || !run.css || run.bytes > route.limit)
+            failures.push(label + ' 首屏资源超出预算或测量失败 ' + run.bytes + ' B')
+        } else if (run.js || run.css || run.fonts > 100_000) {
+          failures.push(label + ' 再次访问重复下载资源 ' + run.bytes + ' B')
+        }
+      }
     }
   }
   console.table(results)
   if (!process.argv.includes('--report')) {
-    for (const route of routes) {
-      const cold = results[route.name + '-cold']
-      const warm = results[route.name + '-warm']
-      assert.equal(cold.frames, route.frames, route.name + ' 首屏框架数量异常')
-      assert.equal(warm.frames, route.frames, route.name + ' 再次访问时框架数量异常')
-      assert.ok(
-        cold.js > 0 && cold.css > 0 && cold.bytes <= route.limit,
-        route.name + ' 首屏资源超出预算或测量失败',
-      )
-      assert.ok(
-        warm.js === 0 && warm.css === 0 && warm.fonts <= 100_000,
-        route.name + ' 再次访问重复下载资源',
-      )
-    }
+    assert.deepEqual(failures, [])
   }
 } finally {
   await browser?.close()

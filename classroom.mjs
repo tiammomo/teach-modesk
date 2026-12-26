@@ -1,4 +1,4 @@
-import { serveFile } from './runtime/assets.mjs'
+import { createFileServer } from './runtime/assets.mjs'
 import {offsets} from './runtime/ports.mjs'
 import {takeControl,createDeskRouter} from './runtime/modesk.mjs'
 import { createServer } from 'node:http'
@@ -21,6 +21,7 @@ const lan = new URL('./teach-landesk/web/',import.meta.url)
 
 export async function startClassroom(port=4310, control=null) {
   const desk=createDeskRouter(control)
+  const serveFile=createFileServer()
   if (!Number.isInteger(port) || port<0 || port>65535) throw new Error('端口应为 0 到 65535 的整数。')
   const ids=Object.keys(tools)
   for (const dir of [classroom,lan,...ids.map(frameDir)]) {
@@ -86,7 +87,7 @@ export async function startClassroom(port=4310, control=null) {
     const firstPort = 14311 + (((port - 4310) % 2000 + 2000) % 2000) * 8
     for (const [index,id] of ids.entries()) {
       frames[id]=await startFrame({app:tools[id],tool:classroomTool(id),parent:origin,
-        dist:frameDir(id),port:port===0 ? 0 : firstPort+index})
+        dist:frameDir(id),serveFile,port:port===0 ? 0 : firstPort+index})
     }
     origins=Object.fromEntries(ids.map(id=>[id,frames[id].origin]))
     listingBody=JSON.stringify(origins)

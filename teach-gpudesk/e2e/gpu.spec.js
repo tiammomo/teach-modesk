@@ -41,3 +41,35 @@ test('七个计算工具在窄屏上都能直接打开并切换主题',async({pa
   }
   expect(errors).toEqual([])
 })
+
+test('联查隐藏 GPUDesk 暂停设备采样，恢复后继续且保留手动暂停状态',async({page})=>{
+  const reads=[]
+  await page.route('**/accelerator/status',route=>{
+    reads.push(route.request().url())
+    return route.fulfill({json:{
+      ready:true,cuda:false,cpu:{name:'CPU',threads:8,free:2**31,total:2**32},
+      gpu:null,active:null,mine:null,waiting:0,history:[],at:Date.now()
+    }})
+  })
+  await page.setViewportSize({width:390,height:840})
+  await page.goto('/bench/?tools=gpu,log')
+  const gpu=page.frameLocator('iframe[title="GPUDesk 面板"]')
+  const switchTo=name=>page.getByRole('button',{name:'切换至 '+name,exact:true}).click()
+  await expect(gpu.getByRole('button',{name:'运行基准测试'})).toBeEnabled()
+  await expect.poll(()=>reads.length).toBeGreaterThan(1)
+  await switchTo('LogDesk')
+  await expect(page.locator('iframe[title="GPUDesk 面板"]')).toBeHidden()
+  const hidden=reads.length
+  await page.waitForTimeout(1700)
+  expect(reads.length).toBe(hidden)
+  await switchTo('GPUDesk')
+  await expect.poll(()=>reads.length).toBeGreaterThan(hidden)
+  await gpu.getByRole('button',{name:'暂停采样'}).click()
+  const paused=reads.length
+  await switchTo('LogDesk')
+  await switchTo('GPUDesk')
+  await expect(gpu.getByRole('button',{name:'继续采样'})).toBeVisible()
+  expect(reads.length).toBe(paused)
+  await gpu.getByRole('button',{name:'继续采样'}).click()
+  await expect.poll(()=>reads.length).toBeGreaterThan(paused)
+})

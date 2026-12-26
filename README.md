@@ -8,7 +8,7 @@
 
 ## 打开工作台
 
-1. 将 MoDesk 3.3.0 便携包完整解压。Windows x64 双击 `start.cmd`，macOS Apple 芯片运行 `start.command`，Linux x64 运行 `./start.sh`。包内已包含 Node.js、Python 和 NumPy。
+1. 将 MoDesk 3.3.1 便携包完整解压。Windows x64 双击 `start.cmd`，macOS Apple 芯片运行 `start.command`，Linux x64 运行 `./start.sh`。包内已包含 Node.js、Python 和 NumPy。
 2. 打开[本机工作台](http://127.0.0.1:4310/)。端口被占用时，以终端显示的地址为准。按 **Ctrl / ⌘ + K** 搜索工具，输入 `SQL`、`SSH` 或 `JSON` 就能找到对应入口。
 3. 在工具卡上点「启动并打开」，核对提示后确认。ApiDesk 首次打开为空白请求，DataDesk 和 ShellDesk 打开连接表单。输入自己的地址后再发送或连接。DevDesk 的格式转换可以直接在浏览器里使用。
 4. 在[开发连接](docs/connections.png)里查看和停止本机服务。关闭标签页后服务仍可用。退出前保存工作，再在启动终端按 **Ctrl+C**。
@@ -36,6 +36,6 @@ npm run setup:full
 npm start
 ```
 
-需要本机 Python 计算时执行 `npm run setup:compute`。仅使用离线版时可执行 `npm run setup` 和 `npm run start:offline`。便携包提供对应平台的 `offline` 脚本。已解压 `MoDesk-3.3.0-offline.zip` 的用户可用 Node.js 22.18+ 执行 `node classroom.mjs`。离线版不启动独立开发服务。
+需要本机 Python 计算时执行 `npm run setup:compute`。仅使用离线版时可执行 `npm run setup` 和 `npm run start:offline`。便携包提供对应平台的 `offline` 脚本。已解压 `MoDesk-3.3.1-offline.zip` 的用户可用 Node.js 22.18+ 执行 `node classroom.mjs`。离线版不启动独立开发服务。
 
 启动异常时运行便携包里的 `doctor` 脚本，源码版可在完整构建后执行 `npm run doctor`。请保留本机回环监听，不要把服务转发到公网。构建、测试和分发方式见[维护指南](docs/architecture.md)与[便携运行时](docs/runtimes.md)。

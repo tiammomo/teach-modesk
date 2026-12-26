@@ -148,3 +148,39 @@ test('结果区跨页键盘导航保持列位置，首尾和详情按筛选后�
   await page.getByLabel('筛选结果').clear()
   await expect(first).toHaveAttribute('tabindex','0')
 })
+
+test('宽表连续筛选保持列顺序，收窄、更换与清空关键词都更新行、详情和焦点', async ({page}) => {
+  const columns = Array.from({length:100}, (_, i) => 'field' + i)
+  const rows = Array.from({length:500}, (_, i) =>
+    Array.from({length:100}, (_, j) => j === 99 ? 'Device-' + (1000 + i) : i + '/' + j),
+  )
+  let sent = 0
+  await page.route('**/api/query', route => {
+    sent++
+    return route.fulfill({json:{columns, rows, ms:1}})
+  })
+  await page.goto('/')
+  await expect(page.locator('.db-count')).toHaveText('500')
+  await page.getByLabel('每页行数').selectOption('100')
+  const table = page.locator('.db-data-grid tbody')
+  const results = table.locator('tr')
+  await expect(results).toHaveCount(100)
+  const search = page.getByLabel('筛选结果')
+  for (const word of ['dev', 'DEVICE', 'device-1', 'device-13', 'device-14']) {
+    await search.fill(word)
+    await expect(results).toHaveCount(100)
+  }
+  const last = results.last().locator('td').last()
+  await expect(last).toHaveText('Device-1499')
+  await last.press('Enter')
+  await expect(page.getByRole('dialog').locator('pre')).toHaveText('Device-1499')
+  await page.keyboard.press('Escape')
+  await search.fill('device-1007')
+  await expect(results).toHaveCount(1)
+  await expect(results.first().locator('td').nth(1)).toHaveText('7/0')
+  await search.clear()
+  await expect(results).toHaveCount(100)
+  await expect(last).toHaveText('Device-1099')
+  await expect(table.locator('td[tabindex="0"]')).toHaveCount(1)
+  expect(sent).toBe(1)
+})

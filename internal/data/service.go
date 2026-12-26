@@ -9,6 +9,7 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"regexp"
 	"sync"
 	"time"
 )
@@ -22,6 +23,8 @@ const (
 
 type profile struct {
 	owner    string
+	ticket   string
+	pending  bool
 	seen     time.Time
 	cfg      config
 	lifetime context.Context
@@ -77,6 +80,7 @@ func (s *Service) expire(now time.Time) {
 
 type request struct {
 	ID       string `json:"id"`
+	Ticket   string `json:"ticket,omitempty"`
 	SQL      string `json:"sql"`
 	Engine   string `json:"engine"`
 	Path     string `json:"path"`
@@ -90,8 +94,9 @@ type request struct {
 }
 
 var (
-	canceled     = errors.New("已取消。")
-	profileLimit = errors.New("连接过多，请先断开暂时不用的连接。")
+	ticketPattern = regexp.MustCompile(`^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`)
+	canceled      = errors.New("已取消。")
+	profileLimit  = errors.New("连接过多，请先断开暂时不用的连接。")
 )
 
 func (s *Service) Handle(ctx context.Context, path, session string, body json.RawMessage) (any, int, error) {
@@ -104,6 +109,9 @@ func (s *Service) Handle(ctx context.Context, path, session string, body json.Ra
 	if session == "" || json.Unmarshal(body, &req) != nil || string(body) == "null" {
 		return nil, 400, errors.New("无效的请求。")
 	}
+	if req.Ticket != "" && (!ticketPattern.MatchString(req.Ticket) || req.ID != "" || (!connect && path != "/api/disconnect")) {
+		return nil, 400, errors.New("无效的连接请求标识。")
+	}
 	s.mu.Lock()
 	if s.lifetime.Err() != nil || ctx.Err() != nil {
 		s.mu.Unlock()
@@ -111,6 +119,20 @@ func (s *Service) Handle(ctx context.Context, path, session string, body json.Ra
 	}
 	now := time.Now()
 	s.expire(now)
+	// The optional ticket is only a session-local cancellation handle. Scan
+	// the existing bounded profile set so expiry and disconnect need no index.
+	if req.Ticket != "" {
+		for id, p := range s.profiles {
+			if p.owner == session && p.ticket == req.Ticket {
+				if connect {
+					s.mu.Unlock()
+					return nil, 409, errors.New("该连接请求已存在。")
+				}
+				req.ID = id
+				break
+			}
+		}
+	}
 	lifetime := s.lifetime
 	var cfg config
 	if connect {
@@ -120,7 +142,7 @@ func (s *Service) Handle(ctx context.Context, path, session string, body json.Ra
 		}
 	} else {
 		p := s.profiles[req.ID]
-		if p == nil || p.owner != session {
+		if p == nil || p.owner != session || (p.pending && req.Ticket == "") {
 			s.mu.Unlock()
 			return nil, 410, errors.New("连接不存在或已超过 15 分钟未使用，请重新连接。")
 		}
@@ -140,9 +162,32 @@ func (s *Service) Handle(ctx context.Context, path, session string, body json.Ra
 		s.mu.Unlock()
 		return nil, 429, errors.New("已有 4 个任务运行中，请稍后再试。")
 	}
-	s.mu.Unlock()
 	defer s.workers.Done()
 	defer func() { <-s.slots }()
+	var opening *profile
+	if connect {
+		// Reserve under the admission lock, before contacting the database.
+		// A cancellation can now reach an in-flight operation even before
+		// the server-generated ID has made it back to the browser.
+		var id [16]byte
+		rand.Read(id[:])
+		req.ID = hex.EncodeToString(id[:])
+		life, end := context.WithCancel(s.lifetime)
+		opening = &profile{owner: session, ticket: req.Ticket, seen: now, lifetime: life, cancel: end, pending: true}
+		s.profiles[req.ID] = opening
+		lifetime = life
+		defer func() {
+			if opening.pending {
+				s.mu.Lock()
+				if s.profiles[req.ID] == opening {
+					delete(s.profiles, req.ID)
+				}
+				s.mu.Unlock()
+				opening.cancel()
+			}
+		}()
+	}
+	s.mu.Unlock()
 
 	var sql string
 	var err error
@@ -161,6 +206,9 @@ func (s *Service) Handle(ctx context.Context, path, session string, body json.Ra
 	defer cancel()
 	stop := context.AfterFunc(lifetime, cancel)
 	defer stop()
+	if lifetime.Err() != nil || job.Err() != nil {
+		return nil, 499, canceled
+	}
 	start := time.Now()
 	result, schema, err := execute(job, cfg, sql)
 	if job.Err() == context.DeadlineExceeded {
@@ -181,20 +229,13 @@ func (s *Service) Handle(ctx context.Context, path, session string, body json.Ra
 	}
 	response := map[string]any{"schema": schema}
 	if connect {
-		var id [16]byte
-		rand.Read(id[:])
-		token := hex.EncodeToString(id[:])
 		s.mu.Lock()
 		defer s.mu.Unlock()
-		if job.Err() != nil || s.lifetime.Err() != nil {
+		if job.Err() != nil || lifetime.Err() != nil || s.profiles[req.ID] != opening {
 			return nil, 499, canceled
 		}
-		if len(s.profiles) >= maxProfiles {
-			return nil, 429, profileLimit
-		}
-		life, end := context.WithCancel(s.lifetime)
-		s.profiles[token] = &profile{owner: session, seen: time.Now(), cfg: cfg, lifetime: life, cancel: end}
-		response["id"] = token
+		opening.seen, opening.cfg, opening.pending = time.Now(), cfg, false
+		response["id"] = req.ID
 	}
 	return response, 200, nil
 }

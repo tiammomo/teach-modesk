@@ -107,18 +107,23 @@ test('预压缩脚本与原文一致，只有构建指纹资源长期缓存', as
     assert.equal(plain.headers.get('content-encoding'), null)
     assert.equal(plain.headers.get('vary'), 'Accept-Encoding')
     assert.match(plain.headers.get('cache-control'), /private,.*immutable/)
-    const compressed = await request('br, gzip;q=0.8')
+    const compressed = await request('br;q=0.3, gzip;q=0.8')
     assert.equal(compressed.headers.get('content-encoding'), 'gzip')
     assert.equal(compressed.headers.get('content-type'), plain.headers.get('content-type'))
     assert.ok(+compressed.headers.get('content-length') < +plain.headers.get('content-length'))
-    assert.equal(await compressed.text(), await plain.text())
+    const expected = await plain.text()
+    assert.equal(await compressed.text(), expected)
+    const modern = await request('gzip, br')
+    assert.equal(modern.headers.get('content-encoding'), 'br')
+    assert.equal(await modern.text(), expected)
+    assert.equal((await request('br;q=0, gzip', 'HEAD')).headers.get('content-encoding'), 'gzip')
     const head = await request('gzip', 'HEAD')
     assert.equal(head.headers.get('content-length'), compressed.headers.get('content-length'))
     assert.equal(await head.text(), '')
-    for (const encoding of ['gzip;q=0.000', 'br, gzip;q=0', 'xgzip']) {
+    for (const encoding of ['gzip;q=0.000', 'br;q=0, gzip;q=0', 'xgzip', 'br;q=invalid']) {
       assert.equal((await request(encoding, 'HEAD')).headers.get('content-encoding'), null)
     }
-    for (const url of [path + '.gz', '/assets/missing-z1234567.js']) {
+    for (const url of [path + '.gz', path + '.br', '/assets/missing-z1234567.js']) {
       const absent = await fetch(origin + url)
       assert.equal(absent.status, 404)
       assert.notEqual(absent.headers.get('cache-control')?.includes('immutable'), true)
@@ -126,4 +131,17 @@ test('预压缩脚本与原文一致，只有构建指纹资源长期缓存', as
   }
   const listing = await fetch(app.origin + '/classroom.json')
   assert.equal(listing.headers.get('cache-control'), 'no-store')
+})
+
+test('关闭一个工作台不会清除同时运行的另一个工作台的数据库连接',async t=>{
+  const sibling=await startClassroom(0)
+  t.after(()=>sibling.close())
+  const post=await session('data')
+  const {id}=await (await post('connect',{engine:'demo'})).json()
+  assert.ok(id)
+  await sibling.close()
+  const reply=await post('query',{id,sql:'SELECT 17'})
+  assert.equal(reply.status,200)
+  assert.deepEqual((await reply.json()).rows,[[17]])
+  assert.equal((await post('disconnect',{id})).status,200)
 })

@@ -138,7 +138,7 @@ func run(parent context.Context, root string, home selection, open bool) error {
 		return errors.New("无法启动 MoDesk，请检查 Node.js 和解压目录。")
 	}
 	defer hub.stop()
-	if !hub.waitReady(20 * time.Second) {
+	if !hub.waitReady(ctx, 20*time.Second) {
 		if parent.Err() != nil {
 			return nil
 		}

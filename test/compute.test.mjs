@@ -1,4 +1,5 @@
 import {createServer,request} from 'node:http'
+import {execFile} from 'node:child_process'
 import {mkdir,mkdtemp,readdir,rm,stat} from 'node:fs/promises'
 import {join} from 'node:path'
 import {tmpdir} from 'node:os'
@@ -39,7 +40,7 @@ test('计算入口检查来源、工作台白名单、设备和请求大小',asy
   }
   assert.equal((await submit({},{body:'x'.repeat(8*1024*1024+1)})).status,413)
 })
-test('未安装 Python 的课堂也能读取设备状态并显示安装指引',async()=>{
+test('未安装 Python 的工作台也能读取设备状态并显示安装指引',async()=>{
   const saved=process.env.DESK_PYTHON
   process.env.DESK_PYTHON='missing-teach-desk-python'
   try {
@@ -156,7 +157,7 @@ test('上传时就限制重复任务和同时在途的正文，断开上传释�
   }
 })
 
-test('课堂关闭时清理独立缓存，手动检查可重新探测环境',async t=>{
+test('工作台关闭时清理独立缓存，手动检查可重新探测环境',async t=>{
   const profile=await mkdtemp(join(tmpdir(),'desk-lab-test-'))
   const base=process.platform==='win32' ? join(profile,'Temp') : profile
   if(base!==profile) await mkdir(base)
@@ -201,4 +202,101 @@ test('课堂关闭时清理独立缓存，手动检查可重新探测环境',asy
       assert.deepEqual(await readdir(base),[])
     } finally { await rm(profile,{recursive:true,force:true}) }
   }
+})
+
+// Exercise real process handles and pipe closure without requiring Python or
+// a GPU. A blocked probe is released explicitly by ending its stdin.
+function processFixture(t,runProcess,gpu=false) {
+  const saved=process.env.DESK_CPU_ONLY
+  process.env.DESK_CPU_ONLY=gpu?'0':'1'
+  compute.close()
+  compute=createCompute({runProcess})
+  t.after(()=>{
+    compute.close()
+    compute=createCompute()
+    if(saved===undefined) delete process.env.DESK_CPU_ONLY
+    else process.env.DESK_CPU_ONLY=saved
+  })
+}
+const probeResult='console.log(JSON.stringify({numpy:"1",cuda:false}))'
+const jobResult='console.log(JSON.stringify({result:{ok:true}}))'
+const blocked='process.stdin.resume();process.stdin.once("end",()=>{'+probeResult+'})'
+const fixtureProcess=(script,options,callback)=>execFile(process.execPath,['-e',script],options,callback)
+
+test('共享环境检测期间断线立即释放编号和名额，其余请求继续执行',{timeout:15000},async t=>{
+  const started=Promise.withResolvers()
+  let probes=0,workers=0
+  processFixture(t,(_,args,options,callback)=>{
+    if (args.includes('--status')) {
+      probes++
+      const child=fixtureProcess(blocked,options,callback)
+      started.resolve(child)
+      return child
+    }
+    workers++
+    return fixtureProcess(jobResult,options,callback)
+  })
+  const post=(id,options)=>submit({},{
+    headers:{...headers,origin,'content-type':'application/json','x-desk-job':id},...options
+  })
+  const controller=new AbortController()
+  const accepted=once(server,'request')
+  const first=post('cold',{signal:controller.signal}).catch(e=>e.name)
+  const [,res]=await accepted
+  const probe=await started.promise
+  const others=[]
+  for(let i=0;i<3;i++){
+    const accepted=once(server,'request')
+    others.push(post('pending-'+i))
+    await accepted
+  }
+  assert.equal((await post('extra',{body:'{'})).status,429)
+  const disconnected=once(res,'close')
+  controller.abort()
+  assert.equal(await first,'AbortError')
+  await disconnected
+  // An invalid body must reach validation before the probe finishes.
+  assert.equal((await post('cold',{body:'{'})).status,400)
+  assert.equal(workers,0)
+  probe.stdin.end()
+  for (const job of others) assert.equal((await job).status,200)
+  assert.equal(probes,1)
+  assert.equal(workers,3)
+})
+
+test('进程同步启动失败和损坏的输出不会占住计算槽或重复记录任务',{timeout:10000},async t=>{
+  let attempts=0
+  processFixture(t,(_,args,options,callback)=>{
+    if (args.includes('--status')) return fixtureProcess(probeResult,options,callback)
+    if (++attempts===1) throw Object.assign(Error('fixture'),{code:'EMFILE'})
+    return fixtureProcess(attempts===2?'console.log("invalid")':jobResult,options,callback)
+  })
+  assert.equal((await submit()).status,503)
+  assert.equal((await read()).active,null)
+  assert.equal((await submit()).status,500)
+  assert.equal((await submit()).status,200)
+  const status=await read()
+  assert.equal(status.waiting,0)
+  assert.equal(status.active,null)
+  assert.deepEqual(status.history.map(item=>item.state),['done','error','error'])
+})
+
+test('关闭工作台同时回收挂起的设备查询和计算环境探测进程',{timeout:10000},async t=>{
+  const both=Promise.withResolvers()
+  const children=[]
+  processFixture(t,(file,args,options,callback)=>{
+    const child=fixtureProcess(blocked,options,callback)
+    children.push({child,file,closed:once(child,'close')})
+    if (children.length===2) both.resolve()
+    return child
+  },true)
+  const response=fetch(origin+'/accelerator/status',{headers})
+  await both.promise
+  assert.ok(children.some(({file})=>file==='nvidia-smi'))
+  compute.close()
+  for(const {child,closed} of children) {
+    assert.equal(child.killed,true)
+    await closed
+  }
+  assert.equal((await response).status,503)
 })

@@ -22,6 +22,27 @@ function display(value: Result['rows'][number][number], sampleColumn?: string) {
   return String(value).slice(0, 500)
 }
 
+// A query result is immutable. Narrowing a search often returns the same rows
+// inside a fresh page array. Keep those cells mounted when their inputs match.
+type RowProps = Pick<Props, 'visible' | 'orderColumns' | 'inspect'> & {
+  row: Result['rows'][number]
+  index: number
+}
+const ResultRow = React.memo(function ResultRow({ row, index, visible, orderColumns, inspect }: RowProps) {
+  return (
+    <tr>
+      <td>
+        <button title={'查看第 ' + (index + 1) + ' 行详情'} onClick={() => inspect(index)}>
+          {index + 1}
+        </button>
+      </td>
+      {visible.map(i => (
+        <td key={i} title="双击查看和复制值" tabIndex={-1}>{display(row[i], orderColumns?.[i])}</td>
+      ))}
+    </tr>
+  )
+})
+
 // A page can contain 12,800 values. Keep editor, resize and focus updates
 // outside the cell render path. Delegate events to the body, including clicks
 // on a nested status badge. The leading row-detail button owns its own focus.
@@ -62,16 +83,14 @@ export default React.memo(function ResultRows({ rows, visible, offset, orderColu
       }}
     >
       {rows.map((row, n) => (
-        <tr key={n}>
-          <td>
-            <button title={'查看第 ' + (offset + n + 1) + ' 行详情'} onClick={() => inspect(offset + n)}>
-              {offset + n + 1}
-            </button>
-          </td>
-          {visible.map(i => (
-            <td key={i} title="双击查看和复制值" tabIndex={-1}>{display(row[i], orderColumns?.[i])}</td>
-          ))}
-        </tr>
+        <ResultRow
+          key={n}
+          index={offset + n}
+          row={row}
+          visible={visible}
+          orderColumns={orderColumns}
+          inspect={inspect}
+        />
       ))}
     </tbody>
   )

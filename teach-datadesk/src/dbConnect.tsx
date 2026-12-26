@@ -3,7 +3,7 @@ import * as React from 'react'
 import * as deskUI from '../../packages/web/state'
 import { Database, X, ShieldCheck, Loader2 } from 'lucide-react'
 import { engines } from './db'
-import { api } from '../../packages/shared/client'
+import { openProfile } from './dbSession'
 
 import type { Cell, Engine, Connection, Profile } from './App'
 
@@ -69,16 +69,13 @@ export default deskUI.view('dbConnect', ($input, $send) => {
     }
     const name = engine.value === 'sqlite' ? path.split(/[\\/]/).pop() : database
     try {
-      const data = await api(
-        '/api/connect',
+      const data = await openProfile(
         {
           ...input,
           ca: tls ? input.ca : '',
           engine: engine.value,
         },
-        {
-          signal: request.signal,
-        },
+        request.signal,
       )
       if (request.signal.aborted) return
       emit(

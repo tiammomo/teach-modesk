@@ -25,6 +25,61 @@ import { formatBytes, timeout } from './ssh-files.js'
 import { logContext, logLines, logMatches, retainBookmarks, tailChange } from './ssh-logs.js'
 import './ssh-logs.module-view.css'
 
+type LineProps = {
+  row: ReturnType<typeof logContext>[number]
+  index: number
+  active: boolean
+  highlighted: boolean
+  marked: boolean
+  moveLine: (event: React.KeyboardEvent, index: number) => void
+  toggleBookmark: (number: number) => void
+}
+
+// Poll status, cursor updates and bookmark toggles do not change the source
+// lines. Keep their text, marks and icons out of unrelated render passes.
+const LogLine = React.memo(function LogLine({
+  row, index, active, highlighted, marked, moveLine, toggleBookmark,
+}: LineProps) {
+  return (
+    <>
+      {row.skipped > 0 && <div className="log-gap">省略 {row.skipped} 行</div>}
+      <div
+        data-ui-78400a2a=""
+        data-line={row.number}
+        className={deskUI.classes('line', row.level, {
+          current: highlighted,
+          'is-context': row.matchIndex === -1,
+          'is-marked': marked,
+        })}
+      >
+        <button
+          type="button"
+          data-ui-78400a2a=""
+          className="ln"
+          tabIndex={active ? 0 : -1}
+          aria-label={'第 ' + row.number + ' 行书签'}
+          aria-pressed={marked}
+          title={marked ? '移除书签' : '添加书签'}
+          onKeyDown={event => moveLine(event, index)}
+          onClick={() => toggleBookmark(row.number)}
+        >
+          <Bookmark size={12} aria-hidden="true" fill="currentColor" />
+          {row.number}
+        </button>
+        <span data-ui-78400a2a="" className="content">
+          {row.parts.map((part, j) => part.mark ? (
+            <mark key={j} data-ui-78400a2a="">{part.text}</mark>
+          ) : part.tone ? (
+            <b key={j} data-ui-78400a2a="">{part.text}</b>
+          ) : (
+            <React.Fragment key={j}>{part.text}</React.Fragment>
+          ))}
+        </span>
+      </div>
+    </>
+  )
+})
+
 export default deskUI.view(
   'ssh-logs',
   ($input, $send) => {
@@ -711,50 +766,17 @@ export default deskUI.view(
             aria-label={'日志文本'}
             className={'log-body mono'}
           >
-            {deskUI.entries(visible.value).map(([row, i]) => (
-              <React.Fragment key={row.number}>
-                {row.skipped > 0 && <div className="log-gap">省略 {row.skipped} 行</div>}
-                <div
-                  data-ui-78400a2a={''}
-                  data-line={row.number}
-                  className={deskUI.classes('line', [
-                    row.level,
-                    {
-                      current: (filtered.value || target.value) && row.number === currentNumber.value,
-                      'is-context': row.matchIndex === -1,
-                      'is-marked': bookmarks.value.has(row.number),
-                    },
-                  ])}
-                >
-                  <button
-                    type="button"
-                    data-ui-78400a2a=""
-                    className="ln"
-                    tabIndex={row.number === currentNumber.value ? 0 : -1}
-                    aria-label={'第 ' + row.number + ' 行书签'}
-                    aria-pressed={bookmarks.value.has(row.number)}
-                    title={bookmarks.value.has(row.number) ? '移除书签' : '添加书签'}
-                    onKeyDown={(event) => moveLine(event, i)}
-                    onClick={() => toggleBookmark(row.number)}
-                  >
-                    <Bookmark size={12} aria-hidden="true" fill="currentColor" />
-                    {deskUI.text(row.number)}
-                  </button>
-                  <span data-ui-78400a2a={''} className={'content'}>
-                    {deskUI.entries(row.parts).map(([part, j], $index2) => (
-                      <React.Fragment key={j}>
-                        {part.mark ? (
-                          <mark data-ui-78400a2a={''}>{deskUI.text(part.text)}</mark>
-                        ) : part.tone ? (
-                          <b data-ui-78400a2a={''}>{deskUI.text(part.text)}</b>
-                        ) : (
-                          <React.Fragment>{deskUI.text(part.text)}</React.Fragment>
-                        )}
-                      </React.Fragment>
-                    ))}
-                  </span>
-                </div>
-              </React.Fragment>
+            {visible.value.map((row, index) => (
+              <LogLine
+                key={row.number}
+                row={row}
+                index={index}
+                active={row.number === currentNumber.value}
+                highlighted={!!(filtered.value || target.value) && row.number === currentNumber.value}
+                marked={bookmarks.value.has(row.number)}
+                moveLine={moveLine}
+                toggleBookmark={toggleBookmark}
+              />
             ))}
             {!matches.value.length ? (
               <div data-ui-78400a2a={''} className={'empty'}>

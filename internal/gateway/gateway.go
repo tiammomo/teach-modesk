@@ -73,7 +73,17 @@ func Run(app App) error {
 	if os.Getenv("MODESK_MANAGED") == "1" {
 		go func() { _, _ = io.Copy(io.Discard, os.Stdin); cancel() }()
 	}
-	server := &http.Server{Handler: h, ReadHeaderTimeout: 10 * time.Second, ReadTimeout: 30 * time.Second, IdleTimeout: 90 * time.Second, MaxHeaderBytes: 65536, BaseContext: func(net.Listener) context.Context { return ctx }}
+	server := &http.Server{
+		Handler:           h,
+		ReadHeaderTimeout: 10 * time.Second,
+		ReadTimeout:       30 * time.Second,
+		// Allow a full upload and a 60s API call, but don't let stalled readers
+		// keep the response buffer and upload reservation alive indefinitely.
+		WriteTimeout:   2 * time.Minute,
+		IdleTimeout:    90 * time.Second,
+		MaxHeaderBytes: 65536,
+		BaseContext:    func(net.Listener) context.Context { return ctx },
+	}
 	fmt.Printf("%s  http://%s\n", app.Name, local)
 	done := make(chan error, 1)
 	go func() { done <- server.Serve(ln) }()
@@ -135,6 +145,7 @@ func New(app App, local string, suite bool) (http.Handler, error) {
 	if !suite && os.Getenv("MODESK_MANAGED") == "1" {
 		index = strings.Replace(index, "</head>", `<meta name="desk-managed" content="on"></head>`, 1)
 	}
+	var bodies uploads
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		head := w.Header()
 		head.Set("Cache-Control", "no-store")
@@ -179,9 +190,16 @@ func New(app App, local string, suite bool) (http.Handler, error) {
 				fail(w, 415, "请求必须使用 JSON。")
 				return
 			}
-			raw, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 4<<20))
+			size, ok := bodies.reserve(w, r.ContentLength)
+			if !ok {
+				return
+			}
+			if size != 0 {
+				defer bodies.inUse.Add(-size)
+			}
+			raw, err := readBody(w, r)
 			if err != nil {
-				fail(w, 413, "请求超过 4 MiB。")
+				bodyFailure(w, err)
 				return
 			}
 			if !json.Valid(raw) || !bytes.HasPrefix(bytes.TrimSpace(raw), []byte("{")) {

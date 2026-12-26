@@ -107,6 +107,11 @@ func (c *control) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		failure(w, 400, "请检查工具名称。")
 		return
 	}
+	// Cancellation may race with the hub uploading the action body.
+	if r.Context().Err() != nil || c.ctx.Err() != nil {
+		failure(w, 503, "操作已取消。")
+		return
+	}
 	for _, s := range c.services {
 		if s.ID != body.ID {
 			continue
@@ -116,7 +121,7 @@ func (c *control) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 			reply(w, 200, map[string]bool{"stopped": true})
 			return
 		}
-		url, err := s.open(c.ctx)
+		url, err := s.open(c.ctx, r.Context())
 		if err != nil {
 			failure(w, 409, err.Error())
 			return

@@ -8,7 +8,6 @@ import {availableParallelism, cpus, freemem, tmpdir, totalmem} from 'node:os'
 import {fileURLToPath} from 'node:url'
 import {promisify} from 'node:util'
 
-const exec = promisify(execFile)
 const worker = fileURLToPath(new URL('../accelerator/worker.py',import.meta.url))
 const windows = process.platform === 'win32'
 const local = fileURLToPath(new URL(windows ? '../.venv/Scripts/python.exe' : '../.venv/bin/python',import.meta.url))
@@ -33,17 +32,17 @@ export function parseMetrics(row) {
   const [total,used,free,util,power,limit,temperature,clock]=values.map(numeric)
   return {name,driver,total,used,free,util,power,limit,temperature,clock}
 }
-async function metrics() {
+async function metrics(run) {
   if(process.env.DESK_CPU_ONLY==='1') return null
   try {
-    const {stdout} = await exec('nvidia-smi',['-i','0','--query-gpu='+fields,'--format=csv,noheader,nounits'],
-      {windowsHide:true,timeout:3000,maxBuffer:4096})
+    const stdout = await promisify(run)('nvidia-smi',['-i','0','--query-gpu='+fields,'--format=csv,noheader,nounits'],
+      {timeout:3000,maxBuffer:4096})
     return parseMetrics(stdout)
   } catch { return null }
 }
 // The portable Python distribution ships without bytecode. Share only imported
 // modules' bytecode between disposable workers, never data or interpreter state.
-function pythonSession() {
+function computeSession(runProcess) {
   let cache, args, closing=false
   const children=new Set()
   function cleanup() {
@@ -52,6 +51,17 @@ function pythonSession() {
       if (err && process.env.DESK_DEBUG==='1') console.error('清理计算缓存失败',err.code)
     })
     cache=null
+  }
+  // Include device probes in shutdown. Even a stalled driver query should not
+  // keep the application open or delay the next probe indefinitely.
+  function run(program,parameters,options,callback) {
+    const child=runProcess(program,parameters,{windowsHide:true,killSignal:'SIGKILL',...options},callback)
+    children.add(child)
+    child.once('close',()=>{
+      children.delete(child)
+      cleanup()
+    })
+    return child
   }
   function launch(extra,options,callback) {
     if (!args) {
@@ -68,36 +78,31 @@ function pythonSession() {
         args=['-I','-X','pycache_prefix='+cache,worker]
       } catch { args=['-I','-B',worker] }
     }
-    const child=execFile(interpreter(),[...args,...extra],
-      {windowsHide:true,killSignal:'SIGKILL',...options},callback)
-    children.add(child)
-    child.once('close',()=>{
-      children.delete(child)
-      cleanup()
-    })
-    return child
+    return run(interpreter(),[...args,...extra],options,callback)
   }
   function close() {
     closing=true
     for (const child of children) child.kill('SIGKILL')
     cleanup()
   }
-  return {launch,close}
+  return {launch,close,metrics:()=>metrics(run)}
 }
 
 async function environment(launch) {
   try {
     const stdout=await promisify(launch)(['--status'],{env:env(),timeout:10000,maxBuffer:4096})
-    return JSON.parse(stdout)
+    const info=JSON.parse(stdout)
+    if (!info || typeof info!=='object' || Array.isArray(info)) throw Error()
+    return info
   } catch { return {python:null,numpy:null,cuda:false} }
 }
 function cached(fn,ttl) {
   let pending, expires=0
   return (refresh=false) => {
-    if (!pending || Date.now()>=expires || (refresh && expires!==Infinity)) {
+    if (!pending || performance.now()>=expires || (refresh && expires!==Infinity)) {
       expires=Infinity
       pending=fn().then(value=>{
-        expires=Date.now()+ttl(value)
+        expires=performance.now()+ttl(value)
         return value
       },err=>{
         expires=0
@@ -124,12 +129,13 @@ function execute(launch, job, callback) {
       if (err) return callback(err.code==='ENOENT' ? 503 : err.killed ? 504 : 500, {
         error:err.code==='ENOENT' ? setup : err.killed ? '计算超时或结果过大，请缩小规模重试。' : '计算进程退出，请检查本机环境。'
       })
-      try {
-        const out=JSON.parse(stdout)
-        callback(out.error ? 400 : 200,out)
-      } catch { callback(500,{error:'计算结果无法读取，请重新运行。'}) }
+      let out
+      try { out=JSON.parse(stdout) } catch { /* Reject incomplete worker output below. */ }
+      if (!out || (!out.result && !out.error))
+        return callback(500,{error:'计算结果无法读取，请重新运行。'})
+      callback(out.error ? 400 : 200,out)
     })
-  if (job.id==='train' && job.token) {
+  if (job.id==='train' && job.token && child.stderr) {
     const updates=createInterface({input:child.stderr})
     updates.on('line',line=>{
       if (!line.startsWith('desk-progress ') || line.length>4096) return
@@ -141,43 +147,58 @@ function execute(launch, job, callback) {
       } catch { /* Diagnostics and incomplete lines are never sent to the page. */ }
     })
   }
-  child.stdin.on('error',()=>{}) // execFile reports process startup/exit failure.
-  child.stdin.end(job.body)
+  // Some spawn failures yield a child with no streams before execFile
+  // invokes its error callback. Do not turn that into a second failure.
+  child.stdin?.on('error',()=>{})
+  child.stdin?.end(job.body)
   job.body=null
   return child
 }
 
-export function createCompute() {
-  const python=pythonSession()
-  const readGPU=cached(metrics,()=>500)
+export function createCompute({runProcess=execFile}={}) {
+  const session=computeSession(runProcess)
+  const readGPU=cached(session.metrics,()=>500)
   // Package versions change infrequently. CPU/RAM, queue, progress and device
   // metrics keep their own update cadence. Retry failed checks promptly.
-  const readEnv=cached(()=>environment(python.launch),info=>info.numpy?30000:1000)
+  const readEnv=cached(()=>environment(session.launch),info=>info.numpy?30000:1000)
   const receiving=new Set()
   let running=null, closed=false
   const queue=[], history=[]
-  function record(job,state) {
-    const now=Date.now()
-    const started=job.start ?? now
-    history.unshift({id:job.id,device:job.device,at:started,ms:Math.max(0,now-started),
-      waitMs:Math.max(0,started-job.created),state})
+  // Measure durations with the monotonic clock. Wall time is for display only.
+  const elapsed=start=>Math.round(performance.now()-start)
+  function record(job,state,ms=0) {
+    history.unshift({id:job.id,device:job.device,at:job.at ?? Date.now(),ms,
+      waitMs:job.waitMs ?? elapsed(job.created),state})
     if(history.length>20) history.pop()
   }
   function next() {
     if (running || closed) return
     const job=queue.shift()
     if (!job) return
-    if (job.res.destroyed) return next()
+    if (job.res.destroyed) {
+      record(job,'cancelled')
+      return next()
+    }
     running=job
-    job.start=Date.now()
-    const waitMs=job.start-job.created
-    job.child=execute(python.launch,job,(status,out)=>{
-      const ms=Date.now()-job.start
-      record(job,job.cancelled?'cancelled':status===200?'done':'error')
+    job.start=performance.now()
+    job.at=Date.now()
+    job.waitMs=Math.round(job.start-job.created)
+    function finish(status,out) {
+      if (running!==job) return
+      const ms=elapsed(job.start)
+      record(job,job.cancelled?'cancelled':status===200?'done':'error',ms)
       running=null
-      if (!job.cancelled) send(job.res,status,{...out,ms,waitMs})
-      next()
-    })
+      try {
+        if (!job.cancelled) send(job.res,status,{...out,ms,waitMs:job.waitMs})
+      } finally { next() }
+    }
+    try {
+      job.child=execute(session.launch,job,finish)
+    } catch {
+      // execFile can throw before a ChildProcess exists (e.g. OS resource
+      // exhaustion). A failed launch must not permanently own the only slot.
+      finish(503,{error:'无法启动计算进程，请检查本机资源和 Python 环境。'})
+    }
   }
   async function handle(req,res,origin) {
     const fail=(code,error)=>send(res,code,{error})
@@ -190,10 +211,10 @@ export function createCompute() {
       const refresh=req.headers['x-desk-recheck']==='1'
       const [info,gpu]=await Promise.all([readEnv(refresh),readGPU()])
       if (closed) return fail(503,'计算服务已停止。')
-      const active=running && {id:running.id,device:running.device,ms:Date.now()-running.start}
+      const active=running && {id:running.id,device:running.device,ms:elapsed(running.start)}
       const token=req.headers['x-desk-job']
       const position=token ? queue.findIndex(job=>job.token===token) : -1
-      const mine=position>=0 ? {state:'waiting',position:position+1,ms:Math.max(0,Date.now()-queue[position].created)}
+      const mine=position>=0 ? {state:'waiting',position:position+1,ms:elapsed(queue[position].created)}
         : token && token===running?.token ? {state:'running',ms:active.ms} : null
       if (mine?.state==='running') active.progress=running.progress
       return send(res,200,{...info,mine,ready:!!info.numpy,asr:!!(process.env.DESK_ASR_PORT && process.env.DESK_ASR_MODEL),gpu,
@@ -233,11 +254,18 @@ export function createCompute() {
         return fail(400,'请检查工作台和设备选择。')
       const {id,device}=input
       input=null
-      const info=await readEnv()
-      if (res.destroyed || closed) return
+      // A shared cold probe can take up to ten seconds. Clients that leave
+      // during that time must release their body, token and queue slot now,
+      // without cancelling the probe still used by other clients.
+      const {promise:disconnected,resolve:detach}=Promise.withResolvers()
+      res.once('close',detach)
+      let info
+      try { info=await Promise.race([readEnv(),disconnected]) }
+      finally { res.off('close',detach) }
+      if (!info || res.destroyed || closed) return
       if (!info.numpy) return fail(503,setup)
       if (device==='cuda' && !info.cuda) return fail(400,'当前无法使用 CUDA，请选择 CPU。')
-      job={res,body,token,id,device,created:Date.now()}
+      job={res,body,token,id,device,created:performance.now()}
     } catch (error) {
       if (!req.aborted && !res.destroyed) throw error
       return
@@ -268,7 +296,7 @@ export function createCompute() {
       running.cancelled=true
       send(running.res,503,{error:'计算已停止。'})
     }
-    python.close()
+    session.close()
   }
   return {handle,close}
 }

@@ -73,7 +73,9 @@ export function logLines(text, tail = false) {
 export function logMatches(rows, query, level) {
   const pattern = query ? new RegExp(query.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'giu') : null
   const result = []
-  let budget = 1200
+  // Reserve one highlight per possible matching row, including rows after
+  // a long repeated line. Extra occurrences share the remaining allowance.
+  let extra = 1200 - rows.length
   for (const row of rows) {
     if (level !== 'all' && level !== row.level) continue
     const parts = []
@@ -98,8 +100,10 @@ export function logMatches(rows, query, level) {
         segment(hit.index)
         parts.push({ text: hit[0], mark: true })
         offset = pattern.lastIndex
-        budget--
-      } while (budget > 0 && (hit = pattern.exec(row.text)))
+        if (extra <= 0) break
+        hit = pattern.exec(row.text)
+        if (hit) extra--
+      } while (hit)
     }
     segment(row.text.length)
     result.push({ ...row, parts })
@@ -112,6 +116,7 @@ export function logMatches(rows, query, level) {
 export function logContext(rows, matches, radius) {
   if (!matches.length) return []
   const distance = [1, 2, 5].includes(radius) ? radius : 0
+  if (!distance) return matches.map((row, matchIndex) => ({ ...row, matchIndex, skipped: 0 }))
   const hits = new Map(matches.map((row, index) => [row.number, { ...row, matchIndex: index }]))
   const result = []
   const first = rows[0].number

@@ -47,6 +47,7 @@ import Grid from './dbGrid.tsx'
 import Relations from './dbRelationsPanel.tsx'
 import { tableId, tableLabel as key } from './dbRelations'
 import Connect from './dbConnect.tsx'
+import { openProfile, releaseProfile } from './dbSession'
 import Scripts from './dbScripts.tsx'
 import { layoutForRun, newLayout } from './dbLayout'
 import { engines, orders, products, revenue, sampleSQL, tab, dirty } from './db'
@@ -379,10 +380,21 @@ export default deskUI.view('App', ($input) => {
 FROM orders AS o
 JOIN customers AS c ON c.id = o.customer_id
 WHERE o.order_no = 'MO20261208108';`
+  // Unloading may discard ordinary fetches. Release only handles owned by this
+  // page, with the same session checks as an explicit disconnect. A page in
+  // the browser's back/forward cache can still resume its current queries.
+  function leavePage(event: PageTransitionEvent) {
+    if (event.persisted) return
+    for (const source of connections.value) {
+      stopTasks(source)
+      releaseProfile({ id: source.id })
+    }
+  }
   function connected({ id, schema, engine, name, profile = null }: Connected, previous: Connection = null) {
     if (previous) {
-      if (!connections.value.includes(previous)) return
+      if (!connections.value.includes(previous)) return releaseProfile({ id })
       stopTasks(previous)
+      if (!previous.expired && previous.id !== id) releaseProfile({ id: previous.id })
       Object.assign(previous, {
         id,
         expired: false,
@@ -454,9 +466,7 @@ WHERE o.order_no = 'MO20261208108';`
   async function initDemo() {
     loadingError.value = ''
     try {
-      const data = await api('/api/connect', {
-        engine: 'demo',
-      })
+      const data = await openProfile({ engine: 'demo' })
       connected({
         ...data,
         engine: 'demo',
@@ -494,11 +504,13 @@ WHERE o.order_no = 'MO20261208108';`
     compact.addEventListener('change', adaptWrap)
     window.addEventListener('keydown', keyShortcut)
     window.addEventListener('beforeunload', beforeUnload)
+    window.addEventListener('pagehide', leavePage)
   })
   deskUI.cleanupEffect(() => {
     compact.removeEventListener('change', adaptWrap)
     window.removeEventListener('keydown', keyShortcut)
     window.removeEventListener('beforeunload', beforeUnload)
+    window.removeEventListener('pagehide', leavePage)
     connections.value.forEach(stopTasks)
   })
   async function disconnect(source: Connection) {
@@ -524,15 +536,7 @@ WHERE o.order_no = 'MO20261208108';`
     const task = new AbortController()
     source.refresh = task
     try {
-      const data = await api(
-        '/api/connect',
-        {
-          engine: 'demo',
-        },
-        {
-          signal: task.signal,
-        },
-      )
+      const data = await openProfile({ engine: 'demo' }, task.signal)
       if (!task.signal.aborted) connected(data, source)
     } catch (e) {
       if (!task.signal.aborted) notify(e.message, 'error')

@@ -23,7 +23,7 @@ function record(next: ServiceState) {
 export async function api<T = any>(
   path: string,
   data: unknown = {},
-  { signal }: { signal?: AbortSignal } = {},
+  { signal, keepalive }: { signal?: AbortSignal; keepalive?: boolean } = {},
 ): Promise<T> {
   const proof = token
   let res, result
@@ -34,15 +34,16 @@ export async function api<T = any>(
       body: JSON.stringify(data),
       mode: 'same-origin',
       redirect: 'error',
+      keepalive,
       signal,
     })
     result = await res.json()
   } catch (error) {
-    if (signal?.aborted) throw error
+    if (signal?.aborted || keepalive) throw error
     if (proof === token) record('offline')
     throw new Error('无法访问本地工作台。请确认服务已启动，在底栏检查连接。')
   }
-  if (proof === token) {
+  if (!keepalive && proof === token) {
     if (res.status === 403) record('expired')
     else if (path === '/api/desk/status') record(res.ok && result?.app === appName ? 'online' : 'offline')
     else if (res.ok) record('online')
@@ -58,6 +59,8 @@ export function checkService(renew = false) {
     .fetchQuery({
       queryKey: ['desk', appName, 'status', renew],
       queryFn: () => probe(renew),
+      // A disconnected Wi-Fi interface does not imply a lost loopback server.
+      networkMode: 'always',
       gcTime: 0,
       staleTime: 0,
     })

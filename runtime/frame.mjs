@@ -1,4 +1,4 @@
-import { serveFile } from './assets.mjs'
+import { createFileServer } from './assets.mjs'
 import { createServer } from 'node:http'
 import { randomBytes, createHmac, timingSafeEqual } from 'node:crypto'
 import { once } from 'node:events'
@@ -64,7 +64,7 @@ function reply(res, status, body) {
   res.end(data)
 }
 
-export async function startFrame({ app, tool, parent, dist, port = 0 }) {
+export async function startFrame({ app, tool, parent, dist, port = 0, serveFile = createFileServer() }) {
   const host = '127.0.0.1'
   const connections = new Set()
   const server = createServer({ requestTimeout: 30_000, headersTimeout: 10_000 })

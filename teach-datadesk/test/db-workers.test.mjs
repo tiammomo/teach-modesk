@@ -139,3 +139,24 @@ test('空闲工作进程和 IPC 不阻止课堂父进程自然退出',async () =
     ['--input-type=module','-e',script],{timeout:5000})
   assert.equal(stdout.trim(),'ready')
 })
+
+test('取消待接收连接只匹配当前会话，不能用 ticket 查询或覆盖已有连接',async () => {
+  const ticket = '01234567-abcd-4000-8000-123456789abc'
+  const data = {engine:'demo',ticket}
+  await assert.rejects(request('connect',{...data,ticket:'invalid'}),{status:400})
+  const pending = assert.rejects(request('connect',data),{status:499})
+  await assert.rejects(request('connect',data),{status:409})
+  await assert.rejects(request('disconnect',{ticket},'b'),{status:410})
+  await request('disconnect',{ticket})
+  await pending
+  assert.ok(workers[0].killed)
+  const {id} = await request('connect',data)
+  const second = await request('connect',data,'b')
+  assert.notEqual(id,ticket)
+  await assert.rejects(request('query',{ticket,sql:'SELECT 1'}),{status:400})
+  await assert.rejects(request('disconnect',{id,ticket}),{status:400})
+  await request('disconnect',{ticket})
+  await assert.rejects(query(id),{status:410})
+  assert.deepEqual((await query(second.id,'SELECT 2','b')).rows,[[2]])
+  await assert.rejects(request('disconnect',{ticket}),{status:410})
+})

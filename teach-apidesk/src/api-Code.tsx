@@ -3,6 +3,31 @@ import * as deskUI from '../../packages/web/state'
 import { ChevronDown, ChevronUp, ChevronLeft, ChevronRight, WrapText, CaseSensitive, Search, X } from 'lucide-react'
 import { findBody, indexBody, renderPage } from './api-preview.mjs'
 
+type Page = ReturnType<typeof renderPage>
+type LinesProps = { page: Page; active?: number; viewport: { value: HTMLDivElement | null } }
+
+// The same hit may span several syntax tokens. Reuse the page while stepping
+// through matches and only change the marks for the old and current hits.
+function ResponseLines({ page, active, viewport }: LinesProps) {
+  React.useLayoutEffect(() => {
+    if (active === undefined) return
+    const marks = viewport.value?.querySelectorAll('mark[data-hit="' + active + '"]')
+    marks?.forEach(mark => mark.classList.add('current'))
+    return () => marks?.forEach(mark => mark.classList.remove('current'))
+  }, [page, active, viewport])
+
+  return React.useMemo(() => page.lines.map((line, i) => (
+    <div key={i} className="code-line">
+      <span aria-hidden="true" className="code-no">{page.line + i}</span>
+      {line.map((part, k) => part.hit !== undefined ? (
+        <mark key={k} data-hit={part.hit}>{part.text}</mark>
+      ) : (
+        <span key={k} className={part.kind}>{part.text}</span>
+      ))}
+    </div>
+  )), [page])
+}
+
 export default deskUI.view(
   'api-Code',
   ($input, $send) => {
@@ -212,28 +237,11 @@ export default deskUI.view(
             tabIndex={0}
             className={deskUI.classes('api-code mono', { 'api-wrap': wrap.value && pageCount.value > 1 })}
           >
-            {deskUI.entries(visible.value.lines).map(([line, i], $index0) => (
-              <div key={i} className={'code-line'}>
-                <span aria-hidden={'true'} className={'code-no'}>
-                  {deskUI.text(visible.value.line + i)}
-                </span>
-                {deskUI.entries(line).map(([part, k], $index1) => (
-                  <React.Fragment key={k}>
-                    {part.hit !== undefined ? (
-                      <mark
-                        className={deskUI.classes({
-                          current: current.value && selected.value === part.hit,
-                        })}
-                      >
-                        {deskUI.text(part.text)}
-                      </mark>
-                    ) : (
-                      <span className={deskUI.classes(part.kind)}>{deskUI.text(part.text)}</span>
-                    )}
-                  </React.Fragment>
-                ))}
-              </div>
-            ))}
+            <ResponseLines
+              page={visible.value}
+              active={current.value ? selected.value : undefined}
+              viewport={viewport}
+            />
           </div>
         ) : null}
       </>

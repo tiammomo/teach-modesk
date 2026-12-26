@@ -26,8 +26,7 @@ export default deskUI.view('App', ($input, $send) => {
     steps: 32,
     seconds: 0,
   })
-  const paused = deskUI.cell(false),
-    samples = deskUI.cell([]),
+  const samples = deskUI.cell([]),
     trials = deskUI.cell([]),
     tab = deskUI.cell('bench')
   const metric = deskUI.cell('util')
@@ -109,20 +108,8 @@ export default deskUI.view('App', ($input, $send) => {
       }))
   })
   const selected = deskUI.derive(() => measures.value.find((m) => m.id === metric.value) || measures.value[0])
-  let timer
-  function poll() {
-    if (!document.hidden && !paused.value) lab.refresh()
-  }
-  deskUI.mountEffect(() => {
-    timer = setInterval(poll, 1100)
-    document.addEventListener('visibilitychange', poll)
-  })
-  deskUI.cleanupEffect(() => {
-    clearInterval(timer)
-    document.removeEventListener('visibilitychange', poll)
-  })
   deskUI.track(status, (s) => {
-    if (!s || paused.value) return
+    if (!s || !lab.sampling) return
     samples.value = [...samples.value.slice(-59), values(s)]
   })
   const points = deskUI.derive(() => {
@@ -354,13 +341,10 @@ export default deskUI.view('App', ($input, $send) => {
                 <button
                   data-ui-5f8193a1={''}
                   className={'lab-button'}
-                  onClick={($event: any) => {
-                    paused.value = !paused.value
-                    poll()
-                  }}
+                  onClick={() => lab.toggleSampling()}
                 >
-                  <deskUI.Dynamic data-ui-5f8193a1={''} as={paused.value ? Play : Pause} size={14} />
-                  {deskUI.text(paused.value ? '继续采样' : '暂停采样')}
+                  <deskUI.Dynamic data-ui-5f8193a1={''} as={!lab.sampling ? Play : Pause} size={14} />
+                  {deskUI.text(!lab.sampling ? '继续采样' : '暂停采样')}
                 </button>
               </div>
               <div data-ui-5f8193a1={''} aria-label={'监测指标'} className={'metrics'}>
@@ -393,7 +377,7 @@ export default deskUI.view('App', ($input, $send) => {
                       {deskUI.text(fmt(peak.value, 1))} {deskUI.text(selected.value.unit)}
                     </span>
                     <span data-ui-5f8193a1={''} className={'push'}>
-                      {deskUI.text(paused.value ? '已暂停' : lab.online ? '实时采样' : '连接中断')}
+                      {deskUI.text(!lab.sampling ? '已暂停' : lab.online ? '实时采样' : '连接中断')}
                       {' · '}
                       {deskUI.text(samples.value.length)}
                       {' 个样本'}

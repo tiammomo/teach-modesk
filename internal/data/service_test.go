@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"net"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -359,4 +360,107 @@ func TestProfileAdmission(t *testing.T) {
 	if expired.lifetime.Err() == nil {
 		t.Error("expired profile still live")
 	}
+}
+
+const connectTicket = "4198c29d-c921-438a-b4ea-07bc77715460"
+
+func TestConnectionTicketOwnershipAndCleanup(t *testing.T) {
+	s := service(t)
+	r := request{Engine: "demo", Ticket: connectTicket}
+	id, _ := connect(t, s, r)
+	if len(id) != 32 || id == connectTicket {
+		t.Fatal("ticket substituted for server handle")
+	}
+	call(t, s, "connect", r, 409)
+	call(t, s, "query", request{Ticket: connectTicket, SQL: "SELECT 1"}, 400)
+	call(t, s, "disconnect", request{ID: id, Ticket: connectTicket}, 400)
+	closeTicket := request{Ticket: connectTicket}
+	release, _ := json.Marshal(closeTicket)
+	if _, status, _ := s.Handle(t.Context(), "/api/disconnect", "other", release); status != 410 {
+		t.Fatal("ticket crossed sessions", status)
+	}
+	// The same client-generated value is independent across browser sessions.
+	body, _ := json.Marshal(r)
+	other, status, err := s.Handle(t.Context(), "/api/connect", "other", body)
+	if status != 200 || err != nil || other.(map[string]any)["id"] == id {
+		t.Fatal(status, err)
+	}
+	call(t, s, "disconnect", closeTicket, 200)
+	call(t, s, "disconnect", closeTicket, 410)
+	call(t, s, "query", request{ID: id, SQL: "SELECT 1"}, 410)
+	if _, status, _ := s.Handle(t.Context(), "/api/disconnect", "other", release); status != 200 {
+		t.Fatal("other connection lost", status)
+	}
+	// A failed connect, normal disconnect and expiry all release their ticket.
+	call(t, s, "connect", request{Engine: "unknown", Ticket: connectTicket}, 400)
+	id, _ = connect(t, s, r)
+	call(t, s, "query", request{ID: id, SQL: "SELECT 1"}, 200)
+	call(t, s, "disconnect", request{ID: id}, 200)
+	id, _ = connect(t, s, r)
+	s.mu.Lock()
+	s.profiles[id].seen = time.Now().Add(-idleLimit)
+	s.mu.Unlock()
+	call(t, s, "disconnect", closeTicket, 410)
+	connect(t, s, r)
+	call(t, s, "disconnect", closeTicket, 200)
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if len(s.profiles) != 0 {
+		t.Fatal("stale profiles after disconnect")
+	}
+}
+
+func TestMalformedConnectionTickets(t *testing.T) {
+	s := service(t)
+	for _, ticket := range []string{" ", connectTicket + "x", strings.ToUpper(connectTicket), strings.ReplaceAll(connectTicket, "-", ""), strings.Replace(connectTicket, "-438a-", "-338a-", 1), strings.Replace(connectTicket, "-b4ea-", "-04ea-", 1)} {
+		call(t, s, "connect", request{Engine: "demo", Ticket: ticket}, 400)
+		call(t, s, "disconnect", request{Ticket: ticket}, 400)
+	}
+	for _, body := range []string{`{"engine":"demo","ticket":17}`, `{"engine":"demo","ticket":[]}`} {
+		if _, code, _ := s.Handle(t.Context(), "/api/connect", "browser", []byte(body)); code != 400 {
+			t.Fatal("accepted malformed ticket", code)
+		}
+	}
+}
+
+func TestDisconnectTicketWhileConnecting(t *testing.T) {
+	// Hold a fresh loopback socket before its startup response. No real server,
+	// credentials or schema are involved.
+	ln, err := net.ListenTCP("tcp4", &net.TCPAddr{IP: net.IPv4(127, 0, 0, 1)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer ln.Close()
+	s := service(t)
+	off := false
+	r := request{Engine: "postgres", Host: "127.0.0.1", Port: ln.Addr().(*net.TCPAddr).Port, User: "reader", Password: "unused", Database: "test", TLS: &off, Ticket: connectTicket}
+	body, _ := json.Marshal(r)
+	completed := make(chan int, 1)
+	go func() { _, status, _ := s.Handle(t.Context(), "/api/connect", "browser", body); completed <- status }()
+	if err := ln.SetDeadline(time.Now().Add(3 * time.Second)); err != nil {
+		t.Fatal(err)
+	}
+	conn, err := ln.Accept()
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer conn.Close()
+	call(t, s, "connect", r, 409)
+	release := request{Ticket: connectTicket}
+	foreign, _ := json.Marshal(release)
+	if _, status, _ := s.Handle(t.Context(), "/api/disconnect", "other", foreign); status != 410 {
+		t.Fatal("canceled another session", status)
+	}
+	call(t, s, "disconnect", release, 200)
+	select {
+	case status := <-completed:
+		if status != 499 || len(s.slots) != 0 {
+			t.Fatalf("connect status=%d slots=%d", status, len(s.slots))
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("cancellation did not stop active connect")
+	}
+	call(t, s, "disconnect", release, 410)
+	connect(t, s, request{Engine: "demo", Ticket: connectTicket})
+	call(t, s, "disconnect", release, 200)
 }

@@ -5,6 +5,7 @@ import * as Tooltip from '@radix-ui/react-tooltip'
 import { Activity, CheckCircle2, CircleAlert, Copy, LoaderCircle, RefreshCw, X } from 'lucide-react'
 import { version } from '../../package.json'
 import { appName, checkService, checkedAt, serviceState, type ServiceState } from './client'
+import { observeVisibility } from '../web/visibility'
 import './ServiceStatus.module-view.css'
 
 export interface StatusHandle {
@@ -45,15 +46,20 @@ export default observer(function ServiceStatus({ ref, ...props }: { ref?: Ref<St
   }, [])
   useImperativeHandle(ref, () => ({ open }), [open])
   useEffect(() => {
-    const visible = () => {
-      if (!document.hidden && !dialog.current?.open) void checkService()
+    let timer: number | undefined
+    const check = () => {
+      if (!dialog.current?.open) void checkService()
     }
-    visible()
-    const timer = window.setInterval(visible, 45000)
-    document.addEventListener('visibilitychange', visible)
+    const stop = observeVisibility((visible) => {
+      window.clearInterval(timer)
+      if (visible) {
+        check()
+        timer = window.setInterval(check, 45000)
+      }
+    })
     return () => {
-      clearInterval(timer)
-      document.removeEventListener('visibilitychange', visible)
+      window.clearInterval(timer)
+      stop()
     }
   }, [])
   async function copy() {

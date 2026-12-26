@@ -26,7 +26,7 @@ def web_files(app):
             raise SystemExit(f'构建目录包含符号链接 {f}')
         if not f.is_file():
             continue
-        if not (f.name.endswith(('.js.gz', '.css.gz')) and f.with_suffix('').is_file()) and f.suffix not in {'.html','.js','.css','.woff2','.svg','.png','.webp','.webmanifest'}:
+        if not (f.name.endswith(('.js.gz', '.css.gz', '.js.br', '.css.br')) and f.with_suffix('').is_file()) and f.suffix not in {'.html','.js','.css','.woff2','.svg','.png','.webp','.webmanifest'}:
             raise SystemExit(f'请检查构建产物 {f}')
         if f.suffix == '.woff2' and app!=root:
             shared = root / 'dist' / 'assets' / f.name

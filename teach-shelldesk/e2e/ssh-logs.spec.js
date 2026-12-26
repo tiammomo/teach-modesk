@@ -332,3 +332,31 @@ test('定位隐藏行会清除筛选，书签键盘移动和主动跟随时暂�
   await expect(go).toHaveCount(0)
   await expect(search).toBeFocused()
 })
+
+test('500 行日志连续切换命中、加书签和重设过滤后保持唯一焦点', async ({page}) => {
+  const server = await startFiles()
+  try {
+    server.records.set('live.log', Buffer.from(Array.from({length:500},
+      (_, i) => i + ' INFO device ' + i + ' request device up').join('\n')))
+    const pane = await realReader(page, server)
+    const log = pane.locator('.sf-log')
+    const query = log.getByLabel('搜索日志')
+    await query.fill('device')
+    await expect(log.locator('mark')).toHaveCount(1000)
+    for (let i = 0; i < 10; i++) await query.press('Enter')
+    await expect(log.locator('.current .ln')).toHaveText('11')
+    await button(log, '第 11 行书签').click()
+    await query.press('Shift+Enter')
+    await expect(log.locator('.current .ln')).toHaveText('10')
+    await expect(log.locator('.ln[tabindex="0"]')).toHaveCount(1)
+    await button(log, '只看书签').click()
+    await expect(log.locator('.line')).toHaveCount(1)
+    await expect(log.locator('.ln[aria-pressed="true"]')).toHaveText('11')
+    await button(log, '只看书签').click()
+    await query.fill('499 request')
+    await expect(log.locator('.current .ln')).toHaveText('500')
+    await expect(log.locator('.ln[aria-pressed="true"]')).toHaveCount(0)
+  } finally {
+    server.close()
+  }
+})

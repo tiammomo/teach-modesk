@@ -1,5 +1,5 @@
 import * as api from '../teach-apidesk/server/tool.mjs'
-import * as data from '../teach-datadesk/server/tool.mjs'
+import { createDataTool } from '../teach-datadesk/server/tool.mjs'
 
 export const tools = { api:'ApiDesk', data:'DataDesk', shell:'ShellDesk', git:'GitDesk', dock:'DockDesk', dev:'DevDesk' }
 
@@ -22,12 +22,15 @@ export function classroomTool(id) {
       return api.handle(ctx)
     }
   }
-  if (id === 'data') return {
-    handle(ctx) {
-      if (ctx.path === '/api/connect' && ctx.body.engine !== 'demo') blocked('示例环境只连接内存数据库。')
-      return data.handle(ctx)
-    },
-    dispose:data.dispose
+  if (id === 'data') {
+    const data = createDataTool()
+    return {
+      handle(ctx) {
+        if (ctx.path === '/api/connect' && ctx.body.engine !== 'demo') blocked('示例环境只连接内存数据库。')
+        return data.handle(ctx)
+      },
+      dispose: data.dispose,
+    }
   }
   return {handle(){ blocked('请从完整版工作台启动本机服务。') }}
 }

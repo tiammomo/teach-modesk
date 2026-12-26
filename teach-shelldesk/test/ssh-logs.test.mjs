@@ -112,3 +112,15 @@ test('书签只保留同一窗口、原文未变且仍在范围内的行', () =>
   const full = sample('line\n'.repeat(500))
   assert.deepEqual(retainBookmarks(marks, full, sample(full.text + 'new\n')), new Set([2]))
 })
+
+test('单行大量命中后仍为其余匹配行保留高亮，同时严格限制总节点数', () => {
+  const text = 'a'.repeat(4000) + '\n' + 'a\n'.repeat(lineLimit - 1)
+  const lines = logLines(text)
+  const matches = logMatches(lines.rows, 'a', 'all')
+  assert.equal(matches.length, lineLimit)
+  assert.equal(matches.flatMap(row => row.parts).filter(part => part.mark).length, 1200)
+  for (const row of matches) {
+    assert.ok(row.parts.some(part => part.mark))
+    assert.equal(row.parts.map(part => part.text).join(''), row.text)
+  }
+})

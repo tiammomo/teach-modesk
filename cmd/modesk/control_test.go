@@ -217,7 +217,7 @@ func TestConcurrentLaunchAndCleanup(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(s.root, "stopped")); err != nil {
 		t.Fatal("child did not clean up")
 	}
-	if _, err := s.open(c.ctx); err != nil {
+	if _, err := s.open(c.ctx, t.Context()); err != nil {
 		t.Fatal(err)
 	}
 	c.stopAll()
@@ -229,7 +229,7 @@ func TestConcurrentLaunchAndCleanup(t *testing.T) {
 func TestStopWhileStarting(t *testing.T) {
 	c, s, ln := testService(t)
 	ln.Close()
-	p, err := s.ensure(c.ctx)
+	p, err := s.acquire(c.ctx, t.Context())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -237,7 +237,104 @@ func TestStopWhileStarting(t *testing.T) {
 		t.Fatal("missing starting state")
 	}
 	s.stop()
-	if p.waitReady(time.Second) || s.state() != "stopped" || !available(s.Port) {
+	if _, err := s.awaitOpen(t.Context(), p); err == nil || s.state() != "stopped" || !available(s.Port) {
 		t.Fatal("returned a cancelled service")
+	}
+}
+
+func TestCanceledControlRequestsLeaveToolsAlone(t *testing.T) {
+	c, s, ln := testService(t)
+	ln.Close()
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	doCanceled := func(path string) {
+		w := invoke(c, "POST", path, `{"id":"api"}`, func(r *http.Request) { *r = *r.WithContext(ctx) })
+		if w.Code < 400 {
+			t.Fatalf("canceled %s succeeded: %d", path, w.Code)
+		}
+	}
+	doCanceled("/open")
+	if s.state() != "stopped" || !available(s.Port) {
+		t.Fatal("canceled open started a child")
+	}
+	if _, err := s.open(c.ctx, t.Context()); err != nil {
+		t.Fatal(err)
+	}
+	doCanceled("/stop")
+	if s.state() != "ready" || available(s.Port) {
+		t.Fatal("canceled stop interrupted existing session")
+	}
+}
+
+func TestCanceledStartupReapsUnclaimedChild(t *testing.T) {
+	c, s, ln := testService(t)
+	ln.Close()
+	request, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	p, err := s.acquire(c.ctx, request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cancel()
+	if u, err := s.awaitOpen(request, p); err == nil || u != "" {
+		t.Fatal("aborted request received a URL")
+	}
+	select {
+	case <-p.done:
+	case <-time.After(5 * time.Second):
+		t.Fatal("unclaimed process was not reaped")
+	}
+	if !available(s.Port) || s.state() != "stopped" {
+		t.Fatal("unclaimed service retained port")
+	}
+}
+
+func TestCancelOneWaiterPreservesSharedLaunch(t *testing.T) {
+	c, s, ln := testService(t)
+	ln.Close()
+	request, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	first, err := s.acquire(c.ctx, request)
+	if err != nil {
+		t.Fatal(err)
+	}
+	second, err := s.acquire(c.ctx, t.Context())
+	if err != nil || first != second {
+		t.Fatal("failed to coalesce startup")
+	}
+	cancel()
+	if _, err := s.awaitOpen(request, first); err == nil {
+		t.Fatal("canceled opener succeeded")
+	}
+	if u, err := s.awaitOpen(t.Context(), second); err != nil || u != "http://"+address(s.Port)+"/" {
+		t.Fatal("cancel interrupted sibling", u, err)
+	}
+	// A request can disconnect just as an already running service is acquired.
+	p, err := s.acquire(c.ctx, t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.awaitOpen(request, p); err == nil || s.state() != "ready" || p.waiters != 0 {
+		t.Fatal("existing service lost after waiter cancellation")
+	}
+}
+
+func TestPendingWaitersShareStartupDeadline(t *testing.T) {
+	ctx, cancel := context.WithCancel(t.Context())
+	defer cancel()
+	p := &process{
+		ctx: ctx, cancel: cancel, done: make(chan struct{}), output: readiness{ready: make(chan struct{})},
+		readyBy: time.Now().Add(-time.Second),
+		waiters: 1,
+	}
+	context.AfterFunc(ctx, func() { close(p.done) })
+	s := service{child: p}
+	// Another caller arrives after a stalled child has exhausted its budget.
+	// No real program is run and no replacement deadline should be granted.
+	if _, err := s.open(t.Context(), t.Context()); err == nil || ctx.Err() == nil {
+		t.Fatal("late opener extended startup deadline")
+	}
+	if _, err := s.awaitOpen(t.Context(), p); err == nil || p.waiters != 0 {
+		t.Fatal("original waiter did not release its claim")
 	}
 }

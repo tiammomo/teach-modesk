@@ -5,6 +5,7 @@ import { spawn, execFileSync } from 'node:child_process'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { createServer } from 'node:net'
 import { tmpdir } from 'node:os'
+import { DatabaseSync } from 'node:sqlite'
 import { join, resolve } from 'node:path'
 import { createInterface } from 'node:readline'
 import { fileURLToPath, pathToFileURL } from 'node:url'
@@ -100,7 +101,49 @@ async function openInBrowser(origin) {
   }
 }
 
-async function verify(origin) {
+// Use a separate browser session so that the check for unwanted automatic
+// connections on initial load stays independent of this explicit connection.
+async function verifyDataRelease(browser, dir) {
+  const path = join(dir, 'temporary.sqlite')
+  const db = new DatabaseSync(path)
+  try {
+    db.exec("CREATE TABLE products(name TEXT); INSERT INTO products VALUES ('灯塔')")
+  } finally {
+    db.close()
+  }
+  const context = await browser.newContext({locale:'zh-CN', serviceWorkers:'block'})
+  const page = await context.newPage()
+  const base = url(endpoints.data)
+  await page.goto(base)
+  const dialog = page.getByRole('dialog')
+  await dialog.getByLabel('本机数据库文件').fill(path)
+  const [response] = await Promise.all([
+    page.waitForResponse(base+'api/connect'),
+    dialog.getByRole('button',{name:'连接数据库'}).click(),
+  ])
+  assert.equal(response.status(),200)
+  const {id} = await response.json()
+  const token = await response.request().headerValue('x-desk-token')
+  assert.ok(id && token)
+  await expect(page.locator('.cm-content')).toContainText('products')
+  await page.locator('.db-go').click()
+  await expect(page.locator('.db-grid')).toContainText('灯塔')
+  const probe = async () => {
+    const res = await context.request.post(base+'api/query',{
+      data:{id,sql:'SELECT 17'}, timeout:5000,
+      headers:{Origin:new URL(base).origin,'X-Desk-Token':token},
+    })
+    const status = res.status()
+    await res.dispose()
+    return status
+  }
+  assert.equal(await probe(),200)
+  await page.close()
+  await expect.poll(probe).toBe(410)
+  await context.close()
+}
+
+async function verify(origin, dir) {
   const prefix = origin+'/api/modesk/'
   const status = await request(prefix+'status')
   assert.equal(status.status,200)
@@ -167,6 +210,7 @@ async function verify(origin) {
       await page.close()
     }
     assert.deepEqual(errors,[])
+    await verifyDataRelease(browser, dir)
   } finally {
     await browser.close()
   }
@@ -195,7 +239,7 @@ async function checkFull(dir) {
       })
     })
     clearTimeout(timer)
-    await verify(origin)
+    await verify(origin, dir)
   }finally{
     clearTimeout(timer)
     stop()
@@ -228,7 +272,7 @@ if(simulate){
 const dir=await mkdtemp(join(tmpdir(),'modesk-check-'))
 try {
   await checkFull(dir)
-  console.log('✓ 离线隔离、会话验证、网页确认、七个独立服务与退出清理通过')
+  console.log('✓ 离线隔离、会话验证、网页确认、七个独立服务、SQLite 关页回收与退出清理通过')
 }finally{
   for(const server of reserved)server.close()
   await rm(dir,{recursive:true,force:true,maxRetries:3})
