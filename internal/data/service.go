@@ -13,7 +13,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/moyuan-teach/teach-modesk/internal/governance"
+	"github.com/tiammomo/teach-modesk/internal/governance"
 )
 
 const (

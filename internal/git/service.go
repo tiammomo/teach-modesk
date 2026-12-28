@@ -9,7 +9,7 @@ import (
 	"os"
 	"sync"
 
-	"github.com/moyuan-teach/teach-modesk/internal/governance"
+	"github.com/tiammomo/teach-modesk/internal/governance"
 )
 
 type object = map[string]any

@@ -16,7 +16,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"github.com/moyuan-teach/teach-modesk/internal/governance"
+	"github.com/tiammomo/teach-modesk/internal/governance"
 )
 
 // A shared folder contains immutable, explicitly published tool arrangements.

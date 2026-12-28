@@ -3,8 +3,8 @@ package main
 import (
 	"embed"
 	"fmt"
-	"github.com/moyuan-teach/teach-modesk/internal/api"
-	"github.com/moyuan-teach/teach-modesk/internal/gateway"
+	"github.com/tiammomo/teach-modesk/internal/api"
+	"github.com/tiammomo/teach-modesk/internal/gateway"
 	"io/fs"
 	"os"
 )

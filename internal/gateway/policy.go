@@ -5,7 +5,7 @@ import (
 	"net"
 	"net/http"
 
-	"github.com/moyuan-teach/teach-modesk/internal/governance"
+	"github.com/tiammomo/teach-modesk/internal/governance"
 )
 
 // Only exact, server-controlled names reach the journal. Fail closed for

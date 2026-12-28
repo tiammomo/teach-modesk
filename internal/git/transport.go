@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/moyuan-teach/teach-modesk/internal/governance"
+	"github.com/tiammomo/teach-modesk/internal/governance"
 )
 
 // The launcher pins one worktree and one destination. A browser can only

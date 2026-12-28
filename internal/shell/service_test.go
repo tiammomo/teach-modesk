@@ -16,7 +16,7 @@ import (
 	"time"
 
 	"github.com/gorilla/websocket"
-	"github.com/moyuan-teach/teach-modesk/internal/gateway"
+	"github.com/tiammomo/teach-modesk/internal/gateway"
 	"golang.org/x/crypto/ssh"
 )
 

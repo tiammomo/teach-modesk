@@ -1,6 +1,6 @@
 # 维护 MoDesk
 
-[moyuan-teach/teach-modesk](https://github.com/moyuan-teach/teach-modesk) 由原 teach-projects 更名，保留提交、标签和历史附件。[迁移基线](../sources.json)记录七个独立仓合入时的最后提交，后续改动集中在主仓。部分目录、运行时名称及协议字段沿用旧标识，以保持已部署脚本和书签可用。
+[tiammomo/teach-modesk](https://github.com/tiammomo/teach-modesk) 是 17 个 Desk 的公开主仓，保留原有提交、标签和历史附件。[迁移基线](../sources.json)记录七个独立仓合入时的最后提交，后续改动集中在主仓。部分目录、运行时名称及协议字段沿用旧标识，以保持已部署脚本和书签可用。
 
 ## 修改入口
 

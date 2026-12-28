@@ -13,7 +13,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/moyuan-teach/teach-modesk/internal/governance"
+	"github.com/tiammomo/teach-modesk/internal/governance"
 )
 
 type runner func(context.Context, ...string) (string, error)

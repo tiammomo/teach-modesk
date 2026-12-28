@@ -1,4 +1,4 @@
-module github.com/moyuan-teach/teach-modesk
+module github.com/tiammomo/teach-modesk
 
 go 1.27.0
 

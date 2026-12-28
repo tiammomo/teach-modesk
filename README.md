@@ -6,6 +6,19 @@
 
 ![MoDesk 开发工具工作台](docs/modesk.png)
 
+## 克隆到本机
+
+17 个工具在同一个仓库中维护。使用 Git 通过 HTTPS 克隆，无需登录 GitHub。准备 Node.js 22.18 或更高版本和 npm，首次构建需要联网。
+
+```sh
+git clone https://github.com/tiammomo/teach-modesk.git
+cd teach-modesk
+npm run setup
+npm run start:offline
+```
+
+打开终端显示的本机地址，选择需要的工具。按 Ctrl+C 停止服务。各项目的代码位于仓库根目录下的 `teach-…desk` 文件夹，例如 [ApiDesk](teach-apidesk/) 和 [DataDesk](teach-datadesk/)。切换工具只需打开对应页面。要连接自己的数据库、终端或本机服务，请使用[完整版](#从源码运行)。
+
 ## 打开工作台
 
 1. 将 MoDesk 3.5.0 便携包完整解压。Windows x64 双击 `start.cmd`，macOS Apple 芯片运行 `start.command`，Linux x64 运行 `./start.sh`。包内已包含 Node.js、Python 和 NumPy。

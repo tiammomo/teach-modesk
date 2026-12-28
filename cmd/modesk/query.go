@@ -8,9 +8,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/moyuan-teach/teach-modesk/internal/broker"
-	"github.com/moyuan-teach/teach-modesk/internal/governance"
-	"github.com/moyuan-teach/teach-modesk/internal/observe"
+	"github.com/tiammomo/teach-modesk/internal/broker"
+	"github.com/tiammomo/teach-modesk/internal/governance"
+	"github.com/tiammomo/teach-modesk/internal/observe"
 )
 
 // The hub has already checked the browser origin and session. This private

@@ -19,7 +19,7 @@ import (
 	"time"
 
 	"github.com/andybalholm/brotli"
-	"github.com/moyuan-teach/teach-modesk/internal/gateway"
+	"github.com/tiammomo/teach-modesk/internal/gateway"
 )
 
 func payload(t *testing.T, value any) []byte {

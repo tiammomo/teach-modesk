@@ -105,7 +105,7 @@ def startup(target, portable):
 请勿把配置名和共享组合名当作私密信息。解锁口令不会保存，遗失后无法找回。
 计算任务默认可选 CPU。CUDA 需要兼容显卡及驱动，外部模型和转写服务需自行配置。
 组合和偏好设置保存在当前浏览器，请定期导出。
-项目文档 https://github.com/moyuan-teach/teach-modesk
+项目文档 https://github.com/tiammomo/teach-modesk
 """
     yield 'README.txt', guide.encode('utf-8-sig')
 
