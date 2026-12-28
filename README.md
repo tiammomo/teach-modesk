@@ -6,25 +6,25 @@
 
 17 个工具已分别迁移到 tiammomo 的个人公开仓库，代码采用 Apache-2.0。每个项目独立安装、测试和发布。请在对应的仓库提交 Issue 和 Pull Request。
 
-| 项目 | 用途 | HTTPS 克隆命令 |
-| --- | --- | --- |
-| [ReqTide](https://github.com/tiammomo/reqtide) | HTTP 接口调试 | `git clone https://github.com/tiammomo/reqtide.git` |
-| [RowVista](https://github.com/tiammomo/rowvista) | 数据库工作台 | `git clone https://github.com/tiammomo/rowvista.git` |
-| [CodeWeft](https://github.com/tiammomo/codeweft) | 开发者工具箱 | `git clone https://github.com/tiammomo/codeweft.git` |
-| [BranchScope](https://github.com/tiammomo/branchscope) | Git 版本管理 | `git clone https://github.com/tiammomo/branchscope.git` |
-| [Termway](https://github.com/tiammomo/termway) | SSH 终端 | `git clone https://github.com/tiammomo/termway.git` |
-| [StackQuay](https://github.com/tiammomo/stackquay) | 容器管理 | `git clone https://github.com/tiammomo/stackquay.git` |
-| [LanAtlas](https://github.com/tiammomo/lanatlas) | 网络设备台账 | `git clone https://github.com/tiammomo/lanatlas.git` |
-| [LogLoom](https://github.com/tiammomo/logloom) | 日志与请求追踪 | `git clone https://github.com/tiammomo/logloom.git` |
-| [KeyTempo](https://github.com/tiammomo/keytempo) | 缓存与过期时间 | `git clone https://github.com/tiammomo/keytempo.git` |
-| [QueuePath](https://github.com/tiammomo/queuepath) | 消息队列诊断 | `git clone https://github.com/tiammomo/queuepath.git` |
-| [KernelGauge](https://github.com/tiammomo/kernelgauge) | 计算设备基准测试 | `git clone https://github.com/tiammomo/kernelgauge.git` |
-| [VectorTrail](https://github.com/tiammomo/vectortrail) | 向量相似检索 | `git clone https://github.com/tiammomo/vectortrail.git` |
-| [TuneCanvas](https://github.com/tiammomo/tunecanvas) | 图像分类训练 | `git clone https://github.com/tiammomo/tunecanvas.git` |
-| [TokenGrove](https://github.com/tiammomo/tokengrove) | 语言模型推理实验 | `git clone https://github.com/tiammomo/tokengrove.git` |
-| [PixelWeave](https://github.com/tiammomo/pixelweave) | 图像处理 | `git clone https://github.com/tiammomo/pixelweave.git` |
-| [FrameTrace](https://github.com/tiammomo/frametrace) | 视频分析 | `git clone https://github.com/tiammomo/frametrace.git` |
-| [OrbitForge](https://github.com/tiammomo/orbitforge) | 引力模拟 | `git clone https://github.com/tiammomo/orbitforge.git` |
+| 项目 | 用途 | 用户使用指南 | HTTPS 克隆命令 |
+| --- | --- | --- | --- |
+| [ReqTide](https://github.com/tiammomo/reqtide) | HTTP 接口调试 | [阅读指南](https://github.com/tiammomo/reqtide/blob/main/docs/USER_GUIDE.md) | `git clone https://github.com/tiammomo/reqtide.git` |
+| [RowVista](https://github.com/tiammomo/rowvista) | 数据库工作台 | [阅读指南](https://github.com/tiammomo/rowvista/blob/main/docs/USER_GUIDE.md) | `git clone https://github.com/tiammomo/rowvista.git` |
+| [CodeWeft](https://github.com/tiammomo/codeweft) | 开发者工具箱 | [阅读指南](https://github.com/tiammomo/codeweft/blob/main/docs/USER_GUIDE.md) | `git clone https://github.com/tiammomo/codeweft.git` |
+| [BranchScope](https://github.com/tiammomo/branchscope) | Git 版本管理 | [阅读指南](https://github.com/tiammomo/branchscope/blob/main/docs/USER_GUIDE.md) | `git clone https://github.com/tiammomo/branchscope.git` |
+| [Termway](https://github.com/tiammomo/termway) | SSH 终端 | [阅读指南](https://github.com/tiammomo/termway/blob/main/docs/USER_GUIDE.md) | `git clone https://github.com/tiammomo/termway.git` |
+| [StackQuay](https://github.com/tiammomo/stackquay) | 容器管理 | [阅读指南](https://github.com/tiammomo/stackquay/blob/main/docs/USER_GUIDE.md) | `git clone https://github.com/tiammomo/stackquay.git` |
+| [LanAtlas](https://github.com/tiammomo/lanatlas) | 网络设备台账 | [阅读指南](https://github.com/tiammomo/lanatlas/blob/main/docs/USER_GUIDE.md) | `git clone https://github.com/tiammomo/lanatlas.git` |
+| [LogLoom](https://github.com/tiammomo/logloom) | 日志与请求追踪 | [阅读指南](https://github.com/tiammomo/logloom/blob/main/docs/USER_GUIDE.md) | `git clone https://github.com/tiammomo/logloom.git` |
+| [KeyTempo](https://github.com/tiammomo/keytempo) | 缓存与过期时间 | [阅读指南](https://github.com/tiammomo/keytempo/blob/main/docs/USER_GUIDE.md) | `git clone https://github.com/tiammomo/keytempo.git` |
+| [QueuePath](https://github.com/tiammomo/queuepath) | 消息队列诊断 | [阅读指南](https://github.com/tiammomo/queuepath/blob/main/docs/USER_GUIDE.md) | `git clone https://github.com/tiammomo/queuepath.git` |
+| [KernelGauge](https://github.com/tiammomo/kernelgauge) | 计算设备基准测试 | [阅读指南](https://github.com/tiammomo/kernelgauge/blob/main/docs/USER_GUIDE.md) | `git clone https://github.com/tiammomo/kernelgauge.git` |
+| [VectorTrail](https://github.com/tiammomo/vectortrail) | 向量相似检索 | [阅读指南](https://github.com/tiammomo/vectortrail/blob/main/docs/USER_GUIDE.md) | `git clone https://github.com/tiammomo/vectortrail.git` |
+| [TuneCanvas](https://github.com/tiammomo/tunecanvas) | 图像分类训练 | [阅读指南](https://github.com/tiammomo/tunecanvas/blob/main/docs/USER_GUIDE.md) | `git clone https://github.com/tiammomo/tunecanvas.git` |
+| [TokenGrove](https://github.com/tiammomo/tokengrove) | 语言模型推理实验 | [阅读指南](https://github.com/tiammomo/tokengrove/blob/main/docs/USER_GUIDE.md) | `git clone https://github.com/tiammomo/tokengrove.git` |
+| [PixelWeave](https://github.com/tiammomo/pixelweave) | 图像处理 | [阅读指南](https://github.com/tiammomo/pixelweave/blob/main/docs/USER_GUIDE.md) | `git clone https://github.com/tiammomo/pixelweave.git` |
+| [FrameTrace](https://github.com/tiammomo/frametrace) | 视频分析 | [阅读指南](https://github.com/tiammomo/frametrace/blob/main/docs/USER_GUIDE.md) | `git clone https://github.com/tiammomo/frametrace.git` |
+| [OrbitForge](https://github.com/tiammomo/orbitforge) | 引力模拟 | [阅读指南](https://github.com/tiammomo/orbitforge/blob/main/docs/USER_GUIDE.md) | `git clone https://github.com/tiammomo/orbitforge.git` |
 
 克隆后进入对应目录，按该项目的 README 准备依赖。在项目根目录运行 `npm ci` 和 `npm start`。计算类项目首次启动前还要运行 `npm run setup:compute`，需要本机服务的项目请先安装 Go。每个仓库均提供 `npm run check`。
 
